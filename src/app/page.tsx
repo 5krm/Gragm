@@ -20,17 +20,16 @@ export default function HomePage() {
   const url = useSession((s) => s.url)
   const parsing = useSession((s) => s.parsing)
   const selected = useSession((s) => s.selected)
+  const settings = useSession((s) => s.settings)
   const connected = useDownloadStore((s) => s.connected)
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const startDownload = useDownloadStore((s) => s.startDownload)
-  const settings = useSession((s) => s.settings)
 
   // Keyboard shortcuts
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     // Ctrl+Enter → Parse (if URL is set)
     if (e.ctrlKey && e.key === 'Enter') {
       e.preventDefault()
-      // Trigger parse via the parse card's internal mechanism
       const parseBtn = document.querySelector('[data-action="parse"]') as HTMLButtonElement
       if (parseBtn && !parseBtn.disabled) parseBtn.click()
     }
@@ -50,6 +49,8 @@ export default function HomePage() {
             workers: settings.workers,
             format: settings.format,
             session: (manga as any).session,
+            pdfMetadata: settings.pdfMetadata,
+            batchZip: settings.batchZip,
           })
         }
       }
@@ -120,11 +121,11 @@ function EmptyChapterCard() {
         <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 dark:bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400">
           Parse
         </span>{' '}
-        or press{' '}
-        <kbd className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">
-          Ctrl+Enter
-        </kbd>{' '}
-        to load its chapters here.
+        or search{' '}
+        <span className="inline-flex items-center gap-0.5 rounded bg-violet-100 dark:bg-violet-950/50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-400">
+          MangaDex
+        </span>{' '}
+        to load chapters here.
       </p>
       <div className="mt-4 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1 rounded-md bg-muted/50 px-2 py-1">

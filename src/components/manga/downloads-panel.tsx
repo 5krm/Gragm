@@ -14,6 +14,8 @@ import {
   TrendingUp,
   Clock,
   FileCheck2,
+  Sparkles,
+  PartyPopper,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -31,13 +33,16 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
-import { fadeUp, staggerContainer } from '@/lib/motion'
+import { fadeUp, staggerContainer, scaleIn } from '@/lib/motion'
 import type { DownloadItem } from '@shared/types'
 import { useMemo, useState } from 'react'
+import { useDownloadStore } from '@/lib/store'
 
 export function DownloadsPanel() {
   const qc = useQueryClient()
   const { toast } = useToast()
+  const summary = useDownloadStore((s) => s.summary)
+  const finishedAt = useDownloadStore((s) => s.finishedAt)
 
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size'>('recent')
@@ -107,8 +112,11 @@ export function DownloadsPanel() {
     )
   }
 
+  // Show completion celebration when download finishes
+  const justCompleted = summary && finishedAt && (Date.now() - finishedAt) < 5000
+
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
+    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-border/40 p-4">
         <div className="flex items-center gap-2">
@@ -145,6 +153,46 @@ export function DownloadsPanel() {
           )}
         </div>
       </div>
+
+      {/* Completion celebration banner */}
+      <AnimatePresence>
+        {justCompleted && (
+          <motion.div
+            key="completion-banner"
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.97 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="relative overflow-hidden border-b border-emerald-200/40 dark:border-emerald-800/40 bg-gradient-to-r from-emerald-50/60 via-rose-50/40 to-pink-50/30 dark:from-emerald-950/30 dark:via-rose-950/20 dark:to-pink-950/10 p-4"
+          >
+            {/* Shimmer overlay */}
+            <div className="absolute inset-0 shimmer-bg" />
+            <div className="relative flex items-center gap-3">
+              <motion.div
+                animate={{ rotate: [0, 15, -5, 10, 0], scale: [1, 1.1, 1, 1.05, 1] }}
+                transition={{ duration: 1.5, ease: 'easeInOut' }}
+                className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30"
+              >
+                <PartyPopper className="h-5 w-5" />
+              </motion.div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                  Download complete!
+                  <motion.span
+                    animate={{ scale: [1, 1.2, 1], opacity: [1, 0.7, 1] }}
+                    transition={{ duration: 0.8, repeat: 3 }}
+                  >
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                  </motion.span>
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  {summary?.success} ok · {summary?.totalImages} images · {formatDuration(summary?.durationMs || 0)} · {summary?.avgSpeed?.toFixed(1)} img/s
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Stats dashboard */}
       {items.length > 0 && (
@@ -301,7 +349,7 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
       {/* Subtle accent gradient on hover */}
       <div className={`absolute inset-0 bg-gradient-to-r ${fmtAccent} opacity-0 transition-opacity group-hover:opacity-100`} />
       <div className="relative flex items-center gap-3 p-3 transition-colors group-hover:bg-accent/30">
-        <div className={`grid h-10 w-9 shrink-0 place-items-center rounded-md ${fmtColor}`}>
+        <div className={`grid h-10 w-9 shrink-0 place-items-center rounded-md ${fmtColor} transition-transform group-hover:scale-105`}>
           {fmtIcon}
         </div>
         <div className="min-w-0 flex-1">
@@ -328,13 +376,15 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <a
+          <motion.a
             href={`/api/downloads/${d.id}/file`}
-            className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800 transition-colors"
             title={`Download ${fmt.toUpperCase()}`}
           >
             <DownloadIcon className="h-3.5 w-3.5" />
-          </a>
+          </motion.a>
           <button
             onClick={onDelete}
             className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-100"

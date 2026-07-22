@@ -1,7 +1,7 @@
 'use client'
 
 import { create } from 'zustand'
-import type { MangaInfo, Chapter, BypassSession } from '@shared/types'
+import type { MangaInfo, Chapter, BypassSession, PdfMetadata } from '@shared/types'
 
 export type DownloadFormat = 'pdf' | 'cbz' | 'zip'
 
@@ -9,6 +9,8 @@ interface Settings {
   quality: number // 1-100
   workers: number // concurrency
   format: DownloadFormat
+  pdfMetadata: PdfMetadata
+  batchZip: boolean // pack all chapters into single ZIP
 }
 
 interface SessionState {
@@ -47,7 +49,13 @@ export const useSession = create<SessionState>((set, get) => ({
   parseError: null,
   manga: null,
 
-  settings: { quality: 80, workers: 64, format: 'pdf' },
+  settings: {
+    quality: 80,
+    workers: 64,
+    format: 'pdf',
+    pdfMetadata: { title: '', author: '', subject: '', creator: 'MangaGrabber' },
+    batchZip: false,
+  },
   setSettings: (s) => set({ settings: { ...get().settings, ...s } }),
 
   selected: new Set(),

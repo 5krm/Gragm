@@ -1,6 +1,6 @@
 'use client'
 
-import { Zap, ShieldCheck, Layers, Gauge, BookOpen, Globe, FileArchive, Cpu } from 'lucide-react'
+import { Zap, ShieldCheck, Layers, Gauge, BookOpen, Globe, FileArchive, Cpu, Search, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/motion'
 
@@ -54,6 +54,22 @@ export function Hero() {
       <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-pink-200/40 blur-3xl dark:bg-pink-500/10" />
       <div className="absolute -left-12 top-1/2 h-32 w-32 rounded-full bg-violet-200/30 blur-3xl dark:bg-violet-500/8" />
 
+      {/* Floating decorative particles */}
+      <motion.div
+        animate={{ y: [0, -12, 0], rotate: [0, 10, 0] }}
+        transition={{ duration: 5, ease: 'easeInOut', repeat: Infinity }}
+        className="absolute right-12 top-8 grid h-8 w-8 place-items-center rounded-lg bg-violet-100/50 dark:bg-violet-950/30 text-violet-500 dark:text-violet-400 shadow-sm"
+      >
+        <Search className="h-4 w-4" />
+      </motion.div>
+      <motion.div
+        animate={{ y: [0, 8, 0], x: [0, 6, 0] }}
+        transition={{ duration: 4, ease: 'easeInOut', repeat: Infinity }}
+        className="absolute left-8 bottom-8 grid h-7 w-7 place-items-center rounded-full bg-emerald-100/50 dark:bg-emerald-950/30 text-emerald-500 dark:text-emerald-400 shadow-sm"
+      >
+        <Sparkles className="h-3.5 w-3.5" />
+      </motion.div>
+
       <div className="relative p-6 sm:p-8">
         <motion.span
           initial={{ opacity: 0, scale: 0.95 }}
@@ -87,8 +103,8 @@ export function Hero() {
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
           className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base"
         >
-          A clean web UI for your hybrid downloader — parse the series page, pick chapters, and
-          watch live progress as pages are fetched, filtered and packed into downloadable files.
+          A clean web UI for your hybrid downloader — parse the series page, search MangaDex by title,
+          pick chapters, and watch live progress as pages are fetched, filtered and packed into downloadable files.
         </motion.p>
 
         {/* Format pills */}
@@ -100,12 +116,23 @@ export function Hero() {
         >
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Export:</span>
           {SUPPORTED_FORMATS.map((f) => (
-            <span key={f.label} className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+            <motion.span
+              key={f.label}
+              whileHover={{ y: -2, transition: { duration: 0.15 } }}
+              className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-foreground cursor-default"
+            >
               <f.icon className="h-3 w-3 text-muted-foreground" />
               {f.label}
               <span className="text-muted-foreground">{f.desc}</span>
-            </span>
+            </motion.span>
           ))}
+          <motion.span
+            whileHover={{ y: -2, transition: { duration: 0.15 } }}
+            className="inline-flex items-center gap-1 rounded-md bg-violet-50/50 dark:bg-violet-950/20 px-2 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-400 ring-1 ring-violet-200/50 dark:ring-violet-800/30 cursor-default"
+          >
+            <Search className="h-3 w-3" />
+            MangaDex search
+          </motion.span>
         </motion.div>
 
         <motion.div
@@ -118,8 +145,8 @@ export function Hero() {
             <motion.div
               key={f.title}
               variants={fadeUp}
-              whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-              className="group rounded-xl border border-border/40 bg-card/70 p-3 backdrop-blur transition-all hover:border-border hover:bg-card hover:shadow-sm"
+              whileHover={{ y: -3, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
+              className="group rounded-xl border border-border/40 bg-card/70 p-3 backdrop-blur-sm transition-all hover:border-border hover:bg-card hover:shadow-md"
             >
               <div className="flex items-center gap-2">
                 <div className={`grid h-8 w-8 place-items-center rounded-lg ${f.color} transition-transform group-hover:scale-110`}>

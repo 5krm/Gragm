@@ -60,7 +60,28 @@ export interface DownloadItem {
   format?: 'pdf' | 'cbz' | 'zip'
 }
 
+// ---- MangaDex search results ----
+
+export interface MangaSearchResult {
+  id: string
+  title: string
+  description: string
+  coverUrl: string | null
+  tags: string[]
+  status: string
+  lastChapter: string
+  year: number | null
+  url: string
+}
+
 // ---- WebSocket (socket.io) protocol on port 3003 ----
+
+export interface PdfMetadata {
+  title?: string
+  author?: string
+  subject?: string
+  creator?: string
+}
 
 export interface StartDownloadPayload {
   mangaUrl: string
@@ -71,6 +92,10 @@ export interface StartDownloadPayload {
   format: 'pdf' | 'cbz' | 'zip'
   /** Optional browser-bypass session (cookies + UA) reused by fast HTTP. */
   session?: BypassSession
+  /** Optional PDF metadata (title, author, subject). */
+  pdfMetadata?: PdfMetadata
+  /** If true, pack all chapters into a single ZIP archive. */
+  batchZip?: boolean
 }
 
 export type DownloadEvent =

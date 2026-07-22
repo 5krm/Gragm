@@ -192,13 +192,14 @@ function normalizeFormat(f: string | undefined): PackFormat {
 async function packImages(
   format: PackFormat,
   buffers: Buffer[],
-  metadata: { title: string; author: string },
+  metadata: { title: string; author: string; subject?: string; creator?: string },
 ): Promise<{ bytes: Uint8Array; ext: 'pdf' | 'cbz' | 'zip' }> {
   if (format === 'pdf') {
     const pdf = await PDFDocument.create()
     pdf.setTitle(metadata.title)
     pdf.setAuthor(metadata.author)
-    pdf.setCreator('Hybrid Manga Downloader')
+    pdf.setSubject(metadata.subject || 'Manga chapter download')
+    pdf.setCreator(metadata.creator || 'MangaGrabber — Hybrid Fast Downloader')
     pdf.setCreationDate(new Date())
     for (const jpeg of buffers) {
       const img = await pdf.embedJpg(jpeg)
@@ -315,9 +316,13 @@ async function downloadChapter(
   // Build the output file (PDF / CBZ / ZIP).
   try {
     const format = normalizeFormat(payload.format as string | undefined)
+    // Use pdfMetadata from payload if provided, otherwise fall back to defaults
+    const pdfMeta = payload.pdfMetadata || {}
     const { bytes, ext } = await packImages(format, valid, {
-      title: `${payload.mangaTitle} - ${chapter.title}`,
-      author: payload.mangaTitle,
+      title: pdfMeta.title || `${payload.mangaTitle} - ${chapter.title}`,
+      author: pdfMeta.author || payload.mangaTitle,
+      subject: pdfMeta.subject,
+      creator: pdfMeta.creator,
     })
 
     const fileBase = `Chapter_${chapter.number}`
@@ -351,6 +356,7 @@ async function downloadChapter(
         quality: payload.quality,
         durationMs,
         status: 'completed',
+        format: ext,
       },
     })
 
@@ -429,6 +435,58 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
       if (res.imageCount) totalImages += res.imageCount
     } else {
       failed++
+    }
+  }
+
+  // Batch ZIP: if requested, pack all completed chapter files into one archive.
+  if (payload.batchZip && success > 0) {
+    try {
+      log('info', `Packing ${success} chapters into a single ZIP archive…`)
+      const mangaSlug = safeFileName(payload.mangaTitle)
+      const chapterDir = path.join(DOWNLOAD_DIR, mangaSlug)
+      const batchFiles: Record<string, Uint8Array> = {}
+
+      // Collect all completed chapter files
+      const completedRows = await db.download.findMany({
+        where: { mangaUrl: payload.mangaUrl, status: 'completed' },
+        orderBy: { chapterNumber: 'asc' },
+      })
+      for (const row of completedRows) {
+        if (!row.pdfPath || !existsSync(row.pdfPath)) continue
+        const fileBuf = await fs.readFile(row.pdfPath)
+        const ext = path.extname(row.pdfPath).slice(1) // pdf, cbz, zip
+        const name = `${safeFileName(row.chapterTitle)}.${ext}`
+        batchFiles[name] = new Uint8Array(fileBuf.buffer, fileBuf.byteOffset, fileBuf.byteLength)
+      }
+
+      if (Object.keys(batchFiles).length > 0) {
+        const batchBytes = zipSync(batchFiles, { level: 6 })
+        const batchName = `${mangaSlug}_all_chapters.zip`
+        const batchPath = path.join(DOWNLOAD_DIR, batchName)
+        await fs.writeFile(batchPath, batchBytes)
+
+        const batchSizeMB = (batchBytes.byteLength / (1024 * 1024)).toFixed(2)
+        log('success', `✓ Batch ZIP created: ${batchName} (${batchSizeMB}MB, ${Object.keys(batchFiles).length} chapters)`)
+
+        // Create a download record for the batch ZIP
+        await db.download.create({
+          data: {
+            mangaTitle: payload.mangaTitle,
+            mangaUrl: payload.mangaUrl,
+            chapterTitle: 'All chapters (batch)',
+            chapterNumber: 0,
+            pdfPath: batchPath,
+            fileSizeBytes: BigInt(batchBytes.byteLength),
+            imageCount: totalImages,
+            quality: payload.quality,
+            durationMs,
+            status: 'completed',
+            format: 'batch_zip',
+          },
+        })
+      }
+    } catch (e: any) {
+      log('error', `Batch ZIP creation failed: ${e?.message || e}`)
     }
   }
 

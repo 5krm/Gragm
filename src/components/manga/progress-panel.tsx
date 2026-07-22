@@ -65,6 +65,8 @@ export function ProgressPanel() {
       workers: settings.workers,
       format: settings.format,
       session: (manga as any).session,
+      pdfMetadata: settings.pdfMetadata,
+      batchZip: settings.batchZip,
     })
   }
 

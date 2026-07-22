@@ -12,10 +12,11 @@ export async function GET() {
     take: 100,
   })
   const items: DownloadItem[] = rows.map((r) => {
-    // Derive the output format from the file extension on disk.
-    const ext = r.pdfPath.toLowerCase().split('.').pop() || 'pdf'
+    // Use stored format if available, otherwise derive from file extension.
+    const storedFormat = r.format || ''
+    const ext = storedFormat || r.pdfPath.toLowerCase().split('.').pop() || 'pdf'
     const format: 'pdf' | 'cbz' | 'zip' =
-      ext === 'cbz' ? 'cbz' : ext === 'zip' ? 'zip' : 'pdf'
+      ext === 'cbz' ? 'cbz' : ext === 'zip' ? 'zip' : ext === 'batch_zip' ? 'zip' : 'pdf'
     return {
       id: r.id,
       mangaTitle: r.mangaTitle,

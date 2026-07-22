@@ -134,6 +134,15 @@
   background: oklch(0.556 0 0 / 50%);
 }
 
+/* Custom scrollbar class for search results */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.708 0 0 / 20%);
+  border-radius: 2px;
+}
+
 /* Smooth scroll for scroll areas */
 [data-radix-scroll-area-viewport] {
   scroll-behavior: smooth;
@@ -175,4 +184,48 @@
 .dark .gradient-border::before {
   background: linear-gradient(135deg, oklch(0.55 0.18 15), oklch(0.5 0.15 350), oklch(0.45 0.12 280));
   background-size: 200% 200%;
+}
+
+/* Completion celebration animation */
+@keyframes confetti-burst {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  50% { opacity: 0.8; }
+  100% { transform: translateY(-40px) scale(0.3); opacity: 0; }
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.completion-ring {
+  animation: pulse-ring 1.5s ease-out 3;
+}
+
+.shimmer-bg {
+  background: linear-gradient(90deg, transparent, oklch(0.8 0.1 15 / 15%), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 2s ease infinite;
+}
+
+.dark .shimmer-bg {
+  background: linear-gradient(90deg, transparent, oklch(0.4 0.08 15 / 10%), transparent);
+  background-size: 200% 100%;
+}
+
+/* Glassmorphism card effect */
+.glass-card {
+  backdrop-filter: blur(12px) saturate(1.2);
+  background: oklch(1 0 0 / 70%);
+  border: 1px solid oklch(1 0 0 / 20%);
+}
+
+.dark .glass-card {
+  background: oklch(0.205 0 0 / 60%);
+  border: 1px solid oklch(1 0 0 / 8%);
 }

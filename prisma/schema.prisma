@@ -40,6 +40,7 @@ model Download {
   quality       Int     @default(85)
   durationMs    Int     @default(0)
   status        String  @default("completed") // completed | failed
+  format        String  @default("pdf") // pdf | cbz | zip | batch_zip
   createdAt     DateTime @default(now())
 
   manga         Manga?   @relation(fields: [mangaId], references: [id], onDelete: SetNull)
