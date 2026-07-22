@@ -1,0 +1,822 @@
+     1→'use client'
+     2→
+     3→import { useState, useEffect, useCallback, useRef } from 'react'
+     4→import {
+     5→  Search,
+     6→  Loader2,
+     7→  Link2,
+     8→  AlertCircle,
+     9→  Sparkles,
+    10→  FlaskConical,
+    11→  ShieldAlert,
+    12→  Lightbulb,
+    13→  Info,
+    14→  KeyRound,
+    15→  ChevronDown,
+    16→  ChevronUp,
+    17→  ClipboardPaste,
+    18→  ExternalLink,
+    19→  CheckCircle2,
+    20→  BookOpen,
+    21→  Globe,
+    22→  ImageOff,
+    23→  Star,
+    24→  Calendar,
+    25→  Tag,
+    26→  X,
+    27→  Command,
+    28→} from 'lucide-react'
+    29→import { Button } from '@/components/ui/button'
+    30→import { Input } from '@/components/ui/input'
+    31→import { Label } from '@/components/ui/label'
+    32→import { Slider } from '@/components/ui/slider'
+    33→import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+    34→import { Badge } from '@/components/ui/badge'
+    35→import { Textarea } from '@/components/ui/textarea'
+    36→import {
+    37→  Tooltip,
+    38→  TooltipContent,
+    39→  TooltipProvider,
+    40→  TooltipTrigger,
+    41→} from '@/components/ui/tooltip'
+    42→import {
+    43→  Collapsible,
+    44→  CollapsibleContent,
+    45→  CollapsibleTrigger,
+    46→} from '@/components/ui/collapsible'
+    47→import { useToast } from '@/hooks/use-toast'
+    48→import { useSession } from '@/lib/session'
+    49→import { motion, AnimatePresence } from 'framer-motion'
+    50→import { slideInTop, fadeIn, buttonHover, fadeUp, staggerContainer } from '@/lib/motion'
+    51→import type { MangaInfo, MangaSearchResult } from '@shared/types'
+    52→import { getDemoManga } from '@shared/demoData'
+    53→import {
+    54→  saveBypassCookies,
+    55→  autoFillFromSaved,
+    56→  getAllSavedBypasses,
+    57→  deleteBypassCookies,
+    58→} from '@/lib/cookieJar'
+    59→import { Clock, Trash2 } from 'lucide-react'
+    60→
+    61→// Motion-enabled shadcn Button
+    62→const MotionButton = motion.create(Button)
+    63→
+    64→const PRESETS = [
+    65→  { label: 'Low', value: 40, hint: 'Smallest files' },
+    66→  { label: 'Medium', value: 60, hint: 'Balanced' },
+    67→  { label: 'High', value: 80, hint: 'Default' },
+    68→  { label: 'Max', value: 100, hint: 'Best quality' },
+    69→]
+    70→
+    71→const WORKER_PRESETS = [
+    72→  { label: 'Slow', value: 16 },
+    73→  { label: 'Normal', value: 64 },
+    74→  { label: 'Fast', value: 128 },
+    75→  { label: 'Max', value: 200 },
+    76→]
+    77→
+    78→export function ParseCard() {
+    79→  const { url, setUrl, parsing, parseError, manga, setManga, setParsing, settings, setSettings } = useSession()
+    80→  const { toast } = useToast()
+    81→
+    82→  // Search state
+    83→  const [searchMode, setSearchMode] = useState<'url' | 'search'>('url')
+    84→  const [searchQuery, setSearchQuery] = useState('')
+    85→  const [searching, setSearching] = useState(false)
+    86→  const [searchResults, setSearchResults] = useState<MangaSearchResult[]>([])
+    87→  const [searchError, setSearchError] = useState<string | null>(null)
+    88→
+    89→  // Manual cookie bypass
+    90→  const [manualOpen, setManualOpen] = useState(false)
+    91→  const [manualCookies, setManualCookies] = useState('')
+    92→  const [manualUA, setManualUA] = useState('')
+    93→  const [savedBypasses, setSavedBypasses] = useState<Array<{ domain: string; entry: any }>>([])
+    94→
+    95→  // Error state for local rendering
+    96→  const [errorPayload, setErrorPayload] = useState<any>(null)
+    97→  const [bypassing, setBypassing] = useState(false)
+    98→  const [bypassStage, setBypassStage] = useState<string | null>(null)
+    99→
+   100→  // Settings tab
+   101→  const [settingsTab, setSettingsTab] = useState('quality')
+   102→
+   103→  // Load saved bypasses on mount
+   104→  useEffect(() => {
+   105→    setSavedBypasses(getAllSavedBypasses())
+   106→  }, [])
+   107→
+   108→  // Auto-fill from saved cookies when URL changes
+   109→  useEffect(() => {
+   110→    if (url) {
+   111→      const saved = autoFillFromSaved(url)
+   112→      if (saved) {
+   113→        setManualCookies(saved.cookies)
+   114→        setManualUA(saved.userAgent)
+   115→      }
+   116→    }
+   117→  }, [url])
+   118→
+   119→  // ---- Parse URL ----
+   120→  const handleParse = useCallback(async () => {
+   121→    if (!url.trim()) return
+   122→    setParsing(true, null)
+   123→    setErrorPayload(null)
+   124→
+   125→    // Check for manual cookies
+   126→    const useManual = manualCookies.trim() && manualOpen
+   127→
+   128→    try {
+   129→      const res = await fetch('/api/manga/parse', {
+   130→        method: 'POST',
+   131→        headers: { 'Content-Type': 'application/json' },
+   132→        body: JSON.stringify({
+   133→          url: url.trim(),
+   134→          forceBrowser: bypassing,
+   135→          manualCookies: useManual ? manualCookies : undefined,
+   136→          manualUserAgent: useManual ? manualUA : undefined,
+   137→        }),
+   138→      })
+   139→      const data = await res.json()
+   140→
+   141→      if (!res.ok) {
+   142→        setErrorPayload(data)
+   143→        setParsing(false, data?.error || data?.detail || 'Parse failed')
+   144→        // Save manual cookies if user provided them (even if they didn't work)
+   145→        if (useManual) {
+   146→          saveBypassCookies(url, manualCookies, manualUA)
+   147→          setSavedBypasses(getAllSavedBypasses())
+   148→        }
+   149→        return
+   150→      }
+   151→
+   152→      // Success
+   153→      setManga(data)
+   154→      setParsing(false)
+   155→      toast({ title: 'Loaded', description: `${data.title} — ${data.chapters?.length ?? 0} chapters` })
+   156→      // Save cookies on success
+   157→      if (useManual) {
+   158→        saveBypassCookies(url, manualCookies, manualUA)
+   159→        setSavedBypasses(getAllSavedBypasses())
+   160→      }
+   161→    } catch (e: any) {
+   162→      setErrorPayload({ error: 'Network error', kind: 'network', detail: e?.message || String(e) })
+   163→      setParsing(false, e?.message)
+   164→    }
+   165→  }, [url, bypassing, manualCookies, manualUA, manualOpen, setParsing, setManga, toast])
+   166→
+   167→  // ---- MangaDex Search ----
+   168→  const handleSearch = useCallback(async () => {
+   169→    if (!searchQuery.trim()) return
+   170→    setSearching(true)
+   171→    setSearchError(null)
+   172→    setSearchResults([])
+   173→
+   174→    try {
+   175→      const res = await fetch('/api/manga/search', {
+   176→        method: 'POST',
+   177→        headers: { 'Content-Type': 'application/json' },
+   178→        body: JSON.stringify({ query: searchQuery.trim(), limit: 10 }),
+   179→      })
+   180→      const data = await res.json()
+   181→
+   182→      if (!res.ok) {
+   183→        setSearchError(data?.error || 'Search failed')
+   184→        return
+   185→      }
+   186→
+   187→      setSearchResults(data.results || [])
+   188→      if (!data.results?.length) {
+   189→        setSearchError('No results found. Try a different search term.')
+   190→      }
+   191→    } catch (e: any) {
+   192→      setSearchError(e?.message || 'Search failed')
+   193→    } finally {
+   194→      setSearching(false)
+   195→    }
+   196→  }, [searchQuery])
+   197→
+   198→  // Select a search result → parse it
+   199→  const handleSelectResult = useCallback(async (result: MangaSearchResult) => {
+   200→    setUrl(result.url)
+   201→    setSearchMode('url')
+   202→    setParsing(true, null)
+   203→    setErrorPayload(null)
+   204→    setSearchResults([])
+   205→
+   206→    try {
+   207→      const res = await fetch('/api/manga/parse', {
+   208→        method: 'POST',
+   209→        headers: { 'Content-Type': 'application/json' },
+   210→        body: JSON.stringify({ url: result.url }),
+   211→      })
+   212→      const data = await res.json()
+   213→      if (!res.ok) {
+   214→        setErrorPayload(data)
+   215→        setParsing(false, data?.error || 'Parse failed')
+   216→        return
+   217→      }
+   218→      setManga(data)
+   219→      setParsing(false)
+   220→      toast({ title: 'Loaded from MangaDex', description: `${data.title} — ${data.chapters?.length ?? 0} chapters` })
+   221→    } catch (e: any) {
+   222→      setErrorPayload({ error: 'Network error', kind: 'network', detail: e?.message })
+   223→      setParsing(false, e?.message)
+   224→    }
+   225→  }, [setUrl, setParsing, setManga, toast])
+   226→
+   227→  // Demo mode
+   228→  const handleDemo = useCallback(() => {
+   229→    const demo = getDemoManga()
+   230→    setUrl('https://demo.local/series/sample-series')
+   231→    setManga(demo)
+   232→    toast({ title: 'Demo loaded', description: `${demo.chapters.length} placeholder chapters` })
+   233→  }, [setUrl, setManga, toast])
+   234→
+   235→  // ---- Render ----
+   236→  const isCf = errorPayload?.kind === 'cloudflare'
+   237→  const isBlocked = errorPayload?.kind === 'blocked'
+   238→
+   239→  return (
+   240→    <div className="flex flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden">
+   241→      {/* Header */}
+   242→      <div className="flex items-center justify-between border-b border-border/40 p-4 bg-gradient-to-r from-rose-50/30 to-pink-50/20 dark:from-rose-950/10 dark:to-pink-950/5">
+   243→        <div className="flex items-center gap-2">
+   244→          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+   245→            <Link2 className="h-4 w-4" />
+   246→          </div>
+   247→          <div>
+   248→            <h3 className="text-sm font-bold text-foreground">Manga URL</h3>
+   249→            <p className="text-[11px] text-muted-foreground">Parse a series page or search MangaDex</p>
+   250→          </div>
+   251→        </div>
+   252→        <div className="flex items-center gap-1.5">
+   253→          <MotionButton
+   254→            size="sm"
+   255→            variant="outline"
+   256→            className="h-8 gap-1 text-xs border-amber-200 bg-amber-50/50 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/30"
+   257→            onClick={handleDemo}
+   258→            whileHover={buttonHover.whileHover}
+   259→            whileTap={buttonHover.whileTap}
+   260→          >
+   261→            <FlaskConical className="h-3.5 w-3.5" /> Demo
+   262→          </MotionButton>
+   263→        </div>
+   264→      </div>
+   265→
+   266→      {/* Mode toggle: URL vs Search */}
+   267→      <div className="flex border-b border-border/30 bg-muted/20">
+   268→        <button
+   269→          onClick={() => setSearchMode('url')}
+   270→          className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-colors ${
+   271→            searchMode === 'url'
+   272→              ? 'text-rose-700 dark:text-rose-400 bg-card border-b-2 border-rose-500'
+   273→              : 'text-muted-foreground hover:text-foreground'
+   274→          }`}
+   275→        >
+   276→          <Link2 className="h-3.5 w-3.5" /> Paste URL
+   277→        </button>
+   278→        <button
+   279→          onClick={() => setSearchMode('search')}
+   280→          className={`flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-colors ${
+   281→            searchMode === 'search'
+   282→              ? 'text-rose-700 dark:text-rose-400 bg-card border-b-2 border-rose-500'
+   283→              : 'text-muted-foreground hover:text-foreground'
+   284→          }`}
+   285→        >
+   286→          <Search className="h-3.5 w-3.5" /> Search MangaDex
+   287→        </button>
+   288→      </div>
+   289→
+   290→      {/* URL input mode */}
+   291→      <AnimatePresence mode="wait">
+   292→        {searchMode === 'url' && (
+   293→          <motion.div
+   294→            key="url-mode"
+   295→            initial={{ opacity: 0, y: 4 }}
+   296→            animate={{ opacity: 1, y: 0 }}
+   297→            exit={{ opacity: 0, y: -4 }}
+   298→            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+   299→            className="p-4 space-y-3"
+   300→          >
+   301→            {/* URL input */}
+   302→            <div className="relative">
+   303→              <Globe className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground/50" />
+   304→              <Input
+   305→                data-action="url-input"
+   306→                value={url}
+   307→                onChange={(e) => setUrl(e.target.value)}
+   308→                placeholder="https://your-manga-site.com/series/title"
+   309→                className="h-10 pl-10 text-sm bg-gradient-to-r from-rose-50/20 to-pink-50/10 dark:from-rose-950/10 dark:to-pink-950/5 focus-visible:bg-background transition-colors border-border/60"
+   310→                onKeyDown={(e) => {
+   311→                  if (e.key === 'Enter' && url.trim()) handleParse()
+   312→                }}
+   313→              />
+   314→            </div>
+   315→
+   316→            {/* Parse button */}
+   317→            <MotionButton
+   318→              data-action="parse"
+   319→              className="w-full h-10 gap-2 bg-gradient-to-r from-rose-600 to-pink-600 dark:from-rose-500 dark:to-pink-500 text-white hover:from-rose-700 hover:to-pink-700 dark:hover:from-rose-600 dark:hover:to-pink-600 shadow-md shadow-rose-500/20 dark:shadow-rose-500/10 text-sm font-semibold"
+   320→              disabled={!url.trim() || parsing}
+   321→              onClick={handleParse}
+   322→              whileHover={buttonHover.whileHover}
+   323→              whileTap={buttonHover.whileTap}
+   324→            >
+   325→              {parsing ? (
+   326→                <Loader2 className="h-4 w-4 animate-spin" />
+   327→              ) : (
+   328→                <Search className="h-4 w-4" />
+   329→              )}
+   330→              {parsing ? 'Parsing…' : 'Parse'}
+   331→            </MotionButton>
+   332→
+   333→            {/* Quick-try suggestions */}
+   334→            <div className="flex items-center gap-1.5">
+   335→              <span className="text-[10px] text-muted-foreground">Try:</span>
+   336→              {[
+   337→                { label: 'MangaDex', url: 'https://mangadex.org/title/' },
+   338→                { label: 'Manga4Life', url: 'https://manga4life.com/manga/' },
+   339→                { label: 'Bato.to', url: 'https://bato.to/series/' },
+   340→              ].map((s) => (
+   341→                <button
+   342→                  key={s.label}
+   343→                  onClick={() => setUrl(s.url)}
+   344→                  className="rounded-md bg-muted/50 px-2 py-1 text-[10px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+   345→                >
+   346→                  {s.label}
+   347→                </button>
+   348→              ))}
+   349→            </div>
+   350→
+   351→            {/* Manual cookie bypass */}
+   352→            <Collapsible open={manualOpen} onOpenChange={setManualOpen}>
+   353→              <CollapsibleTrigger asChild>
+   354→                <button className="flex w-full items-center gap-1.5 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors">
+   355→                  <KeyRound className="h-3.5 w-3.5" />
+   356→                  Manual cookie bypass
+   357→                  {manualOpen ? <ChevronUp className="h-3 w-3 ml-auto" /> : <ChevronDown className="h-3 w-3 ml-auto" />}
+   358→                </button>
+   359→              </CollapsibleTrigger>
+   360→              <CollapsibleContent className="mt-2 space-y-2">
+   361→                <div className="rounded-xl bg-amber-50/30 dark:bg-amber-950/10 p-3 border border-amber-200/40 dark:border-amber-800/40">
+   362→                  <div className="flex items-center gap-1.5 mb-2">
+   363→                    <Info className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+   364→                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+   365→                      How to get your cookies
+   366→                    </span>
+   367→                  </div>
+   368→                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+   369→                    1. Open the manga URL in your browser<br />
+   370→                    2. Solve the Cloudflare challenge if prompted<br />
+   371→                    3. DevTools → Application → Cookies → copy all cookies<br />
+   372→                    4. Console → run <code className="rounded bg-muted px-1 font-mono text-[10px]">navigator.userAgent</code>
+   373→                  </p>
+   374→                </div>
+   375→
+   376→                <Textarea
+   377→                  value={manualCookies}
+   378→                  onChange={(e) => setManualCookies(e.target.value)}
+   379→                  placeholder="Paste cookies: name1=value1; name2=value2"
+   380→                  className="h-20 text-xs bg-background"
+   381→                />
+   382→                <Input
+   383→                  value={manualUA}
+   384→                  onChange={(e) => setManualUA(e.target.value)}
+   385→                  placeholder="Paste your User-Agent string"
+   386→                  className="h-9 text-xs bg-background"
+   387→                />
+   388→
+   389→                {/* Saved sessions */}
+   390→                {savedBypasses.length > 0 && (
+   391→                  <div className="space-y-1">
+   392→                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Saved sessions</span>
+   393→                    {savedBypasses.map(({ domain, entry }) => (
+   394→                      <div key={domain} className="flex items-center gap-2 rounded-md bg-muted/30 px-2 py-1.5">
+   395→                        <Clock className="h-3 w-3 text-muted-foreground" />
+   396→                        <span className="text-[11px] font-medium text-foreground">{domain}</span>
+   397→                        <span className="text-[10px] text-muted-foreground">{new Date(entry.savedAt).toLocaleDateString()}</span>
+   398→                        <button
+   399→                          onClick={() => {
+   400→                            setManualCookies(entry.cookies)
+   401→                            setManualUA(entry.userAgent)
+   402→                            toast({ title: 'Auto-filled', description: `Loaded saved session for ${domain}` })
+   403→                          }}
+   404→                          className="text-[10px] text-rose-600 dark:text-rose-400 hover:underline"
+   405→                        >
+   406→                          Fill
+   407→                        </button>
+   408→                        <button
+   409→                          onClick={() => {
+   410→                            deleteBypassCookies(domain)
+   411→                            setSavedBypasses(getAllSavedBypasses())
+   412→                          }}
+   413→                          className="ml-auto text-[10px] text-muted-foreground hover:text-rose-600"
+   414→                        >
+   415→                          <Trash2 className="h-3 w-3" />
+   416→                        </button>
+   417→                      </div>
+   418→                    ))}
+   419→                  </div>
+   420→                )}
+   421→              </CollapsibleContent>
+   422→            </Collapsible>
+   423→
+   424→            {/* Error display */}
+   425→            <AnimatePresence>
+   426→              {(isCf || isBlocked || errorPayload?.kind === 'http_error' || errorPayload?.kind === 'network' || errorPayload?.kind === 'manual_failed') && (
+   427→                <motion.div
+   428→                  key="error-panel"
+   429→                  initial={slideInTop.hidden}
+   430→                  animate={slideInTop.visible}
+   431→                  exit={{ opacity: 0, y: -6 }}
+   432→                  transition={{ duration: 0.25 }}
+   433→                  className={`rounded-xl p-4 ${
+   434→                    isCf
+   435→                      ? 'bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/40'
+   436→                      : isBlocked
+   437→                        ? 'bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/60 dark:border-rose-800/40'
+   438→                        : 'bg-rose-50/40 dark:bg-rose-950/20 border border-rose-200/40 dark:border-rose-800/30'
+   439→                  }`}
+   440→                >
+   441→                  <div className="flex items-start gap-2">
+   442→                    <ShieldAlert className={`h-5 w-5 shrink-0 ${isCf ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`} />
+   443→                    <div className="min-w-0 space-y-1.5">
+   444→                      <p className="text-xs font-bold text-foreground">
+   445→                        {isCf ? 'Cloudflare-protected site' : isBlocked ? 'Request blocked' : errorPayload?.error || 'Error'}
+   446→                      </p>
+   447→                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+   448→                        {errorPayload?.detail || errorPayload?.hint || 'An error occurred while parsing this URL.'}
+   449→                      </p>
+   450→
+   451→                      {isCf && (
+   452→                        <div className="mt-2 flex flex-wrap gap-2">
+   453→                          <MotionButton
+   454→                            size="sm"
+   455→                            className="h-7 gap-1 text-[11px] bg-gradient-to-r from-rose-600 to-pink-600 dark:from-rose-500 dark:to-pink-500 text-white"
+   456→                            onClick={() => { setBypassing(true); handleParse() }}
+   457→                            whileHover={buttonHover.whileHover}
+   458→                            whileTap={buttonHover.whileTap}
+   459→                          >
+   460→                            <Sparkles className="h-3 w-3" /> Retry with browser bypass
+   461→                          </MotionButton>
+   462→                          <MotionButton
+   463→                            size="sm"
+   464→                            variant="outline"
+   465→                            className="h-7 gap-1 text-[11px] border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+   466→                            onClick={() => setManualOpen(true)}
+   467→                            whileHover={buttonHover.whileHover}
+   468→                            whileTap={buttonHover.whileTap}
+   469→                          >
+   470→                            <KeyRound className="h-3 w-3" /> Manual cookie bypass
+   471→                          </MotionButton>
+   472→                          <MotionButton
+   473→                            size="sm"
+   474→                            variant="outline"
+   475→                            className="h-7 gap-1 text-[11px]"
+   476→                            onClick={handleDemo}
+   477→                            whileHover={buttonHover.whileHover}
+   478→                            whileTap={buttonHover.whileTap}
+   479→                          >
+   480→                            <FlaskConical className="h-3 w-3" /> Try Demo Mode
+   481→                          </MotionButton>
+   482→                        </div>
+   483→                      )}
+   484→
+   485→                      {errorPayload?.hint && !isCf && (
+   486→                        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-background/50 p-2">
+   487→                          <Lightbulb className="h-3.5 w-3.5 text-amber-500" />
+   488→                          <p className="text-[11px] text-muted-foreground">{errorPayload.hint}</p>
+   489→                        </div>
+   490→                      )}
+   491→                    </div>
+   492→                  </div>
+   493→                </motion.div>
+   494→              )}
+   495→            </AnimatePresence>
+   496→          </motion.div>
+   497→        )}
+   498→
+   499→        {/* Search mode */}
+   500→        {searchMode === 'search' && (
+   501→          <motion.div
+   502→            key="search-mode"
+   503→            initial={{ opacity: 0, y: 4 }}
+   504→            animate={{ opacity: 1, y: 0 }}
+   505→            exit={{ opacity: 0, y: -4 }}
+   506→            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+   507→            className="p-4 space-y-3"
+   508→          >
+   509→            <div className="relative">
+   510→              <Search className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground/50" />
+   511→              <Input
+   512→                value={searchQuery}
+   513→                onChange={(e) => setSearchQuery(e.target.value)}
+   514→                placeholder="Search manga by title…"
+   515→                className="h-10 pl-10 text-sm bg-gradient-to-r from-violet-50/20 to-pink-50/10 dark:from-violet-950/10 dark:to-pink-950/5 focus-visible:bg-background transition-colors border-border/60"
+   516→                onKeyDown={(e) => {
+   517→                  if (e.key === 'Enter' && searchQuery.trim()) handleSearch()
+   518→                }}
+   519→              />
+   520→              {searchQuery && (
+   521→                <button
+   522→                  onClick={() => { setSearchQuery(''); setSearchResults([]); setSearchError(null) }}
+   523→                  className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 grid place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+   524→                >
+   525→                  <X className="h-3 w-3" />
+   526→                </button>
+   527→              )}
+   528→            </div>
+   529→
+   530→            <MotionButton
+   531→              className="w-full h-10 gap-2 bg-gradient-to-r from-violet-600 to-pink-600 dark:from-violet-500 dark:to-pink-500 text-white hover:from-violet-700 hover:to-pink-700 dark:hover:from-violet-600 dark:hover:to-pink-600 shadow-md shadow-violet-500/20 dark:shadow-violet-500/10 text-sm font-semibold"
+   532→              disabled={!searchQuery.trim() || searching}
+   533→              onClick={handleSearch}
+   534→              whileHover={buttonHover.whileHover}
+   535→              whileTap={buttonHover.whileTap}
+   536→            >
+   537→              {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+   538→              {searching ? 'Searching…' : 'Search MangaDex'}
+   539→            </MotionButton>
+   540→
+   541→            {/* Search error */}
+   542→            {searchError && (
+   543→              <div className="rounded-lg bg-rose-50/50 dark:bg-rose-950/20 p-3 border border-rose-200/40 dark:border-rose-800/30">
+   544→                <div className="flex items-center gap-2">
+   545→                  <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+   546→                  <span className="text-xs text-rose-700 dark:text-rose-300">{searchError}</span>
+   547→                </div>
+   548→              </div>
+   549→            )}
+   550→
+   551→            {/* Search results */}
+   552→            {searchResults.length > 0 && (
+   553→              <motion.div
+   554→                variants={staggerContainer(0.04, 0.02)}
+   555→                initial="hidden"
+   556→                animate="visible"
+   557→                className="space-y-2 max-h-[28rem] overflow-y-auto custom-scrollbar"
+   558→              >
+   559→                {searchResults.map((r) => (
+   560→                  <motion.div
+   561→                    key={r.id}
+   562→                    variants={fadeUp}
+   563→                    whileHover={{ y: -2, transition: { duration: 0.18 } }}
+   564→                    className="group flex gap-3 rounded-xl border border-border/40 bg-card p-3 cursor-pointer transition-all hover:border-rose-300/50 dark:hover:border-rose-700/50 hover:bg-gradient-to-r hover:from-rose-50/30 hover:to-pink-50/20 dark:hover:from-rose-950/20 dark:hover:to-pink-950/10"
+   565→                    onClick={() => handleSelectResult(r)}
+   566→                  >
+   567→                    {/* Cover thumbnail */}
+   568→                    <div className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-violet-100 to-pink-100 dark:from-violet-950/30 dark:to-pink-950/30">
+   569→                      {r.coverUrl ? (
+   570→                        <img
+   571→                          src={r.coverUrl}
+   572→                          alt={r.title}
+   573→                          className="h-full w-full object-cover transition-transform group-hover:scale-105"
+   574→                          loading="lazy"
+   575→                          referrerPolicy="no-referrer"
+   576→                        />
+   577→                      ) : (
+   578→                        <div className="grid h-full w-full place-items-center text-muted-foreground">
+   579→                          <ImageOff className="h-5 w-5" />
+   580→                        </div>
+   581→                      )}
+   582→                    </div>
+   583→                    <div className="min-w-0 flex-1">
+   584→                      <div className="flex items-center gap-1.5">
+   585→                        <h4 className="truncate text-sm font-bold text-foreground group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
+   586→                          {r.title}
+   587→                        </h4>
+   588→                        {r.status === 'completed' && (
+   589→                          <Badge variant="outline" className="border-emerald-200 text-[9px] text-emerald-600 dark:border-emerald-800 dark:text-emerald-400">Completed</Badge>
+   590→                        )}
+   591→                        {r.status === 'ongoing' && (
+   592→                          <Badge variant="outline" className="border-amber-200 text-[9px] text-amber-600 dark:border-amber-800 dark:text-amber-400">Ongoing</Badge>
+   593→                        )}
+   594→                      </div>
+   595→                      {r.description && (
+   596→                        <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground leading-relaxed">
+   597→                          {r.description}
+   598→                        </p>
+   599→                      )}
+   600→                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+   601→                        {r.tags.map((tag) => (
+   602→                          <Badge key={tag} variant="outline" className="text-[9px] border-border/60 text-muted-foreground">
+   603→                            <Tag className="h-2 w-2 mr-0.5" />{tag}
+   604→                          </Badge>
+   605→                        ))}
+   606→                        {r.year && (
+   607→                          <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+   608→                            <Calendar className="h-2.5 w-2.5" /> {r.year}
+   609→                          </span>
+   610→                        )}
+   611→                        {r.lastChapter && r.lastChapter !== '?' && (
+   612→                          <span className="text-[10px] text-muted-foreground">· Ch {r.lastChapter}</span>
+   613→                        )}
+   614→                      </div>
+   615→                    </div>
+   616→                    <div className="shrink-0 self-center opacity-0 transition-opacity group-hover:opacity-100">
+   617→                      <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400">
+   618→                        <Command className="h-4 w-4" />
+   619→                      </div>
+   620→                    </div>
+   621→                  </motion.div>
+   622→                ))}
+   623→              </motion.div>
+   624→            )}
+   625→          </motion.div>
+   626→        )}
+   627→      </AnimatePresence>
+   628→
+   629→      {/* Settings tabs */}
+   630→      <div className="border-t border-border/40">
+   631→        <Tabs value={settingsTab} onValueChange={setSettingsTab}>
+   632→          <TabsList className="h-9 w-full justify-start rounded-none border-b border-border/30 bg-muted/20 px-2">
+   633→            <TabsTrigger value="quality" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400">
+   634→              Quality
+   635→            </TabsTrigger>
+   636→            <TabsTrigger value="concurrency" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400">
+   637→              Speed
+   638→            </TabsTrigger>
+   639→            <TabsTrigger value="format" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400">
+   640→              Format
+   641→            </TabsTrigger>
+   642→            <TabsTrigger value="metadata" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400">
+   643→              Metadata
+   644→            </TabsTrigger>
+   645→          </TabsList>
+   646→
+   647→          {/* Quality tab */}
+   648→          <TabsContent value="quality" className="p-3 pt-2 space-y-3">
+   649→            <div className="flex items-center gap-2">
+   650→              {PRESETS.map((p) => (
+   651→                <button
+   652→                  key={p.label}
+   653→                  onClick={() => setSettings({ quality: p.value })}
+   654→                  className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-all ${
+   655→                    settings.quality === p.value
+   656→                      ? 'bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm shadow-rose-500/20'
+   657→                      : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+   658→                  }`}
+   659→                >
+   660→                  <div>{p.label}</div>
+   661→                  <div className="text-[9px] opacity-70">{p.hint}</div>
+   662→                </button>
+   663→              ))}
+   664→            </div>
+   665→            <div className="flex items-center gap-3">
+   666→              <Slider
+   667→                value={[settings.quality]}
+   668→                onValueChange={(v) => setSettings({ quality: v[0] })}
+   669→                min={1}
+   670→                max={100}
+   671→                step={1}
+   672→                className="flex-1"
+   673→              />
+   674→              <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400 font-mono tabular-nums">
+   675→                q{settings.quality}
+   676→              </Badge>
+   677→            </div>
+   678→          </TabsContent>
+   679→
+   680→          {/* Concurrency tab */}
+   681→          <TabsContent value="concurrency" className="p-3 pt-2 space-y-3">
+   682→            <div className="flex items-center gap-2">
+   683→              {WORKER_PRESETS.map((p) => (
+   684→                <button
+   685→                  key={p.label}
+   686→                  onClick={() => setSettings({ workers: p.value })}
+   687→                  className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-all ${
+   688→                    settings.workers === p.value
+   689→                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 dark:from-amber-600 dark:to-orange-600 text-white shadow-sm shadow-amber-500/20'
+   690→                      : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+   691→                  }`}
+   692→                >
+   693→                  <div>{p.label}</div>
+   694→                  <div className="text-[9px] opacity-70">{p.value} workers</div>
+   695→                </button>
+   696→              ))}
+   697→            </div>
+   698→            <div className="flex items-center gap-3">
+   699→              <Slider
+   700→                value={[settings.workers]}
+   701→                onValueChange={(v) => setSettings({ workers: v[0] })}
+   702→                min={1}
+   703→                max={200}
+   704→                step={1}
+   705→                className="flex-1"
+   706→              />
+   707→              <Badge variant="outline" className="border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 font-mono tabular-nums">
+   708→                {settings.workers} workers
+   709→              </Badge>
+   710→            </div>
+   711→          </TabsContent>
+   712→
+   713→          {/* Format tab */}
+   714→          <TabsContent value="format" className="p-3 pt-2 space-y-3">
+   715→            <div className="grid grid-cols-3 gap-2">
+   716→              {[
+   717→                { value: 'pdf', label: 'PDF', desc: 'Portable document', icon: '📄' },
+   718→                { value: 'cbz', label: 'CBZ', desc: 'Comic archive', icon: '📦' },
+   719→                { value: 'zip', label: 'ZIP', desc: 'Standard archive', icon: '🗂️' },
+   720→              ].map((f) => (
+   721→                <button
+   722→                  key={f.value}
+   723→                  onClick={() => setSettings({ format: f.value as any })}
+   724→                  className={`rounded-xl px-3 py-3 text-center transition-all ${
+   725→                    settings.format === f.value
+   726→                      ? 'bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm shadow-rose-500/20 ring-2 ring-rose-500/30'
+   727→                      : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
+   728→                  }`}
+   729→                >
+   730→                  <div className="text-lg">{f.icon}</div>
+   731→                  <div className="text-xs font-bold">{f.label}</div>
+   732→                  <div className="text-[9px] opacity-70">{f.desc}</div>
+   733→                </button>
+   734→              ))}
+   735→            </div>
+   736→            {/* Batch ZIP toggle */}
+   737→            <div className="flex items-center justify-between rounded-lg bg-muted/30 p-3">
+   738→              <div className="flex items-center gap-2">
+   739→                <BookOpen className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+   740→                <div>
+   741→                  <div className="text-xs font-semibold text-foreground">Pack all chapters as single ZIP</div>
+   742→                  <div className="text-[10px] text-muted-foreground">Bundle all selected chapters into one ZIP archive</div>
+   743→                </div>
+   744→              </div>
+   745→              <button
+   746→                onClick={() => setSettings({ batchZip: !settings.batchZip })}
+   747→                className={`h-6 w-11 rounded-full transition-colors ${
+   748→                  settings.batchZip
+   749→                    ? 'bg-gradient-to-r from-violet-500 to-pink-500'
+   750→                    : 'bg-muted'
+   751→                }`}
+   752→              >
+   753→                <div className={`h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+   754→                  settings.batchZip ? 'translate-x-5' : 'translate-x-0.5'
+   755→                }`} />
+   756→              </button>
+   757→            </div>
+   758→          </TabsContent>
+   759→
+   760→          {/* PDF Metadata tab */}
+   761→          <TabsContent value="metadata" className="p-3 pt-2 space-y-3">
+   762→            <div className="rounded-lg bg-gradient-to-r from-rose-50/30 to-pink-50/20 dark:from-rose-950/10 dark:to-pink-950/5 p-3 border border-border/30">
+   763→              <div className="flex items-center gap-1.5 mb-2">
+   764→                <Info className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+   765→                <span className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+   766→                  PDF metadata is embedded in the output file
+   767→                </span>
+   768→              </div>
+   769→              <p className="text-[11px] text-muted-foreground">
+   770→                Set title, author, and subject metadata for your PDF files. These appear in PDF reader properties.
+   771→              </p>
+   772→            </div>
+   773→            <div className="space-y-2">
+   774→              <div className="space-y-1">
+   775→                <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Title</Label>
+   776→                <Input
+   777→                  value={settings.pdfMetadata?.title || ''}
+   778→                  onChange={(e) => setSettings({
+   779→                    pdfMetadata: { ...settings.pdfMetadata, title: e.target.value },
+   780→                  })}
+   781→                  placeholder="Auto-filled from manga title"
+   782→                  className="h-8 text-xs bg-background"
+   783→                />
+   784→              </div>
+   785→              <div className="space-y-1">
+   786→                <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Author</Label>
+   787→                <Input
+   788→                  value={settings.pdfMetadata?.author || ''}
+   789→                  onChange={(e) => setSettings({
+   790→                    pdfMetadata: { ...settings.pdfMetadata, author: e.target.value },
+   791→                  })}
+   792→                  placeholder="Unknown Author"
+   793→                  className="h-8 text-xs bg-background"
+   794→                />
+   795→              </div>
+   796→              <div className="space-y-1">
+   797→                <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Subject</Label>
+   798→                <Input
+   799→                  value={settings.pdfMetadata?.subject || ''}
+   800→                  onChange={(e) => setSettings({
+   801→                    pdfMetadata: { ...settings.pdfMetadata, subject: e.target.value },
+   802→                  })}
+   803→                  placeholder="Manga chapter download"
+   804→                  className="h-8 text-xs bg-background"
+   805→                />
+   806→              </div>
+   807→            </div>
+   808→          </TabsContent>
+   809→        </Tabs>
+   810→      </div>
+   811→
+   812→      {/* Instruction footer */}
+   813→      <div className="border-t border-border/30 bg-muted/20 px-4 py-2.5">
+   814→        <p className="text-[10px] text-muted-foreground leading-relaxed">
+   815→          Use a <span className="font-semibold text-foreground">series page</span> URL (not a single chapter). The parser detects chapters from the listing page.
+   816→          MangaDex URLs are automatically detected and parsed via the public API.
+   817→        </p>
+   818→      </div>
+   819→    </div>
+   820→  )
+   821→}
+   822→

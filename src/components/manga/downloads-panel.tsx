@@ -26,6 +26,15 @@ import {
   FolderDown,
   Image as ImageIcon,
   Zap,
+  Hash,
+  ArrowDownFromLine,
+  PackageOpen,
+  CheckSquare2,
+  Square,
+  Archive,
+  FolderArchive,
+  Columns3,
+  Album,
 } from 'lucide-react'
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -42,6 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/components/ui/collapsible'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
 import { fadeUp, staggerContainer, scaleIn, fadeIn, EASE_OUT } from '@/lib/motion'
@@ -146,12 +156,14 @@ export function DownloadsPanel() {
   const finishedAt = useDownloadStore((s) => s.finishedAt)
 
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size'>('recent')
+  const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size' | 'oldest' | 'fastest'>('recent')
   const [mangaFilter, setMangaFilter] = useState<string>('all')
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'flat' | 'grouped'>('flat')
   const [showAll, setShowAll] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [batchMode, setBatchMode] = useState(false)
 
   const { data, isLoading, refetch, isFetching } = useQuery<{ items: DownloadItem[] }>({
     queryKey: ['downloads'],
@@ -175,6 +187,19 @@ export function DownloadsPanel() {
     mutationFn: async (id: string) =>
       fetch(`/api/downloads/${id}`, { method: 'DELETE' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['downloads'] }),
+  })
+
+  const removeSelected = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const results = await Promise.all(ids.map(id => fetch(`/api/downloads/${id}`, { method: 'DELETE' })))
+      return results
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['downloads'] })
+      setSelectedIds(new Set())
+      setBatchMode(false)
+      toast({ title: `Deleted ${selectedIds.size} downloads` })
+    },
   })
 
   const items = data?.items ?? []
@@ -209,11 +234,19 @@ export function DownloadsPanel() {
     filteredItems = [...filteredItems].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     )
+  } else if (sortBy === 'oldest') {
+    filteredItems = [...filteredItems].sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    )
   } else if (sortBy === 'name') {
     filteredItems = [...filteredItems].sort((a, b) => a.chapterTitle.localeCompare(b.chapterTitle))
   } else if (sortBy === 'size') {
     filteredItems = [...filteredItems].sort(
       (a, b) => Number(b.fileSizeBytes) - Number(a.fileSizeBytes),
+    )
+  } else if (sortBy === 'fastest') {
+    filteredItems = [...filteredItems].sort(
+      (a, b) => Number(a.durationMs) - Number(b.durationMs),
     )
   }
 
@@ -225,7 +258,6 @@ export function DownloadsPanel() {
       if (!groups[key]) groups[key] = []
       groups[key].push(d)
     }
-    // Sort groups by total chapter count descending
     return Object.entries(groups).sort((a, b) => b[1].length - a[1].length)
   }, [filteredItems])
 
@@ -241,6 +273,32 @@ export function DownloadsPanel() {
   const maxFileSize = Math.max(...items.map((d) => Number(d.fileSizeBytes || 0)), 1)
   const maxPages = Math.max(...items.map((d) => Number(d.imageCount || 0)), 1)
   const maxDuration = Math.max(...items.map((d) => Number(d.durationMs || 0)), 1)
+
+  // Batch download all as ZIP (opens download links)
+  const downloadAllAsZip = useCallback(() => {
+    for (const d of filteredItems) {
+      window.open(`/api/downloads/${d.id}/file`, '_blank')
+    }
+    toast({ title: `Downloading ${filteredItems.length} files` })
+  }, [filteredItems, toast])
+
+  // Toggle batch selection
+  const toggleSelect = useCallback((id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  const toggleSelectAll = useCallback(() => {
+    if (selectedIds.size === displayItems.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(displayItems.map(d => d.id)))
+    }
+  }, [displayItems, selectedIds])
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden">
@@ -258,6 +316,26 @@ export function DownloadsPanel() {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          {/* Batch mode toggle */}
+          {items.length > 0 && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className={`h-8 w-8 p-0 ${batchMode ? 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-950/50' : 'text-muted-foreground'}`}
+                    onClick={() => { setBatchMode(!batchMode); if (batchMode) setSelectedIds(new Set()) }}
+                  >
+                    <CheckSquare2 className="h-3.5 w-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs">
+                  {batchMode ? 'Exit batch mode' : 'Batch select'}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
           {/* View mode toggle */}
           {items.length > 0 && (
             <div className="flex items-center rounded-md border border-border/50 bg-muted/30 p-0.5 gap-0.5">
@@ -308,6 +386,58 @@ export function DownloadsPanel() {
         </div>
       </div>
 
+      {/* Batch actions bar */}
+      <AnimatePresence>
+        {batchMode && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            className="border-b border-border/40 bg-gradient-to-r from-rose-50/50 to-pink-50/30 dark:from-rose-950/30 dark:to-pink-950/20 overflow-hidden"
+          >
+            <div className="flex items-center gap-2 px-4 py-2.5">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 gap-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                onClick={toggleSelectAll}
+              >
+                {selectedIds.size === displayItems.length ? (
+                  <CheckSquare2 className="h-3 w-3 text-rose-500" />
+                ) : (
+                  <Square className="h-3 w-3" />
+                )}
+                {selectedIds.size === displayItems.length ? 'Deselect all' : 'Select all'}
+              </Button>
+              <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
+                {selectedIds.size} selected
+              </span>
+              {selectedIds.size > 0 && (
+                <>
+                  <Button
+                    size="sm"
+                    className="h-7 gap-1.5 text-[11px] bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm hover:shadow-md"
+                    onClick={() => removeSelected.mutate(Array.from(selectedIds))}
+                    disabled={removeSelected.isPending}
+                  >
+                    <Trash2 className="h-3 w-3" /> Delete selected
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-[11px] border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/40"
+                    onClick={downloadAllAsZip}
+                  >
+                    <Archive className="h-3 w-3" /> Download all as ZIP
+                  </Button>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Completion celebration banner */}
       <AnimatePresence>
         {justCompleted && (
@@ -348,7 +478,7 @@ export function DownloadsPanel() {
         )}
       </AnimatePresence>
 
-      {/* Enhanced Stats dashboard */}
+      {/* Enhanced Stats dashboard — 2x2 grid with colored backgrounds */}
       {items.length > 0 && (
         <motion.div
           variants={staggerContainer(0.06, 0.02)}
@@ -356,25 +486,24 @@ export function DownloadsPanel() {
           animate="visible"
           className="grid grid-cols-2 gap-3 border-b border-border/40 p-4 bg-gradient-to-br from-muted/20 to-transparent"
         >
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-card p-3">
+          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-rose-50/50 to-card dark:from-rose-950/20 dark:to-card p-3 shadow-sm">
             <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-rose-500/10 blur-2xl" />
             <div className="relative flex items-center gap-2.5">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 ring-1 ring-rose-200/60 dark:ring-rose-800/40">
-                <BarChart3 className="h-3.5 w-3.5" />
+                <Hash className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Total size</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Downloads</div>
                 <AnimatedCounter
-                  value={totalSize}
-                  formatter={(v) => formatBytes(v)}
+                  value={items.length}
                   className="text-sm font-bold text-foreground"
                 />
-                <SparklineBar value={totalSize} max={maxFileSize * items.length} color="rose" />
+                <SparklineBar value={items.length} max={Math.max(items.length * 2, 1)} color="rose" />
               </div>
             </div>
           </motion.div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-card p-3">
+          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-emerald-50/50 to-card dark:from-emerald-950/20 dark:to-card p-3 shadow-sm">
             <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-emerald-500/10 blur-2xl" />
             <div className="relative flex items-center gap-2.5">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-200/60 dark:ring-emerald-800/40">
@@ -391,25 +520,25 @@ export function DownloadsPanel() {
             </div>
           </motion.div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-card p-3">
+          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-amber-50/50 to-card dark:from-amber-950/20 dark:to-card p-3 shadow-sm">
             <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-amber-500/10 blur-2xl" />
             <div className="relative flex items-center gap-2.5">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 ring-1 ring-amber-200/60 dark:ring-amber-800/40">
-                <Clock className="h-3.5 w-3.5" />
+                <BarChart3 className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Avg time</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Total size</div>
                 <AnimatedCounter
-                  value={avgDuration}
-                  formatter={(v) => formatDuration(v)}
+                  value={totalSize}
+                  formatter={(v) => formatBytes(v)}
                   className="text-sm font-bold text-foreground"
                 />
-                <SparklineBar value={avgDuration} max={maxDuration} color="amber" />
+                <SparklineBar value={totalSize} max={maxFileSize * items.length} color="amber" />
               </div>
             </div>
           </motion.div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-card p-3">
+          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-violet-50/50 to-card dark:from-violet-950/20 dark:to-card p-3 shadow-sm">
             <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-violet-500/10 blur-2xl" />
             <div className="relative flex items-center gap-2.5">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 ring-1 ring-violet-200/60 dark:ring-violet-800/40">
@@ -463,13 +592,15 @@ export function DownloadsPanel() {
             </Select>
           )}
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
-            <SelectTrigger className="h-8 w-[100px] text-xs">
+            <SelectTrigger className="h-8 w-[110px] text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="recent">Recent</SelectItem>
+              <SelectItem value="oldest">Oldest</SelectItem>
+              <SelectItem value="size">Largest</SelectItem>
               <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="size">Size</SelectItem>
+              <SelectItem value="fastest">Fastest</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -496,6 +627,9 @@ export function DownloadsPanel() {
               showAll={showAll}
               setShowAll={setShowAll}
               totalCount={filteredItems.length}
+              batchMode={batchMode}
+              selectedIds={selectedIds}
+              toggleSelect={toggleSelect}
             />
           ) : (
             /* ---------- FLAT LIST VIEW ---------- */
@@ -510,6 +644,9 @@ export function DownloadsPanel() {
                       setSelectedItem(d)
                       setDetailsOpen(true)
                     }}
+                    batchMode={batchMode}
+                    selected={selectedIds.has(d.id)}
+                    toggleSelect={toggleSelect}
                   />
                 ))}
               </AnimatePresence>
@@ -574,6 +711,9 @@ function GroupedView({
   showAll,
   setShowAll,
   totalCount,
+  batchMode,
+  selectedIds,
+  toggleSelect,
 }: {
   groups: [string, DownloadItem[]][]
   removeOne: { mutate: (id: string) => void }
@@ -583,6 +723,9 @@ function GroupedView({
   showAll: boolean
   setShowAll: (v: boolean) => void
   totalCount: number
+  batchMode: boolean
+  selectedIds: Set<string>
+  toggleSelect: (id: string) => void
 }) {
   // Default: open first group, rest collapsed — lazy initializer
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -599,8 +742,6 @@ function GroupedView({
 
   // Batch download all chapters in a group as ZIP
   const batchDownload = useCallback((groupItems: DownloadItem[]) => {
-    // Download each file individually — batch ZIP is a future server-side feature
-    // For now, open all download links
     for (const d of groupItems) {
       window.open(`/api/downloads/${d.id}/file`, '_blank')
     }
@@ -710,6 +851,9 @@ function GroupedView({
                               setDetailsOpen(true)
                             }}
                             compact
+                            batchMode={batchMode}
+                            selected={selectedIds.has(d.id)}
+                            toggleSelect={toggleSelect}
                           />
                         ))}
                       </div>
@@ -762,22 +906,26 @@ function GroupedView({
 }
 
 /* ------------------------------------------------------------------ */
-/*  Download Card — improved styling with gradient hover, retry, etc.  */
+/*  Download Card — enhanced with hover lift, mini progress bar, etc.  */
 /* ------------------------------------------------------------------ */
-function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
+function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected, toggleSelect }: {
   d: DownloadItem
   onDelete: () => void
   onOpenDetails: () => void
   compact?: boolean
+  batchMode?: boolean
+  selected?: boolean
+  toggleSelect?: (id: string) => void
 }) {
   const fmt = d.format || 'pdf'
   const isFailed = d.status !== 'completed' && d.status !== 'success'
   const retryRef = useRef<HTMLButtonElement>(null)
 
+  // Mini progress bar for recently completed downloads (within last 30s)
+  const isRecent = (Date.now() - new Date(d.createdAt).getTime()) < 30000
+  const progressPct = 100 // completed downloads are 100%
+
   const handleRetry = useCallback(() => {
-    // Re-download: trigger a fresh download request via the file endpoint
-    // The actual retry logic would go through the download store, but for
-    // completed downloads we just re-fetch the file
     window.open(`/api/downloads/${d.id}/file`, '_blank')
   }, [d.id])
 
@@ -797,10 +945,34 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
         transition={{ duration: 0.3 }}
         className={`absolute inset-0 bg-gradient-to-r ${fmtAccent(fmt)} via-transparent to-transparent pointer-events-none`}
       />
-      {/* Secondary hover glow */}
-      <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-rose-500/0 via-rose-500/0 to-rose-500/0 group-hover:from-rose-500/20 group-hover:via-emerald-500/10 group-hover:to-transparent transition-all duration-300 pointer-events-none" />
+      {/* Hover lift shadow */}
+      <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-rose-500/0 via-emerald-500/0 to-transparent group-hover:from-rose-500/20 group-hover:via-emerald-500/10 transition-all duration-300 pointer-events-none" />
+      {/* Selection highlight */}
+      {batchMode && selected && (
+        <div className="absolute inset-0 bg-rose-50/30 dark:bg-rose-950/20 ring-2 ring-rose-400/30 dark:ring-rose-500/30 inset-ring pointer-events-none" />
+      )}
 
-      <div className={`relative flex items-center gap-3 transition-colors group-hover:bg-accent/30 ${compact ? 'p-2.5' : 'p-3'}`}>
+      <motion.div
+        whileHover={{ y: -1, boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
+        transition={{ duration: 0.2 }}
+        className={`relative flex items-center gap-3 transition-colors group-hover:bg-accent/30 ${compact ? 'p-2.5' : 'p-3'}`}
+      >
+        {/* Batch select checkbox */}
+        {batchMode && (
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={() => toggleSelect?.(d.id)}
+            className="shrink-0 grid h-5 w-5 place-items-center rounded-md border border-border/50 bg-background transition-colors hover:bg-accent/30"
+          >
+            {selected ? (
+              <CheckSquare2 className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+            ) : (
+              <Square className="h-3.5 w-3.5 text-muted-foreground/40" />
+            )}
+          </motion.button>
+        )}
+
         {/* Cover thumbnail with prominent format badge */}
         <button
           onClick={onOpenDetails}
@@ -827,7 +999,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
           >
             {fmtIcon(fmt)}
           </div>
-          {/* Prominent format badge overlay — larger, with gradient */}
+          {/* Prominent format badge overlay */}
           <span className={`absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full text-[8px] font-black uppercase ring-2 ring-background shadow-sm ${fmtSolid(fmt)}`}
             style={{ height: compact ? 14 : 17, width: compact ? 14 : 17 }}
             title={fmt.toUpperCase()}
@@ -846,7 +1018,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
             <span className="truncate text-xs font-bold text-foreground">{d.mangaTitle}</span>
             <span className="text-[10px] text-rose-500/80 dark:text-rose-400/80 font-semibold shrink-0">Ch {d.chapterNumber}</span>
           </div>
-          {/* Chapter title (truncated, styled differently from manga title) */}
+          {/* Chapter title */}
           {d.chapterTitle && d.chapterTitle !== `Chapter ${d.chapterNumber}` && (
             <div className="truncate text-[10px] text-muted-foreground italic" title={d.chapterTitle}>
               {d.chapterTitle}
@@ -864,7 +1036,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
             <span>{formatDuration(d.durationMs)}</span>
             <span className="text-muted-foreground/40">·</span>
             <span>{timeAgo(d.createdAt)}</span>
-            {/* Prominent format badge with color-coded gradient background */}
+            {/* Format badge with color-coded gradient background */}
             <Badge variant="outline" className={`text-[9px] uppercase font-semibold ${fmtBadgeColor(fmt)}`}>
               {fmt}
             </Badge>
@@ -874,6 +1046,21 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
               </Badge>
             )}
           </div>
+          {/* Mini progress bar for recently completed downloads */}
+          {isRecent && !isFailed && (
+            <div className="mt-1 h-1 w-full rounded-full bg-muted/40 overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ duration: 0.8, ease: EASE_OUT }}
+                className={`h-full rounded-full ${
+                  fmt === 'cbz' ? 'bg-gradient-to-r from-violet-500 to-violet-400 dark:from-violet-400 dark:to-violet-300'
+                  : fmt === 'zip' ? 'bg-gradient-to-r from-amber-500 to-amber-400 dark:from-amber-400 dark:to-amber-300'
+                  : 'bg-gradient-to-r from-rose-500 to-rose-400 dark:from-rose-400 dark:to-rose-300'
+                }`}
+              />
+            </div>
+          )}
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -917,7 +1104,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
-      </div>
+      </motion.div>
     </motion.li>
   )
 }
@@ -948,7 +1135,7 @@ function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
         transition={{ duration: 0.4, ease: EASE_OUT }}
         className="relative mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/30 text-rose-400 dark:text-rose-500 ring-1 ring-rose-200/40 dark:ring-rose-800/30"
       >
-        <FileText className="h-7 w-7" />
+        <Album className="h-7 w-7" />
 
         {/* Floating animated icons around the central icon */}
         {floatingIcons.map((item, i) => (

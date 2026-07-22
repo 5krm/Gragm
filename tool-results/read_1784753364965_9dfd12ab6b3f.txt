@@ -1,0 +1,605 @@
+     1→   401→                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Avg time</div>
+     2→   402→                <AnimatedCounter
+     3→   403→                  value={avgDuration}
+     4→   404→                  formatter={(v) => formatDuration(v)}
+     5→   405→                  className="text-sm font-bold text-foreground"
+     6→   406→                />
+     7→   407→                <SparklineBar value={avgDuration} max={maxDuration} color="amber" />
+     8→   408→              </div>
+     9→   409→            </div>
+    10→   410→          </motion.div>
+    11→   411→
+    12→   412→          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-card p-3">
+    13→   413→            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-violet-500/10 blur-2xl" />
+    14→   414→            <div className="relative flex items-center gap-2.5">
+    15→   415→              <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 ring-1 ring-violet-200/60 dark:ring-violet-800/40">
+    16→   416→                <TrendingUp className="h-3.5 w-3.5" />
+    17→   417→              </span>
+    18→   418→              <div className="min-w-0 flex-1">
+    19→   419→                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Avg speed</div>
+    20→   420→                <AnimatedCounter
+    21→   421→                  value={avgSpeed}
+    22→   422→                  formatter={(v) => v > 0 ? `${v.toFixed(1)} img/s` : '—'}
+    23→   423→                  className="text-sm font-bold text-foreground"
+    24→   424→                />
+    25→   425→                <SparklineBar value={avgSpeed} max={Math.max(avgSpeed * 2, 1)} color="violet" />
+    26→   426→              </div>
+    27→   427→            </div>
+    28→   428→          </motion.div>
+    29→   429→        </motion.div>
+    30→   430→      )}
+    31→   431→
+    32→   432→      {/* Search & Filter bar — shown whenever there's at least one download */}
+    33→   433→      {items.length > 0 && (
+    34→   434→        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-gradient-to-r from-muted/30 to-muted/10 p-3">
+    35→   435→          <div className="relative flex-1 min-w-[120px]">
+    36→   436→            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
+    37→   437→            <Input
+    38→   438→              value={search}
+    39→   439→              onChange={(e) => setSearch(e.target.value)}
+    40→   440→              placeholder="Search by title, chapter…"
+    41→   441→              className="h-8 pl-8 pr-7 text-xs bg-background"
+    42→   442→            />
+    43→   443→            {search && (
+    44→   444→              <button
+    45→   445→                onClick={() => { setSearch(''); setMangaFilter('all') }}
+    46→   446→                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+    47→   447→              >
+    48→   448→                <X className="h-2.5 w-2.5" />
+    49→   449→              </button>
+    50→   450→            )}
+    51→   451→          </div>
+    52→   452→          {mangaTitles.length > 1 && (
+    53→   453→            <Select value={mangaFilter} onValueChange={setMangaFilter}>
+    54→   454→              <SelectTrigger className="h-8 w-[140px] text-xs">
+    55→   455→                <SelectValue placeholder="All manga" />
+    56→   456→              </SelectTrigger>
+    57→   457→              <SelectContent>
+    58→   458→                <SelectItem value="all">All manga</SelectItem>
+    59→   459→                {mangaTitles.map((t) => (
+    60→   460→                  <SelectItem key={t} value={t}>{t}</SelectItem>
+    61→   461→                ))}
+    62→   462→              </SelectContent>
+    63→   463→            </Select>
+    64→   464→          )}
+    65→   465→          <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+    66→   466→            <SelectTrigger className="h-8 w-[100px] text-xs">
+    67→   467→              <SelectValue />
+    68→   468→            </SelectTrigger>
+    69→   469→            <SelectContent>
+    70→   470→              <SelectItem value="recent">Recent</SelectItem>
+    71→   471→              <SelectItem value="name">Name</SelectItem>
+    72→   472→              <SelectItem value="size">Size</SelectItem>
+    73→   473→            </SelectContent>
+    74→   474→          </Select>
+    75→   475→        </div>
+    76→   476→      )}
+    77→   477→
+    78→   478→      <ScrollArea className="min-h-0 flex-1">
+    79→   479→        <div className="max-h-[26rem]">
+    80→   480→          {isLoading ? (
+    81→   481→            <div className="space-y-2 p-3">
+    82→   482→              {Array.from({ length: 4 }).map((_, i) => (
+    83→   483→                <Skeleton key={i} className="h-16 w-full rounded-xl" />
+    84→   484→              ))}
+    85→   485→            </div>
+    86→   486→          ) : filteredItems.length === 0 ? (
+    87→   487→            <EmptyLibraryState hasSearch={search.trim().length > 0} />
+    88→   488→          ) : viewMode === 'grouped' ? (
+    89→   489→            /* ---------- GROUPED VIEW ---------- */
+    90→   490→            <GroupedView
+    91→   491→              groups={groupedItems}
+    92→   492→              removeOne={removeOne}
+    93→   493→              setSelectedItem={setSelectedItem}
+    94→   494→              setDetailsOpen={setDetailsOpen}
+    95→   495→              maxDefault={MAX_DEFAULT}
+    96→   496→              showAll={showAll}
+    97→   497→              setShowAll={setShowAll}
+    98→   498→              totalCount={filteredItems.length}
+    99→   499→            />
+   100→   500→          ) : (
+   101→   501→            /* ---------- FLAT LIST VIEW ---------- */
+   102→   502→            <motion.ul layout className="divide-y divide-border/10">
+   103→   503→              <AnimatePresence initial={false}>
+   104→   504→                {displayItems.map((d) => (
+   105→   505→                  <DownloadCard
+   106→   506→                    key={d.id}
+   107→   507→                    d={d}
+   108→   508→                    onDelete={() => removeOne.mutate(d.id)}
+   109→   509→                    onOpenDetails={() => {
+   110→   510→                      setSelectedItem(d)
+   111→   511→                      setDetailsOpen(true)
+   112→   512→                    }}
+   113→   513→                  />
+   114→   514→                ))}
+   115→   515→              </AnimatePresence>
+   116→   516→            </motion.ul>
+   117→   517→          )}
+   118→   518→          {/* Show more / Show all pagination */}
+   119→   519→          {viewMode === 'flat' && hasMore && !showAll && (
+   120→   520→            <motion.div
+   121→   521→              initial={{ opacity: 0 }}
+   122→   522→              animate={{ opacity: 1 }}
+   123→   523→              className="flex items-center justify-center p-3 border-t border-border/20"
+   124→   524→            >
+   125→   525→              <Button
+   126→   526→                variant="ghost"
+   127→   527→                size="sm"
+   128→   528→                className="h-8 gap-1.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/50"
+   129→   529→                onClick={() => setShowAll(true)}
+   130→   530→              >
+   131→   531→                <ChevronDown className="h-3.5 w-3.5" />
+   132→   532→                Show all {filteredItems.length} downloads
+   133→   533→              </Button>
+   134→   534→            </motion.div>
+   135→   535→          )}
+   136→   536→          {viewMode === 'flat' && showAll && hasMore && (
+   137→   537→            <motion.div
+   138→   538→              initial={{ opacity: 0 }}
+   139→   539→              animate={{ opacity: 1 }}
+   140→   540→              className="flex items-center justify-center p-3 border-t border-border/20"
+   141→   541→            >
+   142→   542→              <Button
+   143→   543→                variant="ghost"
+   144→   544→                size="sm"
+   145→   545→                className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+   146→   546→                onClick={() => setShowAll(false)}
+   147→   547→              >
+   148→   548→                <ChevronRight className="h-3.5 w-3.5 rotate-90" />
+   149→   549→                Show first {MAX_DEFAULT} only
+   150→   550→              </Button>
+   151→   551→            </motion.div>
+   152→   552→          )}
+   153→   553→        </div>
+   154→   554→      </ScrollArea>
+   155→   555→      <DownloadDetailsDialog
+   156→   556→        item={selectedItem}
+   157→   557→        open={detailsOpen}
+   158→   558→        onClose={() => setDetailsOpen(false)}
+   159→   559→        onDelete={(id) => removeOne.mutate(id)}
+   160→   560→      />
+   161→   561→    </div>
+   162→   562→  )
+   163→   563→}
+   164→   564→
+   165→   565→/* ------------------------------------------------------------------ */
+   166→   566→/*  Grouped View — downloads grouped under collapsible manga headers   */
+   167→   567→/* ------------------------------------------------------------------ */
+   168→   568→function GroupedView({
+   169→   569→  groups,
+   170→   570→  removeOne,
+   171→   571→  setSelectedItem,
+   172→   572→  setDetailsOpen,
+   173→   573→  maxDefault,
+   174→   574→  showAll,
+   175→   575→  setShowAll,
+   176→   576→  totalCount,
+   177→   577→}: {
+   178→   578→  groups: [string, DownloadItem[]][]
+   179→   579→  removeOne: { mutate: (id: string) => void }
+   180→   580→  setSelectedItem: (d: DownloadItem) => void
+   181→   581→  setDetailsOpen: (v: boolean) => void
+   182→   582→  maxDefault: number
+   183→   583→  showAll: boolean
+   184→   584→  setShowAll: (v: boolean) => void
+   185→   585→  totalCount: number
+   186→   586→}) {
+   187→   587→  // Default: open first group, rest collapsed — lazy initializer
+   188→   588→  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+   189→   589→    if (groups.length > 0) {
+   190→   590→      return { [groups[0][0]]: true }
+   191→   591→    }
+   192→   592→    return {}
+   193→   593→  })
+   194→   594→  const { toast } = useToast()
+   195→   595→
+   196→   596→  const toggleGroup = (title: string) => {
+   197→   597→    setOpenGroups((prev) => ({ ...prev, [title]: !prev[title] }))
+   198→   598→  }
+   199→   599→
+   200→   600→  // Batch download all chapters in a group as ZIP
+   201→   601→  const batchDownload = useCallback((groupItems: DownloadItem[]) => {
+   202→   602→    // Download each file individually — batch ZIP is a future server-side feature
+   203→   603→    // For now, open all download links
+   204→   604→    for (const d of groupItems) {
+   205→   605→      window.open(`/api/downloads/${d.id}/file`, '_blank')
+   206→   606→    }
+   207→   607→    toast({ title: `Downloading ${groupItems.length} files` })
+   208→   608→  }, [toast])
+   209→   609→
+   210→   610→  const displayedGroupCount = showAll ? groups.length : Math.min(groups.length, 5)
+   211→   611→
+   212→   612→  return (
+   213→   613→    <motion.div layout className="divide-y divide-border/10">
+   214→   614→      <AnimatePresence initial={false}>
+   215→   615→        {groups.slice(0, displayedGroupCount).map(([mangaTitle, groupItems]) => {
+   216→   616→          const isOpen = openGroups[mangaTitle] ?? false
+   217→   617→          const totalGroupSize = groupItems.reduce((s, d) => s + Number(d.fileSizeBytes || 0), 0)
+   218→   618→          const totalGroupPages = groupItems.reduce((s, d) => s + Number(d.imageCount || 0), 0)
+   219→   619→          const coverUrl = groupItems.find((d) => d.coverUrl)?.coverUrl
+   220→   620→          const primaryFormat = groupItems[0]?.format || 'pdf'
+   221→   621→
+   222→   622→          return (
+   223→   623→            <Collapsible key={mangaTitle} open={isOpen} onOpenChange={() => toggleGroup(mangaTitle)}>
+   224→   624→              {/* Group header */}
+   225→   625→              <motion.div
+   226→   626→                initial={{ opacity: 0 }}
+   227→   627→                animate={{ opacity: 1 }}
+   228→   628→                className="group relative"
+   229→   629→              >
+   230→   630→                <CollapsibleTrigger asChild>
+   231→   631→                  <button className="relative flex w-full items-center gap-3 p-3 transition-colors hover:bg-accent/30 text-left cursor-pointer">
+   232→   632→                    {/* Expand/collapse chevron */}
+   233→   633→                    <motion.span
+   234→   634→                      animate={{ rotate: isOpen ? 90 : 0 }}
+   235→   635→                      transition={{ duration: 0.2, ease: EASE_OUT }}
+   236→   636→                      className="grid h-5 w-5 place-items-center rounded-md text-muted-foreground"
+   237→   637→                    >
+   238→   638→                      <ChevronRight className="h-3.5 w-3.5" />
+   239→   639→                    </motion.span>
+   240→   640→
+   241→   641→                    {/* Cover thumbnail */}
+   242→   642→                    <div className="relative h-10 w-7 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border/40">
+   243→   643→                      {coverUrl ? (
+   244→   644→                        <img
+   245→   645→                          src={coverUrl}
+   246→   646→                          alt={mangaTitle}
+   247→   647→                          className="h-full w-full object-cover"
+   248→   648→                          loading="lazy"
+   249→   649→                          referrerPolicy="no-referrer"
+   250→   650→                          onError={(e) => {
+   251→   651→                            (e.target as HTMLImageElement).style.display = 'none'
+   252→   652→                            const sib = (e.target as HTMLImageElement).nextElementSibling as HTMLElement | null
+   253→   653→                            if (sib) sib.style.display = 'grid'
+   254→   654→                          }}
+   255→   655→                        />
+   256→   656→                      ) : null}
+   257→   657→                      <div className={`absolute inset-0 grid place-items-center ${fmtColor(primaryFormat)} ${coverUrl ? 'hidden' : ''}`}>
+   258→   658→                        {fmtIcon(primaryFormat)}
+   259→   659→                      </div>
+   260→   660→                    </div>
+   261→   661→
+   262→   662→                    {/* Title & stats */}
+   263→   663→                    <div className="min-w-0 flex-1">
+   264→   664→                      <div className="truncate text-xs font-bold text-foreground">{mangaTitle}</div>
+   265→   665→                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+   266→   666→                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+   267→   667→                          {groupItems.length} ch
+   268→   668→                        </span>
+   269→   669→                        <span>·</span>
+   270→   670→                        <span>{formatBytes(totalGroupSize)}</span>
+   271→   671→                        <span>·</span>
+   272→   672→                        <span>{totalGroupPages}p</span>
+   273→   673→                      </div>
+   274→   674→                    </div>
+   275→   675→
+   276→   676→                    {/* Download all button */}
+   277→   677→                    <Button
+   278→   678→                      variant="ghost"
+   279→   679→                      size="sm"
+   280→   680→                      className="h-7 gap-1 text-[10px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50 shrink-0"
+   281→   681→                      onClick={(e) => { e.stopPropagation(); batchDownload(groupItems) }}
+   282→   682→                      title="Download all chapters"
+   283→   683→                    >
+   284→   684→                      <FolderDown className="h-3 w-3" />
+   285→   685→                      Download all
+   286→   686→                    </Button>
+   287→   687→                  </button>
+   288→   688→                </CollapsibleTrigger>
+   289→   689→              </motion.div>
+   290→   690→
+   291→   691→              {/* Collapsible content: chapter cards */}
+   292→   692→              <CollapsibleContent forceMount>
+   293→   693→                <AnimatePresence initial={false}>
+   294→   694→                  {isOpen && (
+   295→   695→                    <motion.div
+   296→   696→                      initial={{ height: 0, opacity: 0 }}
+   297→   697→                      animate={{ height: 'auto', opacity: 1 }}
+   298→   698→                      exit={{ height: 0, opacity: 0 }}
+   299→   699→                      transition={{ duration: 0.3, ease: EASE_OUT }}
+   300→   700→                      className="overflow-hidden"
+   301→   701→                    >
+   302→   702→                      <div className="divide-y divide-border/10 border-t border-border/20 bg-muted/10">
+   303→   703→                        {groupItems.map((d) => (
+   304→   704→                          <DownloadCard
+   305→   705→                            key={d.id}
+   306→   706→                            d={d}
+   307→   707→                            onDelete={() => removeOne.mutate(d.id)}
+   308→   708→                            onOpenDetails={() => {
+   309→   709→                              setSelectedItem(d)
+   310→   710→                              setDetailsOpen(true)
+   311→   711→                            }}
+   312→   712→                            compact
+   313→   713→                          />
+   314→   714→                        ))}
+   315→   715→                      </div>
+   316→   716→                    </motion.div>
+   317→   717→                  )}
+   318→   718→                </AnimatePresence>
+   319→   719→              </CollapsibleContent>
+   320→   720→            </Collapsible>
+   321→   721→          )
+   322→   722→        })}
+   323→   723→      </AnimatePresence>
+   324→   724→
+   325→   725→      {/* Show more groups */}
+   326→   726→      {groups.length > 5 && !showAll && (
+   327→   727→        <motion.div
+   328→   728→          initial={{ opacity: 0 }}
+   329→   729→          animate={{ opacity: 1 }}
+   330→   730→          className="flex items-center justify-center p-3 border-t border-border/20"
+   331→   731→        >
+   332→   732→          <Button
+   333→   733→            variant="ghost"
+   334→   734→            size="sm"
+   335→   735→            className="h-8 gap-1.5 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:text-rose-300 dark:hover:bg-rose-950/50"
+   336→   736→            onClick={() => setShowAll(true)}
+   337→   737→          >
+   338→   738→            <ChevronDown className="h-3.5 w-3.5" />
+   339→   739→            Show all {totalCount} downloads in {groups.length} groups
+   340→   740→          </Button>
+   341→   741→        </motion.div>
+   342→   742→      )}
+   343→   743→      {showAll && groups.length > 5 && (
+   344→   744→        <motion.div
+   345→   745→          initial={{ opacity: 0 }}
+   346→   746→          animate={{ opacity: 1 }}
+   347→   747→          className="flex items-center justify-center p-3 border-t border-border/20"
+   348→   748→        >
+   349→   749→          <Button
+   350→   750→            variant="ghost"
+   351→   751→            size="sm"
+   352→   752→            className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+   353→   753→            onClick={() => setShowAll(false)}
+   354→   754→          >
+   355→   755→            <ChevronRight className="h-3.5 w-3.5 rotate-90" />
+   356→   756→            Collapse groups
+   357→   757→          </Button>
+   358→   758→        </motion.div>
+   359→   759→      )}
+   360→   760→    </motion.div>
+   361→   761→  )
+   362→   762→}
+   363→   763→
+   364→   764→/* ------------------------------------------------------------------ */
+   365→   765→/*  Download Card — improved styling with gradient hover, retry, etc.  */
+   366→   766→/* ------------------------------------------------------------------ */
+   367→   767→function DownloadCard({ d, onDelete, onOpenDetails, compact }: {
+   368→   768→  d: DownloadItem
+   369→   769→  onDelete: () => void
+   370→   770→  onOpenDetails: () => void
+   371→   771→  compact?: boolean
+   372→   772→}) {
+   373→   773→  const fmt = d.format || 'pdf'
+   374→   774→  const isFailed = d.status !== 'completed' && d.status !== 'success'
+   375→   775→  const retryRef = useRef<HTMLButtonElement>(null)
+   376→   776→
+   377→   777→  const handleRetry = useCallback(() => {
+   378→   778→    // Re-download: trigger a fresh download request via the file endpoint
+   379→   779→    // The actual retry logic would go through the download store, but for
+   380→   780→    // completed downloads we just re-fetch the file
+   381→   781→    window.open(`/api/downloads/${d.id}/file`, '_blank')
+   382→   782→  }, [d.id])
+   383→   783→
+   384→   784→  return (
+   385→   785→    <motion.li
+   386→   786→      layout
+   387→   787→      initial={{ opacity: 0, y: -6 }}
+   388→   788→      animate={{ opacity: 1, y: 0 }}
+   389→   789→      exit={{ opacity: 0, scale: 0.96 }}
+   390→   790→      transition={{ duration: 0.22, ease: EASE_OUT }}
+   391→   791→      className="group relative overflow-hidden"
+   392→   792→    >
+   393→   793→      {/* Animated gradient reveal on hover */}
+   394→   794→      <motion.div
+   395→   795→        initial={{ opacity: 0 }}
+   396→   796→        whileHover={{ opacity: 1 }}
+   397→   797→        transition={{ duration: 0.3 }}
+   398→   798→        className={`absolute inset-0 bg-gradient-to-r ${fmtAccent(fmt)} via-transparent to-transparent pointer-events-none`}
+   399→   799→      />
+   400→   800→      {/* Secondary hover glow */}
+   401→   801→      <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-rose-500/0 via-rose-500/0 to-rose-500/0 group-hover:from-rose-500/20 group-hover:via-emerald-500/10 group-hover:to-transparent transition-all duration-300 pointer-events-none" />
+   402→   802→
+   403→   803→      <div className={`relative flex items-center gap-3 transition-colors group-hover:bg-accent/30 ${compact ? 'p-2.5' : 'p-3'}`}>
+   404→   804→        {/* Cover thumbnail with prominent format badge */}
+   405→   805→        <button
+   406→   806→          onClick={onOpenDetails}
+   407→   807→          className="relative shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-muted to-muted/60 dark:from-muted/40 dark:to-muted/20 ring-1 ring-border/40 transition-all duration-200 group-hover:ring-rose-300/60 dark:group-hover:ring-rose-700/40 group-hover:scale-105 cursor-pointer"
+   408→   808→          style={{ height: compact ? 36 : 44, width: compact ? 28 : 34 }}
+   409→   809→          title="View details"
+   410→   810→        >
+   411→   811→          {d.coverUrl ? (
+   412→   812→            <img
+   413→   813→              src={d.coverUrl}
+   414→   814→              alt={d.mangaTitle}
+   415→   815→              className="h-full w-full object-cover"
+   416→   816→              loading="lazy"
+   417→   817→              referrerPolicy="no-referrer"
+   418→   818→              onError={(e) => {
+   419→   819→                (e.target as HTMLImageElement).style.display = 'none'
+   420→   820→                const sib = (e.target as HTMLImageElement).nextElementSibling as HTMLElement | null
+   421→   821→                if (sib) sib.style.display = 'grid'
+   422→   822→              }}
+   423→   823→            />
+   424→   824→          ) : null}
+   425→   825→          <div
+   426→   826→            className={`absolute inset-0 grid place-items-center ${fmtColor(fmt)} ${d.coverUrl ? 'hidden' : ''}`}
+   427→   827→          >
+   428→   828→            {fmtIcon(fmt)}
+   429→   829→          </div>
+   430→   830→          {/* Prominent format badge overlay — larger, with gradient */}
+   431→   831→          <span className={`absolute -bottom-0.5 -right-0.5 grid place-items-center rounded-full text-[8px] font-black uppercase ring-2 ring-background shadow-sm ${fmtSolid(fmt)}`}
+   432→   832→            style={{ height: compact ? 14 : 17, width: compact ? 14 : 17 }}
+   433→   833→            title={fmt.toUpperCase()}
+   434→   834→          >
+   435→   835→            {fmtLetter(fmt)}
+   436→   836→          </span>
+   437→   837→        </button>
+   438→   838→
+   439→   839→        <button
+   440→   840→          onClick={onOpenDetails}
+   441→   841→          className="min-w-0 flex-1 text-left cursor-pointer"
+   442→   842→          title="View details"
+   443→   843→        >
+   444→   844→          {/* Better hierarchy: manga title bold, chapter title distinct */}
+   445→   845→          <div className="flex items-baseline gap-1">
+   446→   846→            <span className="truncate text-xs font-bold text-foreground">{d.mangaTitle}</span>
+   447→   847→            <span className="text-[10px] text-rose-500/80 dark:text-rose-400/80 font-semibold shrink-0">Ch {d.chapterNumber}</span>
+   448→   848→          </div>
+   449→   849→          {/* Chapter title (truncated, styled differently from manga title) */}
+   450→   850→          {d.chapterTitle && d.chapterTitle !== `Chapter ${d.chapterNumber}` && (
+   451→   851→            <div className="truncate text-[10px] text-muted-foreground italic" title={d.chapterTitle}>
+   452→   852→              {d.chapterTitle}
+   453→   853→            </div>
+   454→   854→          )}
+   455→   855→          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground">
+   456→   856→            <span className="font-semibold text-foreground">
+   457→   857→              {formatBytes(d.fileSizeBytes)}
+   458→   858→            </span>
+   459→   859→            <span className="text-muted-foreground/40">·</span>
+   460→   860→            <span>{d.imageCount}p</span>
+   461→   861→            <span className="text-muted-foreground/40">·</span>
+   462→   862→            <span>q{d.quality}</span>
+   463→   863→            <span className="text-muted-foreground/40">·</span>
+   464→   864→            <span>{formatDuration(d.durationMs)}</span>
+   465→   865→            <span className="text-muted-foreground/40">·</span>
+   466→   866→            <span>{timeAgo(d.createdAt)}</span>
+   467→   867→            {/* Prominent format badge with color-coded gradient background */}
+   468→   868→            <Badge variant="outline" className={`text-[9px] uppercase font-semibold ${fmtBadgeColor(fmt)}`}>
+   469→   869→              {fmt}
+   470→   870→            </Badge>
+   471→   871→            {isFailed && (
+   472→   872→              <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600 dark:border-rose-800 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/50 dark:to-red-950/30">
+   473→   873→                {d.status}
+   474→   874→              </Badge>
+   475→   875→            )}
+   476→   876→          </div>
+   477→   877→        </button>
+   478→   878→
+   479→   879→        <div className="flex shrink-0 items-center gap-1">
+   480→   880→          {/* Per-chapter retry for failed downloads */}
+   481→   881→          {isFailed && (
+   482→   882→            <motion.button
+   483→   883→              ref={retryRef}
+   484→   884→              onClick={handleRetry}
+   485→   885→              whileHover={{ scale: 1.1 }}
+   486→   886→              whileTap={{ scale: 0.9 }}
+   487→   887→              className="grid h-7 w-7 place-items-center rounded-md bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:hover:bg-amber-900/50 ring-1 ring-amber-200/60 dark:ring-amber-800/40 transition-colors"
+   488→   888→              title="Retry this chapter"
+   489→   889→            >
+   490→   890→              <RotateCw className="h-3 w-3" />
+   491→   891→            </motion.button>
+   492→   892→          )}
+   493→   893→          {/* Download button */}
+   494→   894→          <motion.a
+   495→   895→            href={`/api/downloads/${d.id}/file`}
+   496→   896→            whileHover={{ scale: 1.05 }}
+   497→   897→            whileTap={{ scale: 0.95 }}
+   498→   898→            className="grid h-7 w-7 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800 ring-1 ring-rose-200/60 dark:ring-rose-800/40 transition-colors"
+   499→   899→            title={`Download ${fmt.toUpperCase()}`}
+   500→   900→          >
+   501→   901→            <DownloadIcon className="h-3.5 w-3.5" />
+   502→   902→          </motion.a>
+   503→   903→          {/* Details button */}
+   504→   904→          <button
+   505→   905→            onClick={onOpenDetails}
+   506→   906→            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-violet-50 hover:text-violet-600 group-hover:opacity-100 dark:text-violet-400 dark:hover:bg-violet-950/50 ring-1 ring-transparent hover:ring-violet-200/60 dark:hover:ring-violet-800/40"
+   507→   907→            title="View details"
+   508→   908→          >
+   509→   909→            <InfoIcon className="h-3.5 w-3.5" />
+   510→   910→          </button>
+   511→   911→          {/* Delete button */}
+   512→   912→          <button
+   513→   913→            onClick={onDelete}
+   514→   914→            className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-0 dark:group-hover:opacity-100 dark:hover:bg-rose-950/50 ring-1 ring-transparent hover:ring-rose-200/60 dark:hover:ring-rose-800/40"
+   515→   915→            title="Delete"
+   516→   916→          >
+   517→   917→            <Trash2 className="h-3.5 w-3.5" />
+   518→   918→          </button>
+   519→   919→        </div>
+   520→   920→      </div>
+   521→   921→    </motion.li>
+   522→   922→  )
+   523→   923→}
+   524→   924→
+   525→   925→/* ------------------------------------------------------------------ */
+   526→   926→/*  Empty Library State — animated floating icons                      */
+   527→   927→/* ------------------------------------------------------------------ */
+   528→   928→const floatingIcons = [
+   529→   929→  { icon: <FileText className="h-5 w-5" />, delay: 0, x: -30, y: 10, color: 'text-rose-400 dark:text-rose-500' },
+   530→   930→  { icon: <FileArchive className="h-4 w-4" />, delay: 0.4, x: 25, y: -15, color: 'text-violet-400 dark:text-violet-500' },
+   531→   931→  { icon: <ImageIcon className="h-4 w-4" />, delay: 0.8, x: -10, y: -20, color: 'text-emerald-400 dark:text-emerald-500' },
+   532→   932→  { icon: <Zap className="h-4 w-4" />, delay: 1.2, x: 20, y: 12, color: 'text-amber-400 dark:text-amber-500' },
+   533→   933→  { icon: <Package className="h-3.5 w-3.5" />, delay: 1.6, x: -20, y: -10, color: 'text-pink-400 dark:text-pink-500' },
+   534→   934→]
+   535→   935→
+   536→   936→function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
+   537→   937→  return (
+   538→   938→    <motion.div
+   539→   939→      initial={{ opacity: 0 }}
+   540→   940→      animate={{ opacity: 1 }}
+   541→   941→      transition={{ duration: 0.4, ease: EASE_OUT }}
+   542→   942→      className="relative p-10 text-center"
+   543→   943→    >
+   544→   944→      {/* Central empty icon */}
+   545→   945→      <motion.div
+   546→   946→        initial={{ scale: 0.8, opacity: 0 }}
+   547→   947→        animate={{ scale: 1, opacity: 1 }}
+   548→   948→        transition={{ duration: 0.4, ease: EASE_OUT }}
+   549→   949→        className="relative mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/30 text-rose-400 dark:text-rose-500 ring-1 ring-rose-200/40 dark:ring-rose-800/30"
+   550→   950→      >
+   551→   951→        <FileText className="h-7 w-7" />
+   552→   952→
+   553→   953→        {/* Floating animated icons around the central icon */}
+   554→   954→        {floatingIcons.map((item, i) => (
+   555→   955→          <motion.div
+   556→   956→            key={i}
+   557→   957→            initial={{ opacity: 0, x: 0, y: 0 }}
+   558→   958→            animate={{
+   559→   959→              opacity: [0, 0.7, 0.5, 0.7, 0.5],
+   560→   960→              x: [0, item.x, item.x * 0.8, item.x, item.x * 0.9],
+   561→   961→              y: [0, item.y, item.y * 1.2, item.y, item.y * 0.8],
+   562→   962→            }}
+   563→   963→            transition={{
+   564→   964→              duration: 3,
+   565→   965→              delay: item.delay,
+   566→   966→              repeat: Infinity,
+   567→   967→              ease: 'easeInOut',
+   568→   968→            }}
+   569→   969→            className={`absolute ${item.color}`}
+   570→   970→          >
+   571→   971→            {item.icon}
+   572→   972→          </motion.div>
+   573→   973→        ))}
+   574→   974→      </motion.div>
+   575→   975→
+   576→   976→      <motion.p
+   577→   977→        initial={{ y: 6, opacity: 0 }}
+   578→   978→        animate={{ y: 0, opacity: 1 }}
+   579→   979→        transition={{ delay: 0.2, duration: 0.3 }}
+   580→   980→        className="text-xs font-semibold text-foreground"
+   581→   981→      >
+   582→   982→        {hasSearch ? 'No results match your search' : 'No downloads yet'}
+   583→   983→      </motion.p>
+   584→   984→      {!hasSearch && (
+   585→   985→        <motion.p
+   586→   986→          initial={{ y: 6, opacity: 0 }}
+   587→   987→          animate={{ y: 0, opacity: 1 }}
+   588→   988→          transition={{ delay: 0.35, duration: 0.3 }}
+   589→   989→          className="mt-1.5 text-[11px] text-muted-foreground/70"
+   590→   990→        >
+   591→   991→          Completed chapter downloads will appear here
+   592→   992→          <br />
+   593→   993→          with format badges and size info.
+   594→   994→        </motion.p>
+   595→   995→      )}
+   596→   996→
+   597→   997→      {/* Decorative dots pattern */}
+   598→   998→      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-[0.03] dark:opacity-[0.02]">
+   599→   999→        <div className="absolute -left-4 -top-4 h-24 w-24 rounded-full bg-rose-500 blur-3xl" />
+   600→  1000→        <div className="absolute -right-4 -bottom-4 h-20 w-20 rounded-full bg-emerald-500 blur-3xl" />
+   601→  1001→      </div>
+   602→  1002→    </motion.div>
+   603→  1003→  )
+   604→  1004→}
+   605→  1005→
