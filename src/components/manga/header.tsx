@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
@@ -56,7 +57,15 @@ export function Header() {
             }`}
           >
             {connected && serviceOk ? (
-              <Wifi className="h-3.5 w-3.5" />
+              <>
+                <motion.span
+                  aria-hidden
+                  animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
+                  transition={{ duration: 1.6, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 }}
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
+                />
+                <Wifi className="h-3.5 w-3.5" />
+              </>
             ) : (
               <WifiOff className="h-3.5 w-3.5" />
             )}

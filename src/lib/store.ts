@@ -41,10 +41,14 @@ interface DownloadState {
   finishedAt: number | null
   summary: { total: number; success: number; failed: number; durationMs: number; totalImages: number; avgSpeed: number } | null
 
+  // last payload (for retry of failed chapters)
+  lastPayload: StartDownloadPayload | null
+
   // actions
   connect: () => void
   disconnect: () => void
   startDownload: (payload: StartDownloadPayload) => void
+  retryFailed: () => void
   cancelDownload: () => void
   reset: () => void
   clearLog: () => void
@@ -66,6 +70,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
   startedAt: null,
   finishedAt: null,
   summary: null,
+  lastPayload: null,
 
   connect: () => {
     if (get().socket) return
@@ -175,6 +180,19 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           set({ chapters })
           break
         }
+        case 'bypass': {
+          // Browser-bypass stage updates — surface as info log entries so the
+          // user sees live progress while the headless browser is solving CF.
+          const entry: LogEntry = {
+            id: `${Date.now()}-${logCounter++}`,
+            level: 'info',
+            message: `[bypass] ${e.message}`,
+            ts: Date.now(),
+          }
+          const log = [entry, ...get().log].slice(0, MAX_LOG)
+          set({ log })
+          break
+        }
         case 'log': {
           const entry: LogEntry = {
             id: `${Date.now()}-${logCounter++}`,
@@ -225,8 +243,49 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       summary: null,
       startedAt: Date.now(),
       finishedAt: null,
+      lastPayload: payload,
     })
     socket.emit('start-download', payload)
+  },
+
+  retryFailed: () => {
+    const { socket, connected, lastPayload, chapters } = get()
+    if (!socket || !connected || !lastPayload) return
+    // Collect the chapters that failed in the last run.
+    const failedChapters = chapters
+      .filter((c) => c.status === 'failed')
+      .map((c) => ({
+        url: (lastPayload.chapters.find((ch) => ch.number === c.chapterNumber)?.url) || '',
+        title: c.chapterTitle,
+        number: c.chapterNumber,
+      }))
+      .filter((c) => c.url)
+    if (!failedChapters.length) return
+    const retryPayload: StartDownloadPayload = {
+      ...lastPayload,
+      chapters: failedChapters,
+    }
+    set({
+      isDownloading: true,
+      // Keep the chapter list but mark failed ones as pending again.
+      chapters: chapters.map((c) =>
+        c.status === 'failed' ? { ...c, status: 'pending', downloaded: 0, failed: 0 } : c,
+      ),
+      summary: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      log: [
+        {
+          id: `${Date.now()}-${logCounter++}`,
+          level: 'info' as const,
+          message: `Retrying ${failedChapters.length} failed chapter(s)…`,
+          ts: Date.now(),
+        },
+        ...get().log,
+      ].slice(0, MAX_LOG),
+      lastPayload: retryPayload,
+    })
+    socket.emit('start-download', retryPayload)
   },
 
   cancelDownload: () => {

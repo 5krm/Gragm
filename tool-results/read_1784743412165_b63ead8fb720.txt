@@ -1,0 +1,738 @@
+     1→     1→'use client'
+     2→     2→
+     3→     3→import { useState, useEffect } from 'react'
+     4→     4→import {
+     5→     5→  Search,
+     6→     6→  Loader2,
+     7→     7→  Link2,
+     8→     8→  AlertCircle,
+     9→     9→  Sparkles,
+    10→    10→  FlaskConical,
+    11→    11→  ShieldAlert,
+    12→    12→  Lightbulb,
+    13→    13→  Info,
+    14→    14→  KeyRound,
+    15→    15→  ChevronDown,
+    16→    16→  ChevronUp,
+    17→    17→  ClipboardPaste,
+    18→    18→  ExternalLink,
+    19→    19→  CheckCircle2,
+    20→    20→} from 'lucide-react'
+    21→    21→import { Button } from '@/components/ui/button'
+    22→    22→import { Input } from '@/components/ui/input'
+    23→    23→import { Label } from '@/components/ui/label'
+    24→    24→import { Slider } from '@/components/ui/slider'
+    25→    25→import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+    26→    26→import { Badge } from '@/components/ui/badge'
+    27→    27→import { Textarea } from '@/components/ui/textarea'
+    28→    28→import {
+    29→    29→  Tooltip,
+    30→    30→  TooltipContent,
+    31→    31→  TooltipProvider,
+    32→    32→  TooltipTrigger,
+    33→    33→} from '@/components/ui/tooltip'
+    34→    34→import {
+    35→    35→  Collapsible,
+    36→    36→  CollapsibleContent,
+    37→    37→  CollapsibleTrigger,
+    38→    38→} from '@/components/ui/collapsible'
+    39→    39→import { useToast } from '@/hooks/use-toast'
+    40→    40→import { useSession } from '@/lib/session'
+    41→    41→import type { MangaInfo } from '@shared/types'
+    42→    42→import { getDemoManga } from '@shared/demoData'
+    43→    43→import {
+    44→    44→  saveBypassCookies,
+    45→    45→  autoFillFromSaved,
+    46→    46→  getAllSavedBypasses,
+    47→    47→  deleteBypassCookies,
+    48→    48→} from '@/lib/cookieJar'
+    49→    49→import { Clock, Trash2 } from 'lucide-react'
+    50→    50→
+    51→    51→const PRESETS = [
+    52→    52→  { label: 'Low', value: 40, hint: 'Smallest files' },
+    53→    53→  { label: 'Medium', value: 60, hint: 'Balanced' },
+    54→    54→  { label: 'High', value: 80, hint: 'Crisp text' },
+    55→    55→  { label: 'Max', value: 95, hint: 'Archive quality' },
+    56→    56→]
+    57→    57→
+    58→    58→// Hints shown under the URL bar. These are layout patterns, not endorsements.
+    59→    59→const EXAMPLES = [
+    60→    60→  'https://mangadex.org/title/...',
+    61→    61→  'https://manga4life.com/manga/...',
+    62→    62→  'https://bato.to/series/...',
+    63→    63→]
+    64→    64→
+    65→    65→export function ParseCard() {
+    66→    66→  const { toast } = useToast()
+    67→    67→  const {
+    68→    68→    url,
+    69→    69→    setUrl,
+    70→    70→    manga,
+    71→    71→    parsing,
+    72→    72→    bypassing,
+    73→    73→    bypassStage,
+    74→    74→    parseError,
+    75→    75→    setManga,
+    76→    76→    setParsing,
+    77→    77→    setBypassing,
+    78→    78→    settings,
+    79→    79→    setSettings,
+    80→    80→  } = useSession()
+    81→    81→  const [errorPayload, setErrorPayload] = useState<ErrorPayload | null>(null)
+    82→    82→  const [manualOpen, setManualOpen] = useState(false)
+    83→    83→  const [manualCookies, setManualCookies] = useState('')
+    84→    84→  const [manualUA, setManualUA] = useState('')
+    85→    85→  const [savedSessions, setSavedSessions] = useState(getAllSavedBypasses())
+    86→    86→
+    87→    87→  // Auto-fill cookies + UA from saved session when URL changes
+    88→    88→  useEffect(() => {
+    89→    89→    if (!url.trim()) return
+    90→    90→    const saved = autoFillFromSaved(url)
+    91→    91→    if (saved) {
+    92→    92→      setManualCookies(saved.cookies)
+    93→    93→      setManualUA(saved.userAgent)
+    94→    94→    }
+    95→    95→  }, [url])
+    96→    96→
+    97→    97→  // Refresh saved sessions list periodically
+    98→    98→  useEffect(() => {
+    99→    99→    const interval = setInterval(() => setSavedSessions(getAllSavedBypasses()), 5000)
+   100→   100→    return () => clearInterval(interval)
+   101→   101→  }, [])
+   102→   102→
+   103→   103→  const runParse = async (
+   104→   104→    target: string,
+   105→   105→    opts: { forceBrowser?: boolean; manualCookies?: string; manualUserAgent?: string } = {},
+   106→   106→  ) => {
+   107→   107→    setParsing(true, null)
+   108→   108→    setErrorPayload(null)
+   109→   109→    if (opts.forceBrowser) setBypassing(true, 'Launching headless browser…')
+   110→   110→    try {
+   111→   111→      const res = await fetch('/api/manga/parse', {
+   112→   112→        method: 'POST',
+   113→   113→        headers: { 'Content-Type': 'application/json' },
+   114→   114→        body: JSON.stringify({
+   115→   115→          url: target,
+   116→   116→          forceBrowser: opts.forceBrowser,
+   117→   117→          manualCookies: opts.manualCookies,
+   118→   118→          manualUserAgent: opts.manualUserAgent,
+   119→   119→        }),
+   120→   120→      })
+   121→   121→      const data = await res.json()
+   122→   122→      if (!res.ok) throw new ParseError(data)
+   123→   123→      setErrorPayload(null)
+   124→   124→      setManga(data)
+   125→   125→      // Save the bypass cookies + UA to localStorage for future auto-fill
+   126→   126→      if (data.bypassUsed && opts.manualCookies) {
+   127→   127→        saveBypassCookies(target, opts.manualCookies, opts.manualUserAgent || '')
+   128→   128→        setSavedSessions(getAllSavedBypasses())
+   129→   129→      }
+   130→   130→      const methodLabel =
+   131→   131→        data.bypassMethod === 'manual_cf_clearance'
+   132→   132→          ? 'manual cf_clearance'
+   133→   133→          : data.bypassMethod === 'manual_cookies'
+   134→   134→            ? 'manual cookies'
+   135→   135→            : data.bypassMethod === 'browser_auto'
+   136→   136→              ? 'browser bypass'
+   137→   137→              : 'plain HTTP'
+   138→   138→      toast({
+   139→   139→        title: data.bypassUsed ? `Manga loaded (${methodLabel})` : 'Manga loaded',
+   140→   140→        description: `${data.title} — ${data.chapters.length} chapter(s)`,
+   141→   141→      })
+   142→   142→      if (data.warning) {
+   143→   143→        toast({ title: 'Heads up', description: data.warning, variant: 'destructive' })
+   144→   144→      }
+   145→   145→    } catch (e: unknown) {
+   146→   146→      if (e instanceof ParseError) {
+   147→   147→        setParsing(false, e.userMessage)
+   148→   148→        setErrorPayload(e.payload)
+   149→   149→      } else {
+   150→   150→        setParsing(false, (e as Error)?.message || 'Failed to parse')
+   151→   151→        setErrorPayload(null)
+   152→   152→      }
+   153→   153→      toast({
+   154→   154→        title: 'Could not parse manga',
+   155→   155→        description: e instanceof ParseError ? e.userMessage : (e as Error)?.message,
+   156→   156→        variant: 'destructive',
+   157→   157→      })
+   158→   158→    } finally {
+   159→   159→      setParsing(false)
+   160→   160→      setBypassing(false, null)
+   161→   161→    }
+   162→   162→  }
+   163→   163→
+   164→   164→  const onParse = () => {
+   165→   165→    const target = url.trim()
+   166→   166→    if (!target) return
+   167→   167→    runParse(target, {})
+   168→   168→  }
+   169→   169→
+   170→   170→  const onRetryWithBrowser = () => {
+   171→   171→    const target = url.trim()
+   172→   172→    if (!target) return
+   173→   173→    runParse(target, { forceBrowser: true })
+   174→   174→  }
+   175→   175→
+   176→   176→  const onManualBypass = () => {
+   177→   177→    const target = url.trim()
+   178→   178→    if (!target) return
+   179→   179→    if (!manualCookies.trim()) {
+   180→   180→      toast({
+   181→   181→        title: 'Paste your cookies first',
+   182→   182→        description: 'Copy the cookies from your browser (DevTools → Application → Cookies).',
+   183→   183→        variant: 'destructive',
+   184→   184→      })
+   185→   185→      return
+   186→   186→    }
+   187→   187→    runParse(target, {
+   188→   188→      manualCookies: manualCookies.trim(),
+   189→   189→      manualUserAgent: manualUA.trim(),
+   190→   190→    })
+   191→   191→  }
+   192→   192→
+   193→   193→  const onPasteFromClipboard = async (which: 'cookies' | 'ua') => {
+   194→   194→    try {
+   195→   195→      const text = await navigator.clipboard.readText()
+   196→   196→      if (which === 'cookies') setManualCookies(text)
+   197→   197→      else setManualUA(text)
+   198→   198→      toast({ title: 'Pasted', description: `Clipboard content added to ${which === 'cookies' ? 'cookies' : 'User-Agent'} field.` })
+   199→   199→    } catch {
+   200→   200→      toast({
+   201→   201→        title: 'Clipboard not available',
+   202→   202→        description: 'Your browser blocked clipboard access. Paste manually with Ctrl+V.',
+   203→   203→        variant: 'destructive',
+   204→   204→      })
+   205→   205→    }
+   206→   206→  }
+   207→   207→
+   208→   208→  const onLoadDemo = () => {
+   209→   209→    const demo = getDemoManga()
+   210→   210→    setUrl('')
+   211→   211→    setErrorPayload(null)
+   212→   212→    setManga(demo)
+   213→   213→    setParsing(false, null)
+   214→   214→    toast({
+   215→   215→      title: 'Demo manga loaded',
+   216→   216→      description: `${demo.title} — ${demo.chapters.length} chapters. Hit Download to try the full flow.`,
+   217→   217→    })
+   218→   218→  }
+   219→   219→
+   220→   220→  // Rich error payload for Cloudflare / blocked / http responses.
+   221→   221→  const cfInfo = errorPayload
+   222→   222→
+   223→   223→  return (
+   224→   224→    <div className="rounded-2xl border border-border/50 bg-card p-5 shadow-sm">
+   225→   225→      <div className="mb-4 flex items-center gap-2">
+   226→   226→        <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+   227→   227→          <Link2 className="h-4 w-4" />
+   228→   228→        </div>
+   229→   229→        <div className="flex-1">
+   230→   230→          <h2 className="text-sm font-bold text-foreground">Manga URL</h2>
+   231→   231→          <p className="text-xs text-muted-foreground">Paste the series page URL (not a chapter URL).</p>
+   232→   232→        </div>
+   233→   233→        <TooltipProvider delayDuration={150}>
+   234→   234→          <Tooltip>
+   235→   235→            <TooltipTrigger asChild>
+   236→   236→              <Button
+   237→   237→                size="sm"
+   238→   238→                variant="outline"
+   239→   239→                className="h-8 gap-1 border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+   240→   240→                onClick={onLoadDemo}
+   241→   241→              >
+   242→   242→                <FlaskConical className="h-3.5 w-3.5" /> Demo
+   243→   243→              </Button>
+   244→   244→            </TooltipTrigger>
+   245→   245→            <TooltipContent side="left">
+   246→   246→              Load a sample manga to try the full download flow without a live site.
+   247→   247→            </TooltipContent>
+   248→   248→          </Tooltip>
+   249→   249→        </TooltipProvider>
+   250→   250→      </div>
+   251→   251→
+   252→   252→      <div className="flex flex-col gap-2 sm:flex-row">
+   253→   253→        <Input
+   254→   254→          value={url}
+   255→   255→          onChange={(e) => setUrl(e.target.value)}
+   256→   256→          onKeyDown={(e) => {
+   257→   257→            if (e.key === 'Enter') onParse()
+   258→   258→          }}
+   259→   259→          placeholder="https://your-manga-site.com/series/title"
+   260→   260→          className="h-11 flex-1 border-border/50 bg-rose-50/30 dark:bg-rose-950/30 text-sm focus-visible:ring-rose-400"
+   261→   261→        />
+   262→   262→        <Button
+   263→   263→          onClick={onParse}
+   264→   264→          disabled={parsing || !url.trim()}
+   265→   265→          className="h-11 gap-2 bg-rose-600 dark:bg-rose-500 px-5 text-sm font-semibold hover:bg-rose-700 dark:hover:bg-rose-600"
+   266→   266→        >
+   267→   267→          {parsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+   268→   268→          {parsing ? (bypassing ? 'Bypassing…' : 'Parsing…') : 'Parse'}
+   269→   269→        </Button>
+   270→   270→      </div>
+   271→   271→
+   272→   272→      {/* Browser-bypass progress indicator */}
+   273→   273→      {bypassing && (
+   274→   274→        <div className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/50 p-3">
+   275→   275→          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-violet-600 dark:text-violet-400" />
+   276→   276→          <div className="min-w-0 flex-1">
+   277→   277→            <p className="text-xs font-bold text-violet-900 dark:text-violet-200">Browser bypass in progress</p>
+   278→   278→            <p className="text-[11px] text-violet-700 dark:text-violet-300">
+   279→   279→              {bypassStage || 'Launching headless Chromium to solve the Cloudflare challenge…'}
+   280→   280→            </p>
+   281→   281→            <p className="mt-1 text-[10px] text-violet-500 dark:text-violet-300">
+   282→   282→              This can take up to ~75s. If it fails, use the manual cookie bypass below.
+   283→   283→            </p>
+   284→   284→          </div>
+   285→   285→        </div>
+   286→   286→      )}
+   287→   287→
+   288→   288→      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+   289→   289→        <Sparkles className="h-3 w-3" />
+   290→   290→        <span>Try:</span>
+   291→   291→        {EXAMPLES.map((ex) => (
+   292→   292→          <button
+   293→   293→            key={ex}
+   294→   294→            type="button"
+   295→   295→            onClick={() => setUrl(ex)}
+   296→   296→            className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-mono text-muted-foreground transition-colors hover:bg-rose-100 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-400"
+   297→   297→          >
+   298→   298→            {ex.replace('https://', '')}
+   299→   299→          </button>
+   300→   300→        ))}
+   301→   301→      </div>
+   302→   302→
+   303→   303→      {/* Cloudflare-specific rich error panel */}
+   304→   304→      {cfInfo?.kind === 'cloudflare' && (
+   305→   305→        <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-3">
+   306→   306→          <div className="flex items-start gap-2">
+   307→   307→            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+   308→   308→            <div className="min-w-0 flex-1">
+   309→   309→              <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+   310→   310→                Cloudflare-protected site {cfInfo.site ? `· ${cfInfo.site}` : ''}
+   311→   311→              </p>
+   312→   312→              <p className="mt-1 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+   313→   313→                {cfInfo.detail}
+   314→   314→              </p>
+   315→   315→              {cfInfo.hint && (
+   316→   316→                <p className="mt-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">{cfInfo.hint}</p>
+   317→   317→              )}
+   318→   318→              <div className="mt-2 flex flex-wrap gap-2">
+   319→   319→                <Button
+   320→   320→                  size="sm"
+   321→   321→                  className="h-7 gap-1 bg-amber-600 dark:bg-amber-500 text-[11px] hover:bg-amber-700 dark:hover:bg-amber-600"
+   322→   322→                  onClick={onRetryWithBrowser}
+   323→   323→                  disabled={parsing}
+   324→   324→                >
+   325→   325→                  {parsing && bypassing ? (
+   326→   326→                    <Loader2 className="h-3 w-3 animate-spin" />
+   327→   327→                  ) : (
+   328→   328→                    <ShieldAlert className="h-3 w-3" />
+   329→   329→                  )}
+   330→   330→                  {parsing && bypassing ? 'Bypassing…' : 'Retry with browser bypass'}
+   331→   331→                </Button>
+   332→   332→                <Button
+   333→   333→                  size="sm"
+   334→   334→                  variant="outline"
+   335→   335→                  className="h-7 gap-1 border-amber-300 dark:border-amber-700 bg-card text-[11px] text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50"
+   336→   336→                  onClick={() => setManualOpen((v) => !v)}
+   337→   337→                >
+   338→   338→                  <KeyRound className="h-3 w-3" />
+   339→   339→                  {manualOpen ? 'Hide manual bypass' : 'Manual cookie bypass'}
+   340→   340→                </Button>
+   341→   341→                <Button
+   342→   342→                  size="sm"
+   343→   343→                  variant="outline"
+   344→   344→                  className="h-7 gap-1 border-amber-300 dark:border-amber-700 bg-card text-[11px] text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50"
+   345→   345→                  onClick={onLoadDemo}
+   346→   346→                >
+   347→   347→                  <FlaskConical className="h-3 w-3" /> Demo Mode
+   348→   348→                </Button>
+   349→   349→              </div>
+   350→   350→            </div>
+   351→   351→          </div>
+   352→   352→        </div>
+   353→   353→      )}
+   354→   354→
+   355→   355→      {/* Manual cookie bypass panel — the reliable fallback for strict CF sites */}
+   356→   356→      <Collapsible open={manualOpen} onOpenChange={setManualOpen} className="mt-3">
+   357→   357→        <CollapsibleTrigger asChild>
+   358→   358→          {cfInfo?.kind !== 'cloudflare' && (
+   359→   359→            <button
+   360→   360→              type="button"
+   361→   361→              className="flex w-full items-center gap-2 rounded-xl border border-border bg-accent/50 p-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent"
+   362→   362→            >
+   363→   363→              <KeyRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+   364→   364→              <span className="flex-1 font-medium">
+   365→   365→                Manual cookie bypass — paste your own cookies to bypass Cloudflare
+   366→   366→              </span>
+   367→   367→              {manualOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+   368→   368→            </button>
+   369→   369→          )}
+   370→   370→        </CollapsibleTrigger>
+   371→   371→        <CollapsibleContent className="mt-2 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/40 dark:bg-violet-950/20 p-3">
+   372→   372→          <div className="mb-2 flex items-center gap-2">
+   373→   373→            <KeyRound className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
+   374→   374→            <p className="text-xs font-bold text-violet-900 dark:text-violet-200">Manual cookie bypass</p>
+   375→   375→            <Badge variant="secondary" className="ml-auto bg-violet-100 dark:bg-violet-950/50 text-[10px] text-violet-700 dark:text-violet-300">
+   376→   376→              always works
+   377→   377→            </Badge>
+   378→   378→          </div>
+   379→   379→          <p className="mb-3 text-[11px] leading-relaxed text-violet-800 dark:text-violet-300">
+   380→   380→            Open the URL in your own browser, solve the Cloudflare challenge once, then copy your
+   381→   381→            cookies and User-Agent here. The app reuses your real Cloudflare clearance — no
+   382→   382→            headless browser required.
+   383→   383→          </p>
+   384→   384→          <ol className="mb-3 space-y-1 text-[11px] text-violet-700 dark:text-violet-300">
+   385→   385→            <li className="flex gap-1.5">
+   386→   386→              <span className="font-bold">1.</span>
+   387→   387→              <span>
+   388→   388→                Open{' '}
+   389→   389→                <a
+   390→   390→                  href={url || '#'}
+   391→   391→                  target="_blank"
+   392→   392→                  rel="noreferrer"
+   393→   393→                  className="inline-flex items-center gap-0.5 font-mono text-violet-900 dark:text-violet-200 underline decoration-dotted underline-offset-2"
+   394→   394→                >
+   395→   395→                  {url || 'the URL'}
+   396→   396→                  <ExternalLink className="h-3 w-3" />
+   397→   397→                </a>{' '}
+   398→   398→                in your browser and solve the challenge.
+   399→   399→              </span>
+   400→   400→            </li>
+   401→   401→            <li className="flex gap-1.5">
+   402→   402→              <span className="font-bold">2.</span>
+   403→   403→              <span>
+   404→   404→                DevTools → Application → Cookies → copy all cookies (especially{' '}
+   405→   405→                <code className="rounded bg-violet-100 dark:bg-violet-950/50 px-1 text-violet-900 dark:text-violet-200">cf_clearance</code>).
+   406→   406→              </span>
+   407→   407→            </li>
+   408→   408→            <li className="flex gap-1.5">
+   409→   409→              <span className="font-bold">3.</span>
+   410→   410→              <span>
+   411→   411→                DevTools → Console → run{' '}
+   412→   412→                <code className="rounded bg-violet-100 dark:bg-violet-950/50 px-1 text-violet-900 dark:text-violet-200">navigator.userAgent</code>{' '}
+   413→   413→                → copy the output.
+   414→   414→              </span>
+   415→   415→            </li>
+   416→   416→            <li className="flex gap-1.5">
+   417→   417→              <span className="font-bold">4.</span>
+   418→   418→              <span>Paste both below and hit “Parse with cookies”.</span>
+   419→   419→            </li>
+   420→   420→          </ol>
+   421→   421→
+   422→   422→          <div className="space-y-2">
+   423→   423→            <div>
+   424→   424→              <div className="mb-1 flex items-center justify-between">
+   425→   425→                <Label htmlFor="manual-cookies" className="text-[11px] font-semibold text-violet-900 dark:text-violet-200">
+   426→   426→                  Cookies
+   427→   427→                </Label>
+   428→   428→                <Button
+   429→   429→                  type="button"
+   430→   430→                  size="sm"
+   431→   431→                  variant="ghost"
+   432→   432→                  className="h-6 gap-1 px-2 text-[10px] text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/50"
+   433→   433→                  onClick={() => onPasteFromClipboard('cookies')}
+   434→   434→                >
+   435→   435→                  <ClipboardPaste className="h-3 w-3" /> Paste
+   436→   436→                </Button>
+   437→   437→              </div>
+   438→   438→              <Textarea
+   439→   439→                id="manual-cookies"
+   440→   440→                value={manualCookies}
+   441→   441→                onChange={(e) => setManualCookies(e.target.value)}
+   442→   442→                placeholder="cf_clearance=abc123; session_id=xyz; __cf_bm=def456; ..."
+   443→   443→                className="min-h-[72px] resize-y border-violet-200 dark:border-violet-800 bg-card font-mono text-[11px] text-foreground focus-visible:ring-violet-400"
+   444→   444→              />
+   445→   445→            </div>
+   446→   446→            <div>
+   447→   447→              <div className="mb-1 flex items-center justify-between">
+   448→   448→                <Label htmlFor="manual-ua" className="text-[11px] font-semibold text-violet-900 dark:text-violet-200">
+   449→   449→                  User-Agent
+   450→   450→                </Label>
+   451→   451→                <Button
+   452→   452→                  type="button"
+   453→   453→                  size="sm"
+   454→   454→                  variant="ghost"
+   455→   455→                  className="h-6 gap-1 px-2 text-[10px] text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-950/50"
+   456→   456→                  onClick={() => onPasteFromClipboard('ua')}
+   457→   457→                >
+   458→   458→                  <ClipboardPaste className="h-3 w-3" /> Paste
+   459→   459→                </Button>
+   460→   460→              </div>
+   461→   461→              <Input
+   462→   462→                id="manual-ua"
+   463→   463→                value={manualUA}
+   464→   464→                onChange={(e) => setManualUA(e.target.value)}
+   465→   465→                placeholder="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ..."
+   466→   466→                className="h-9 border-violet-200 dark:border-violet-800 bg-card font-mono text-[11px] text-foreground focus-visible:ring-violet-400"
+   467→   467→              />
+   468→   468→            </div>
+   469→   469→            <Button
+   470→   470→              size="sm"
+   471→   471→              className="h-8 w-full gap-2 bg-violet-600 dark:bg-violet-500 text-[11px] font-semibold hover:bg-violet-700 dark:hover:bg-violet-600"
+   472→   472→              onClick={onManualBypass}
+   473→   473→              disabled={parsing || !url.trim() || !manualCookies.trim()}
+   474→   474→            >
+   475→   475→              {parsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+   476→   476→              {parsing ? 'Parsing with cookies…' : 'Parse with cookies'}
+   477→   477→            </Button>
+   478→   478→            <p className="text-[10px] leading-relaxed text-violet-500 dark:text-violet-300">
+   479→   479→              Tip: cookies expire (cf_clearance usually lasts 1–2 hours). Re-paste if downloads
+   480→   480→              start failing. Saved sessions auto-fill when you enter a URL.
+   481→   481→            </p>
+   482→   482→
+   483→   483→            {/* Saved Sessions quick-access */}
+   484→   484→            {savedSessions.length > 0 && (
+   485→   485→              <div className="mt-2 rounded-xl border border-violet-200/60 dark:border-violet-800/40 bg-violet-50/30 dark:bg-violet-950/10 p-2">
+   486→   486→                <p className="text-[10px] font-semibold text-violet-700 dark:text-violet-400">
+   487→   487→                  Saved sessions — click to auto-fill
+   488→   488→                </p>
+   489→   489→                <div className="mt-1.5 flex flex-wrap gap-1.5">
+   490→   490→                  {savedSessions.map((s) => (
+   491→   491→                    <button
+   492→   492→                      key={s.domain}
+   493→   493→                      type="button"
+   494→   494→                      onClick={() => {
+   495→   495→                        setUrl(`https://${s.domain}`)
+   496→   496→                        setManualCookies(s.entry.cookies)
+   497→   497→                        setManualUA(s.entry.userAgent)
+   498→   498→                        setManualOpen(true)
+   499→   499→                        toast({
+   500→   500→                          title: 'Session loaded',
+   501→   501→                          description: `Auto-filled cookies for ${s.domain}`,
+   502→   502→                        })
+   503→   503→                      }}
+   504→   504→                      className="inline-flex items-center gap-1 rounded-full border border-violet-300 dark:border-violet-700 bg-violet-100 dark:bg-violet-900/50 px-2 py-0.5 text-[10px] text-violet-700 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-800/50 transition-colors"
+   505→   505→                    >
+   506→   506→                      <Clock className="h-2.5 w-2.5" />
+   507→   507→                      {s.domain}
+   508→   508→                      <button
+   509→   509→                        type="button"
+   510→   510→                        onClick={(e) => {
+   511→   511→                          e.stopPropagation()
+   512→   512→                          deleteBypassCookies(s.domain)
+   513→   513→                          setSavedSessions(getAllSavedBypasses())
+   514→   514→                          toast({ title: 'Session removed', description: `Deleted saved cookies for ${s.domain}` })
+   515→   515→                        }}
+   516→   516→                        className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded-full text-violet-400 hover:text-rose-500 dark:text-violet-500 dark:hover:text-rose-400"
+   517→   517→                      >
+   518→   518→                        <Trash2 className="h-2.5 w-2.5" />
+   519→   519→                      </button>
+   520→   520→                    </button>
+   521→   521→                  ))}
+   522→   522→                </div>
+   523→   523→              </div>
+   524→   524→            )}
+   525→   525→          </div>
+   526→   526→        </CollapsibleContent>
+   527→   527→      </Collapsible>
+   528→   528→
+   529→   529→      {/* Blocked / rate-limited error panel */}
+   530→   530→      {cfInfo?.kind === 'blocked' && (
+   531→   531→        <div className="mt-3 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/30 p-3">
+   532→   532→          <div className="flex items-start gap-2">
+   533→   533→            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
+   534→   534→            <div className="min-w-0 flex-1">
+   535→   535→              <p className="text-xs font-bold text-orange-900 dark:text-orange-200">Request blocked</p>
+   536→   536→              <p className="mt-1 text-[11px] leading-relaxed text-orange-800 dark:text-orange-300">{cfInfo.detail}</p>
+   537→   537→              <p className="mt-1.5 text-[11px] leading-relaxed text-orange-700 dark:text-orange-400">
+   538→   538→                The site&apos;s firewall or bot protection refused the request. Try again later or
+   539→   539→                pick a different source.
+   540→   540→              </p>
+   541→   541→            </div>
+   542→   542→          </div>
+   543→   543→        </div>
+   544→   544→      )}
+   545→   545→
+   546→   546→      {/* HTTP error panel */}
+   547→   547→      {cfInfo?.kind === 'http_error' && (
+   548→   548→        <div className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3">
+   549→   549→          <div className="flex items-start gap-2">
+   550→   550→            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+   551→   551→            <div className="min-w-0 flex-1">
+   552→   552→              <p className="text-xs font-bold text-rose-900 dark:text-rose-200">Site error</p>
+   553→   553→              <p className="mt-1 text-[11px] leading-relaxed text-rose-800 dark:text-rose-300">{cfInfo.detail}</p>
+   554→   554→              <p className="mt-1.5 text-[11px] leading-relaxed text-rose-700 dark:text-rose-400">
+   555→   555→                Double-check the URL points to a manga series page. If the site is down, retry in a
+   556→   556→                moment.
+   557→   557→              </p>
+   558→   558→            </div>
+   559→   559→          </div>
+   560→   560→        </div>
+   561→   561→      )}
+   562→   562→
+   563→   563→      {/* Network error panel */}
+   564→   564→      {cfInfo?.kind === 'network' && (
+   565→   565→        <div className="mt-3 rounded-xl border border-border bg-accent/50 p-3">
+   566→   566→          <div className="flex items-start gap-2">
+   567→   567→            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+   568→   568→            <div className="min-w-0 flex-1">
+   569→   569→              <p className="text-xs font-bold text-foreground">Network error</p>
+   570→   570→              <p className="mt-1 text-[11px] leading-relaxed text-foreground">{cfInfo.detail}</p>
+   571→   571→              <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+   572→   572→                Could not reach the site. Check your connection or the URL spelling.
+   573→   573→              </p>
+   574→   574→            </div>
+   575→   575→          </div>
+   576→   576→        </div>
+   577→   577→      )}
+   578→   578→
+   579→   579→      {/* Manual bypass failed */}
+   580→   580→      {cfInfo?.kind === 'manual_failed' && (
+   581→   581→        <div className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3">
+   582→   582→          <div className="flex items-start gap-2">
+   583→   583→            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+   584→   584→            <div className="min-w-0 flex-1">
+   585→   585→              <p className="text-xs font-bold text-rose-900 dark:text-rose-200">Manual cookies didn&apos;t work</p>
+   586→   586→              <p className="mt-1 text-[11px] leading-relaxed text-rose-800 dark:text-rose-300">{cfInfo.detail}</p>
+   587→   587→              {cfInfo.hint && (
+   588→   588→                <p className="mt-1.5 text-[11px] leading-relaxed text-rose-700 dark:text-rose-400">{cfInfo.hint}</p>
+   589→   589→              )}
+   590→   590→            </div>
+   591→   591→          </div>
+   592→   592→        </div>
+   593→   593→      )}
+   594→   594→
+   595→   595→      {/* Fallback generic error (no structured payload) */}
+   596→   596→      {parseError &&
+   597→   597→        !cfInfo &&
+   598→   598→        (
+   599→   599→          <div className="mt-3 flex items-start gap-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-400 ring-1 ring-rose-200 dark:ring-rose-800">
+   600→   600→            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+   601→   601→            <span className="font-medium">{parseError}</span>
+   602→   602→          </div>
+   603→   603→        )}
+   604→   604→
+   605→   605→      {manga && (
+   606→   606→        <div className="mt-4 rounded-xl border border-emerald-100 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 p-3">
+   607→   607→          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+   608→   608→            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+   609→   609→            Loaded · {manga.chapters.length} chapters
+   610→   610→            {(manga as any).bypassUsed && (
+   611→   611→              <Badge variant="secondary" className="ml-1 gap-1 bg-violet-100 dark:bg-violet-950/50 text-[10px] text-violet-700 dark:text-violet-300">
+   612→   612→                <CheckCircle2 className="h-2.5 w-2.5" />
+   613→   613→                {(manga as any).bypassMethod === 'manual_cf_clearance'
+   614→   614→                  ? 'cf_clearance'
+   615→   615→                  : (manga as any).bypassMethod === 'manual_cookies'
+   616→   616→                    ? 'manual cookies'
+   617→   617→                    : 'browser bypass'}
+   618→   618→              </Badge>
+   619→   619→            )}
+   620→   620→          </div>
+   621→   621→          <p className="mt-1 text-sm font-bold text-foreground">{manga.title}</p>
+   622→   622→          {manga.site && <p className="text-[11px] text-muted-foreground">source: {manga.site}</p>}
+   623→   623→        </div>
+   624→   624→      )}
+   625→   625→
+   626→   626→      {/* Tips card */}
+   627→   627→      <div className="mt-3 flex items-start gap-2 rounded-lg bg-accent/50 p-2.5 text-[11px] text-muted-foreground ring-1 ring-border">
+   628→   628→        <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+   629→   629→        <span>
+   630→   630→          Use the series page URL (the one that lists all chapters), not a single chapter reader.
+   631→   631→          For Cloudflare sites, click <span className="font-medium">Manual cookie bypass</span> below
+   632→   632→          to paste your own cookies.
+   633→   633→        </span>
+   634→   634→      </div>
+   635→   635→
+   636→   636→      {/* Settings */}
+   637→   637→      <div className="mt-6 border-t border-border/50 pt-4">
+   638→   638→        <Tabs defaultValue="quality">
+   639→   639→          <TabsList className="grid w-full grid-cols-2 bg-rose-50/60 dark:bg-rose-950/30">
+   640→   640→            <TabsTrigger value="quality" className="text-xs data-[state=active]:bg-card">
+   641→   641→              Quality
+   642→   642→            </TabsTrigger>
+   643→   643→            <TabsTrigger value="speed" className="text-xs data-[state=active]:bg-card">
+   644→   644→              Concurrency
+   645→   645→            </TabsTrigger>
+   646→   646→          </TabsList>
+   647→   647→
+   648→   648→          <TabsContent value="quality" className="mt-4 space-y-3">
+   649→   649→            <div className="flex flex-wrap gap-2">
+   650→   650→              {PRESETS.map((p) => (
+   651→   651→                <button
+   652→   652→                  key={p.value}
+   653→   653→                  onClick={() => setSettings({ quality: p.value })}
+   654→   654→                  className={`flex-1 rounded-xl border px-3 py-2 text-left text-xs transition-all ${
+   655→   655→                    settings.quality === p.value
+   656→   656→                      ? 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 shadow-sm'
+   657→   657→                      : 'border-border bg-card hover:border-rose-200'
+   658→   658→                  }`}
+   659→   659→                >
+   660→   660→                  <div className="font-bold text-foreground">{p.label}</div>
+   661→   661→                  <div className="text-[10px] text-muted-foreground">{p.hint}</div>
+   662→   662→                </button>
+   663→   663→              ))}
+   664→   664→            </div>
+   665→   665→            <div className="flex items-center gap-3">
+   666→   666→              <Slider
+   667→   667→                value={[settings.quality]}
+   668→   668→                min={10}
+   669→   669→                max={100}
+   670→   670→                step={1}
+   671→   671→                onValueChange={(v) => setSettings({ quality: v[0] })}
+   672→   672→                className="flex-1"
+   673→   673→              />
+   674→   674→              <Badge variant="secondary" className="min-w-[3rem] justify-center bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400">
+   675→   675→                {settings.quality}
+   676→   676→              </Badge>
+   677→   677→            </div>
+   678→   678→            <p className="text-[11px] text-muted-foreground">
+   679→   679→              JPEG re-encode quality. Higher = bigger, crisper pages.
+   680→   680→            </p>
+   681→   681→          </TabsContent>
+   682→   682→
+   683→   683→          <TabsContent value="speed" className="mt-4 space-y-3">
+   684→   684→            <div className="flex items-center gap-3">
+   685→   685→              <Slider
+   686→   686→                value={[settings.workers]}
+   687→   687→                min={4}
+   688→   688→                max={200}
+   689→   689→                step={4}
+   690→   690→                onValueChange={(v) => setSettings({ workers: v[0] })}
+   691→   691→                className="flex-1"
+   692→   692→              />
+   693→   693→              <Badge variant="secondary" className="min-w-[3rem] justify-center bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+   694→   694→                {settings.workers}
+   695→   695→              </Badge>
+   696→   696→            </div>
+   697→   697→            <p className="text-[11px] text-muted-foreground">
+   698→   698→              Parallel image downloads per chapter. 64 is a safe default; raise it for fast sites,
+   699→   699→              lower it for rate-limited ones.
+   700→   700→            </p>
+   701→   701→          </TabsContent>
+   702→   702→        </Tabs>
+   703→   703→      </div>
+   704→   704→    </div>
+   705→   705→  )
+   706→   706→}
+   707→   707→
+   708→   708→// ---- Error helper ----
+   709→   709→interface ErrorPayload {
+   710→   710→  kind?: string
+   711→   711→  error?: string
+   712→   712→  detail?: string
+   713→   713→  hint?: string
+   714→   714→  site?: string
+   715→   715→}
+   716→   716→
+   717→   717→class ParseError extends Error {
+   718→   718→  payload: ErrorPayload
+   719→   719→  userMessage: string
+   720→   720→  constructor(payload: ErrorPayload) {
+   721→   721→    super(payload.error || payload.detail || 'Failed to parse')
+   722→   722→    this.payload = payload
+   723→   723→    if (payload.kind === 'cloudflare') {
+   724→   724→      this.userMessage = `Cloudflare-protected site${payload.site ? ` (${payload.site})` : ''}. The automatic bypass couldn't solve the challenge — try the manual cookie bypass below.`
+   725→   725→    } else if (payload.kind === 'manual_failed') {
+   726→   726→      this.userMessage = payload.detail || 'The pasted cookies did not unlock the page.'
+   727→   727→    } else if (payload.kind === 'blocked') {
+   728→   728→      this.userMessage = payload.detail || 'The site blocked the request.'
+   729→   729→    } else if (payload.kind === 'http_error') {
+   730→   730→      this.userMessage = payload.detail || 'The site returned an HTTP error.'
+   731→   731→    } else if (payload.kind === 'network') {
+   732→   732→      this.userMessage = `Network error: ${payload.detail || 'could not reach the site.'}`
+   733→   733→    } else {
+   734→   734→      this.userMessage = payload.error || payload.detail || 'Failed to parse the manga page.'
+   735→   735→    }
+   736→   736→  }
+   737→   737→}
+   738→   738→

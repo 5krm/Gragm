@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { useState } from 'react'
+import { MotionConfig } from 'framer-motion'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -19,7 +20,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   )
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      {/* reducedMotion="user" disables transforms for users with prefers-reduced-motion */}
+      <MotionConfig reducedMotion="user">
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      </MotionConfig>
     </ThemeProvider>
   )
 }

@@ -5,8 +5,9 @@ import fs from 'fs/promises'
 import { existsSync } from 'fs'
 import sharp from 'sharp'
 import { PDFDocument } from 'pdf-lib'
+import { zipSync } from 'fflate'
 import { PrismaClient } from '@prisma/client'
-import { getChapterImages, BROWSER_HEADERS } from '../../shared/mangaParser'
+import { getChapterImages, BROWSER_HEADERS, isMangaDexUrl, getMangaDexChapterImages } from '../../shared/mangaParser'
 import { getDemoChapterImages } from '../../shared/demoData'
 import type { StartDownloadPayload, DownloadEvent, BypassSession } from '../../shared/types'
 
@@ -62,6 +63,17 @@ async function fetchImageBytes(
       ...BROWSER_HEADERS,
       Referer: referer,
       'Sec-Fetch-Site': 'cross-site',
+    }
+    // MangaDex's image CDN (uploads.mangadex.org) rejects requests without a
+    // mangadex.org Referer — override whatever the caller passed so we always
+    // send the right one for those hosts.
+    try {
+      const u = new URL(url)
+      if (u.hostname === 'uploads.mangadex.org' || u.hostname.endsWith('.mangadex.org')) {
+        headers['Referer'] = 'https://mangadex.org/'
+      }
+    } catch {
+      // ignore malformed URL — fall through with the caller-supplied Referer
     }
     if (session) {
       if (session.userAgent) headers['User-Agent'] = session.userAgent
@@ -158,6 +170,57 @@ function safeFileName(name: string): string {
     .trim()
 }
 
+/** Output format for a chapter pack. */
+type PackFormat = 'pdf' | 'cbz' | 'zip'
+
+/** Normalize the payload format string into a known PackFormat.
+ *  Defaults to 'pdf' for missing / unknown values (keeps backward compat
+ *  when the UI doesn't send a format). Treats legacy 'images' as 'zip'. */
+function normalizeFormat(f: string | undefined): PackFormat {
+  if (f === 'cbz') return 'cbz'
+  if (f === 'zip' || f === 'images') return 'zip'
+  return 'pdf'
+}
+
+/** Pack an ordered list of JPEG buffers into a single output file.
+ *
+ *  - pdf: a single PDF document with one page per image (existing behavior).
+ *  - cbz: a ZIP file (renamed .cbz) with pages named 0001.jpg, 0002.jpg, …
+ *  - zip: identical to cbz but with a .zip extension.
+ *
+ *  Returns the packed bytes and the file extension to use. */
+async function packImages(
+  format: PackFormat,
+  buffers: Buffer[],
+  metadata: { title: string; author: string },
+): Promise<{ bytes: Uint8Array; ext: 'pdf' | 'cbz' | 'zip' }> {
+  if (format === 'pdf') {
+    const pdf = await PDFDocument.create()
+    pdf.setTitle(metadata.title)
+    pdf.setAuthor(metadata.author)
+    pdf.setCreator('Hybrid Manga Downloader')
+    pdf.setCreationDate(new Date())
+    for (const jpeg of buffers) {
+      const img = await pdf.embedJpg(jpeg)
+      const page = pdf.addPage([img.width, img.height])
+      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height })
+    }
+    const bytes = await pdf.save()
+    return { bytes, ext: 'pdf' }
+  }
+
+  // cbz / zip — pack as a ZIP with 4-digit zero-padded JPEG names.
+  const files: Record<string, Uint8Array> = {}
+  buffers.forEach((buf, i) => {
+    const name = `${String(i + 1).padStart(4, '0')}.jpg`
+    // fflate wants Uint8Array; Buffer is a Uint8Array subclass. Wrap the
+    // underlying ArrayBuffer so we don't copy unless necessary.
+    files[name] = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
+  })
+  const bytes = zipSync(files, { level: 6 })
+  return { bytes, ext: format }
+}
+
 async function downloadChapter(
   payload: StartDownloadPayload,
   chapter: { url: string; title: string; number: number },
@@ -173,6 +236,11 @@ async function downloadChapter(
     if (payload.mangaUrl.startsWith('demo://')) {
       // Demo mode: chapter.url already points at a placeholder image; expand to a few pages.
       images = getDemoChapterImages(chapter.number, 6)
+    } else if (isMangaDexUrl(payload.mangaUrl)) {
+      // MangaDex: chapter.url is the at-home server endpoint
+      // (https://api.mangadex.org/at-home/server/{chapterId}); resolve it to a
+      // list of full-quality image URLs.
+      images = await getMangaDexChapterImages(chapter.url)
     } else {
       // Reuse the bypass session (cookies + UA) so Cloudflare doesn't block chapter pages.
       images = await getChapterImages(chapter.url, payload.mangaUrl, payload.session)
@@ -244,37 +312,31 @@ async function downloadChapter(
     return { ok: false }
   }
 
-  // Build the PDF.
+  // Build the output file (PDF / CBZ / ZIP).
   try {
-    const pdf = await PDFDocument.create()
-    pdf.setTitle(`${payload.mangaTitle} - ${chapter.title}`)
-    pdf.setAuthor(payload.mangaTitle)
-    pdf.setCreator('Hybrid Manga Downloader')
-    pdf.setCreationDate(new Date())
+    const format = normalizeFormat(payload.format as string | undefined)
+    const { bytes, ext } = await packImages(format, valid, {
+      title: `${payload.mangaTitle} - ${chapter.title}`,
+      author: payload.mangaTitle,
+    })
 
-    for (const jpeg of valid) {
-      const img = await pdf.embedJpg(jpeg)
-      const page = pdf.addPage([img.width, img.height])
-      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height })
-    }
-
-    const bytes = await pdf.save()
     const fileBase = `Chapter_${chapter.number}`
     const mangaSlug = safeFileName(payload.mangaTitle)
     const outDir = path.join(DOWNLOAD_DIR, mangaSlug)
     await fs.mkdir(outDir, { recursive: true })
-    let pdfPath = path.join(outDir, `${fileBase}.pdf`)
+    let pdfPath = path.join(outDir, `${fileBase}.${ext}`)
     let counter = 1
     while (existsSync(pdfPath)) {
-      pdfPath = path.join(outDir, `${fileBase}_${counter}.pdf`)
+      pdfPath = path.join(outDir, `${fileBase}_${counter}.${ext}`)
       counter++
     }
     await fs.writeFile(pdfPath, bytes)
 
     const durationMs = Date.now() - startedAt
-    const fileSizeBytes = bytes.length
+    const fileSizeBytes = bytes.byteLength
 
-    // Persist a Download record.
+    // Persist a Download record. The `pdfPath` field is reused for all formats
+    // (CBZ/ZIP too) — keeps the Prisma schema stable.
     const mangaRow = await db.manga.findUnique({ where: { url: payload.mangaUrl } })
     const row = await db.download.create({
       data: {
@@ -294,7 +356,7 @@ async function downloadChapter(
 
     const sizeMb = (fileSizeBytes / (1024 * 1024)).toFixed(2)
     const speed = (valid.length / (durationMs / 1000)).toFixed(1)
-    log('success', `✓ "${chapter.title}" → ${fileBase}.pdf (${sizeMb}MB, ${valid.length} pages, ${speed} img/s)`)
+    log('success', `✓ "${chapter.title}" → ${fileBase}.${ext} (${sizeMb}MB, ${valid.length} pages, ${speed} img/s)`)
 
     emit({
       type: 'chapter-complete',
@@ -310,7 +372,7 @@ async function downloadChapter(
     })
     return { ok: true, downloadId: row.id, pdfPath, imageCount: valid.length }
   } catch (e: any) {
-    log('error', `PDF creation failed for "${chapter.title}": ${e?.message || e}`)
+    log('error', `Pack failed for "${chapter.title}": ${e?.message || e}`)
     emit({
       type: 'chapter-failed',
       index,
@@ -328,8 +390,9 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
 
   const chapters = payload.chapters
   const total = chapters.length
+  const format = normalizeFormat(payload.format as string | undefined)
   emit({ type: 'queue', total })
-  log('info', `🚀 Starting download: "${payload.mangaTitle}" — ${total} chapter(s), quality=${payload.quality}, workers=${payload.workers}`)
+  log('info', `🚀 Starting download: "${payload.mangaTitle}" — ${total} chapter(s), format=${format.toUpperCase()}, quality=${payload.quality}, workers=${payload.workers}`)
 
   // Announce the bypass session so the user sees it in the live log.
   if (payload.session) {

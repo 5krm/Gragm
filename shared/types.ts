@@ -56,6 +56,8 @@ export interface DownloadItem {
   durationMs: number
   status: string
   createdAt: string
+  /** Output format derived from the file extension (pdf | cbz | zip). */
+  format?: 'pdf' | 'cbz' | 'zip'
 }
 
 // ---- WebSocket (socket.io) protocol on port 3003 ----
@@ -66,7 +68,7 @@ export interface StartDownloadPayload {
   chapters: { url: string; title: string; number: number }[]
   quality: number // 1-100 (JPEG/PNG re-encode quality)
   workers: number // concurrency
-  format: 'pdf' | 'cbz' | 'images'
+  format: 'pdf' | 'cbz' | 'zip'
   /** Optional browser-bypass session (cookies + UA) reused by fast HTTP. */
   session?: BypassSession
 }

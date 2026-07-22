@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { parseManga, extractMangaFromHtml, getChapterImages } from '@shared/mangaParser'
+import {
+  parseManga,
+  extractMangaFromHtml,
+  getChapterImages,
+  isMangaDexUrl,
+  parseMangaDex,
+  MangaDexError,
+} from '@shared/mangaParser'
 import {
   bypassCloudflare,
   parseCookieInput,
@@ -43,6 +50,66 @@ export async function POST(req: Request) {
   const manualUserAgent: string | undefined = body?.manualUserAgent
   if (!url || !/^https?:\/\//i.test(url)) {
     return NextResponse.json({ error: 'A valid http(s) manga URL is required.' }, { status: 400 })
+  }
+
+  // --- Path 0: MangaDex API integration ---
+  // MangaDex is a JS SPA — the HTML contains no chapter links. Detect the URL
+  // early and use the public REST API at api.mangadex.org instead of cheerio.
+  // No Cloudflare / bypass is involved, so this short-circuits every other path.
+  if (isMangaDexUrl(url)) {
+    try {
+      const info = await parseMangaDex(url)
+      const manga = await upsertManga(info)
+      return NextResponse.json({
+        ...info,
+        mangaId: manga.id,
+        bypassUsed: false,
+        bypassMethod: 'mangadex_api',
+      })
+    } catch (e) {
+      if (e instanceof MangaDexError) {
+        const status =
+          e.kind === 'rate_limited'
+            ? 429
+            : e.kind === 'not_found' || e.kind === 'invalid_url'
+              ? 404
+              : e.kind === 'no_chapters'
+                ? 200
+                : 502
+        const kind =
+          e.kind === 'rate_limited'
+            ? 'rate_limited'
+            : e.kind === 'not_found' || e.kind === 'invalid_url'
+              ? 'http_error'
+              : e.kind === 'no_chapters'
+                ? 'no_chapters'
+                : 'network'
+        const body: Record<string, unknown> = {
+          error: e.message,
+          kind,
+          site: 'mangadex.org',
+          detail: e.message,
+        }
+        if (e.kind === 'no_chapters') {
+          // 200 + warning so the UI can still show an empty result nicely.
+          body.warning = e.message
+          const placeholder: MangaInfo = {
+            title: 'MangaDex manga',
+            url,
+            site: 'mangadex.org',
+            coverUrl: null,
+            chapters: [],
+          }
+          const manga = await upsertManga(placeholder)
+          return NextResponse.json({ ...placeholder, mangaId: manga.id, ...body }, { status: 200 })
+        }
+        return NextResponse.json(body, { status })
+      }
+      return NextResponse.json(
+        { error: 'MangaDex parse failed', kind: 'network', detail: String(e) },
+        { status: 502 },
+      )
+    }
   }
 
   // --- Path 1: manual cookie bypass (always works if cookies are valid) ---

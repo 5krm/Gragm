@@ -38,6 +38,8 @@ import {
 } from '@/components/ui/collapsible'
 import { useToast } from '@/hooks/use-toast'
 import { useSession } from '@/lib/session'
+import { motion } from 'framer-motion'
+import { slideInTop, fadeIn, buttonHover } from '@/lib/motion'
 import type { MangaInfo } from '@shared/types'
 import { getDemoManga } from '@shared/demoData'
 import {
@@ -47,6 +49,9 @@ import {
   deleteBypassCookies,
 } from '@/lib/cookieJar'
 import { Clock, Trash2 } from 'lucide-react'
+
+// Motion-enabled shadcn Button — keeps all Button styling, adds whileHover/whileTap.
+const MotionButton = motion.create(Button)
 
 const PRESETS = [
   { label: 'Low', value: 40, hint: 'Smallest files' },
@@ -259,19 +264,25 @@ export function ParseCard() {
           placeholder="https://your-manga-site.com/series/title"
           className="h-11 flex-1 border-border/50 bg-rose-50/30 dark:bg-rose-950/30 text-sm focus-visible:ring-rose-400"
         />
-        <Button
+        <MotionButton
           onClick={onParse}
           disabled={parsing || !url.trim()}
+          {...buttonHover}
           className="h-11 gap-2 bg-rose-600 dark:bg-rose-500 px-5 text-sm font-semibold hover:bg-rose-700 dark:hover:bg-rose-600"
         >
           {parsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           {parsing ? (bypassing ? 'Bypassing…' : 'Parsing…') : 'Parse'}
-        </Button>
+        </MotionButton>
       </div>
 
       {/* Browser-bypass progress indicator */}
       {bypassing && (
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/50 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 flex items-center gap-2 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/50 p-3"
+        >
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-violet-600 dark:text-violet-400" />
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-violet-900 dark:text-violet-200">Browser bypass in progress</p>
@@ -282,7 +293,7 @@ export function ParseCard() {
               This can take up to ~75s. If it fails, use the manual cookie bypass below.
             </p>
           </div>
-        </div>
+        </motion.div>
       )}
 
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
@@ -302,7 +313,12 @@ export function ParseCard() {
 
       {/* Cloudflare-specific rich error panel */}
       {cfInfo?.kind === 'cloudflare' && (
-        <div className="mt-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-3"
+        >
           <div className="flex items-start gap-2">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <div className="min-w-0 flex-1">
@@ -316,8 +332,9 @@ export function ParseCard() {
                 <p className="mt-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">{cfInfo.hint}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                <Button
+                <MotionButton
                   size="sm"
+                  {...buttonHover}
                   className="h-7 gap-1 bg-amber-600 dark:bg-amber-500 text-[11px] hover:bg-amber-700 dark:hover:bg-amber-600"
                   onClick={onRetryWithBrowser}
                   disabled={parsing}
@@ -328,7 +345,7 @@ export function ParseCard() {
                     <ShieldAlert className="h-3 w-3" />
                   )}
                   {parsing && bypassing ? 'Bypassing…' : 'Retry with browser bypass'}
-                </Button>
+                </MotionButton>
                 <Button
                   size="sm"
                   variant="outline"
@@ -349,7 +366,7 @@ export function ParseCard() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Manual cookie bypass panel — the reliable fallback for strict CF sites */}
@@ -466,15 +483,16 @@ export function ParseCard() {
                 className="h-9 border-violet-200 dark:border-violet-800 bg-card font-mono text-[11px] text-foreground focus-visible:ring-violet-400"
               />
             </div>
-            <Button
+            <MotionButton
               size="sm"
+              {...buttonHover}
               className="h-8 w-full gap-2 bg-violet-600 dark:bg-violet-500 text-[11px] font-semibold hover:bg-violet-700 dark:hover:bg-violet-600"
               onClick={onManualBypass}
               disabled={parsing || !url.trim() || !manualCookies.trim()}
             >
               {parsing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
               {parsing ? 'Parsing with cookies…' : 'Parse with cookies'}
-            </Button>
+            </MotionButton>
             <p className="text-[10px] leading-relaxed text-violet-500 dark:text-violet-300">
               Tip: cookies expire (cf_clearance usually lasts 1–2 hours). Re-paste if downloads
               start failing. Saved sessions auto-fill when you enter a URL.
@@ -528,7 +546,12 @@ export function ParseCard() {
 
       {/* Blocked / rate-limited error panel */}
       {cfInfo?.kind === 'blocked' && (
-        <div className="mt-3 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/30 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/30 p-3"
+        >
           <div className="flex items-start gap-2">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
             <div className="min-w-0 flex-1">
@@ -540,12 +563,17 @@ export function ParseCard() {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* HTTP error panel */}
       {cfInfo?.kind === 'http_error' && (
-        <div className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3"
+        >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="min-w-0 flex-1">
@@ -557,12 +585,17 @@ export function ParseCard() {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Network error panel */}
       {cfInfo?.kind === 'network' && (
-        <div className="mt-3 rounded-xl border border-border bg-accent/50 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 rounded-xl border border-border bg-accent/50 p-3"
+        >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
@@ -573,12 +606,17 @@ export function ParseCard() {
               </p>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Manual bypass failed */}
       {cfInfo?.kind === 'manual_failed' && (
-        <div className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="mt-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3"
+        >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="min-w-0 flex-1">
@@ -589,23 +627,38 @@ export function ParseCard() {
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* Fallback generic error (no structured payload) */}
       {parseError &&
         !cfInfo &&
         (
-          <div className="mt-3 flex items-start gap-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-400 ring-1 ring-rose-200 dark:ring-rose-800">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={slideInTop}
+            className="mt-3 flex items-start gap-2 rounded-lg bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-700 dark:text-rose-400 ring-1 ring-rose-200 dark:ring-rose-800"
+          >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="font-medium">{parseError}</span>
-          </div>
+          </motion.div>
         )}
 
       {manga && (
-        <div className="mt-4 rounded-xl border border-emerald-100 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 p-3">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={fadeIn}
+          className="mt-4 rounded-xl border border-emerald-100 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 p-3"
+        >
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <motion.span
+              aria-hidden
+              animate={{ scale: [1, 1.2, 1], opacity: [1, 0.6, 1] }}
+              transition={{ duration: 2, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.5 }}
+              className="h-2 w-2 rounded-full bg-emerald-500"
+            />
             Loaded · {manga.chapters.length} chapters
             {(manga as any).bypassUsed && (
               <Badge variant="secondary" className="ml-1 gap-1 bg-violet-100 dark:bg-violet-950/50 text-[10px] text-violet-700 dark:text-violet-300">
@@ -617,10 +670,16 @@ export function ParseCard() {
                     : 'browser bypass'}
               </Badge>
             )}
+            {(manga as any).bypassMethod === 'mangadex_api' && (
+              <Badge variant="secondary" className="ml-1 gap-1 bg-emerald-100 dark:bg-emerald-950/50 text-[10px] text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-2.5 w-2.5" />
+                MangaDex API
+              </Badge>
+            )}
           </div>
           <p className="mt-1 text-sm font-bold text-foreground">{manga.title}</p>
           {manga.site && <p className="text-[11px] text-muted-foreground">source: {manga.site}</p>}
-        </div>
+        </motion.div>
       )}
 
       {/* Tips card */}
@@ -636,12 +695,15 @@ export function ParseCard() {
       {/* Settings */}
       <div className="mt-6 border-t border-border/50 pt-4">
         <Tabs defaultValue="quality">
-          <TabsList className="grid w-full grid-cols-2 bg-rose-50/60 dark:bg-rose-950/30">
+          <TabsList className="grid w-full grid-cols-3 bg-rose-50/60 dark:bg-rose-950/30">
             <TabsTrigger value="quality" className="text-xs data-[state=active]:bg-card">
               Quality
             </TabsTrigger>
             <TabsTrigger value="speed" className="text-xs data-[state=active]:bg-card">
               Concurrency
+            </TabsTrigger>
+            <TabsTrigger value="format" className="text-xs data-[state=active]:bg-card">
+              Format
             </TabsTrigger>
           </TabsList>
 
@@ -698,6 +760,41 @@ export function ParseCard() {
               Parallel image downloads per chapter. 64 is a safe default; raise it for fast sites,
               lower it for rate-limited ones.
             </p>
+          </TabsContent>
+
+          <TabsContent value="format" className="mt-4 space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { id: 'pdf', label: 'PDF', hint: 'Single file, all pages', icon: '📄' },
+                { id: 'cbz', label: 'CBZ', hint: 'Comic Book Zip', icon: '📚' },
+                { id: 'zip', label: 'ZIP', hint: 'Plain image archive', icon: '🗜️' },
+              ] as const).map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => setSettings({ format: f.id })}
+                  className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-all ${
+                    settings.format === f.id
+                      ? 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 shadow-sm'
+                      : 'border-border bg-card hover:border-rose-200'
+                  }`}
+                >
+                  <div className="text-base leading-none">{f.icon}</div>
+                  <div className="mt-1 font-bold text-foreground">{f.label}</div>
+                  <div className="text-[10px] text-muted-foreground">{f.hint}</div>
+                </button>
+              ))}
+            </div>
+            <div className="rounded-lg bg-accent/40 p-2.5 text-[11px] leading-relaxed text-muted-foreground">
+              {settings.format === 'pdf' && (
+                <span><b className="text-foreground">PDF</b> — best for reading on phones, tablets, e-readers. Each chapter becomes one PDF with one image per page.</span>
+              )}
+              {settings.format === 'cbz' && (
+                <span><b className="text-foreground">CBZ</b> — open with Komga, Kavita, Tachiyashi, CDisplayEx. A zip of <code className="rounded bg-card px-1">0001.jpg, 0002.jpg…</code> renamed <code className="rounded bg-card px-1">.cbz</code>.</span>
+              )}
+              {settings.format === 'zip' && (
+                <span><b className="text-foreground">ZIP</b> — a plain zip of JPEGs. Use when you want the raw images without a comic-reader wrapper.</span>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
       </div>

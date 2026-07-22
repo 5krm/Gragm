@@ -206,10 +206,10 @@ export function extractMangaFromHtml(html: string, finalUrl: string): MangaInfo 
   for (const sel of coverSel) {
     const el = $(sel).first()
     if (el.length) {
-      coverUrl =
+      const raw =
         el.attr('content') || el.attr('data-src') || el.attr('data-lazy-src') || el.attr('src')
-      if (coverUrl) {
-        coverUrl = resolveUrl(coverUrl, finalUrl)
+      if (raw) {
+        coverUrl = resolveUrl(raw, finalUrl)
         break
       }
     }
@@ -371,5 +371,271 @@ export function extractChapterImages(html: string, finalUrl: string): string[] {
   return Array.from(new Set(images))
 }
 
+// ===== MangaDex API integration =====
+//
+// MangaDex is a JS SPA — the HTML returned by `https://mangadex.org/title/{uuid}/...`
+// contains no chapter links. Instead, the public REST API at `api.mangadex.org`
+// exposes everything we need (manga metadata, paginated chapter feed, per-chapter
+// image manifest). No auth required.
+//
+// Flow:
+//   1. parseMangaDex(mangaUrl) -> MangaInfo  (manga info + chapter list)
+//      Each Chapter.url is the at-home server endpoint that resolves the page
+//      manifest, i.e. `https://api.mangadex.org/at-home/server/{chapterId}`.
+//   2. getMangaDexChapterImages(chapter.url) -> string[]   (full-quality image URLs)
+//   3. The downloader fetches those image URLs from `uploads.mangadex.org` with a
+//      `Referer: https://mangadex.org/` header (otherwise some CDNs 403).
+
+const MANGADEX_API = 'https://api.mangadex.org'
+
+/** Typed error for MangaDex API failures (rate limit, 404, network, ...). */
+export class MangaDexError extends Error {
+  kind:
+    | 'rate_limited'
+    | 'http_error'
+    | 'network'
+    | 'not_found'
+    | 'invalid_url'
+    | 'no_chapters'
+  status?: number
+
+  constructor(
+    kind:
+      | 'rate_limited'
+      | 'http_error'
+      | 'network'
+      | 'not_found'
+      | 'invalid_url'
+      | 'no_chapters',
+    message: string,
+    status?: number,
+  ) {
+    super(message)
+    this.name = 'MangaDexError'
+    this.kind = kind
+    this.status = status
+  }
+}
+
+/** True if the URL points at mangadex.org (the SPA). API URLs themselves are
+ *  NOT considered MangaDex manga URLs. */
+export function isMangaDexUrl(url: string): boolean {
+  try {
+    const u = new NodeURL(url)
+    return u.hostname === 'mangadex.org' || u.hostname.endsWith('.mangadex.org')
+  } catch {
+    return false
+  }
+}
+
+/** Extract a MangaDex manga UUID from a title URL.
+ *  Accepts `https://mangadex.org/title/{uuid}` and `…/title/{uuid}/{slug}`. */
+function extractMangaDexId(url: string): string | null {
+  const m = url.match(
+    /\/title\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/,
+  )
+  if (m) return m[1]
+  // Rare but valid: bare 32-hex-char UUIDs without hyphens.
+  const m2 = url.match(/\/title\/([0-9a-fA-F]{32})(?:[/?#]|$)/)
+  return m2 ? m2[1] : null
+}
+
+/** Pick the best English-ish title from MangaDex's localized title map. */
+function pickLocalized(
+  obj: Record<string, string> | undefined | null,
+): string {
+  if (!obj) return ''
+  return (
+    obj.en ||
+    obj['en-US'] ||
+    obj.ja ||
+    obj.jp ||
+    obj.ro ||
+    obj['ja-ro'] ||
+    Object.values(obj)[0] ||
+    ''
+  )
+}
+
+/** JSON fetch helper that throws MangaDexError on rate-limit / 4xx / 5xx. */
+async function mdFetch(url: string): Promise<any> {
+  let res: Response
+  try {
+    res = await fetch(url, {
+      headers: {
+        'User-Agent': BROWSER_HEADERS['User-Agent'],
+        Accept: 'application/json',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      redirect: 'follow',
+    })
+  } catch (e: any) {
+    throw new MangaDexError(
+      'network',
+      `Network error contacting MangaDex API: ${e?.message || e}`,
+    )
+  }
+  if (res.status === 429) {
+    throw new MangaDexError(
+      'rate_limited',
+      'MangaDex API rate limit hit (HTTP 429). Please wait a few seconds and try again.',
+      429,
+    )
+  }
+  if (res.status === 404) {
+    throw new MangaDexError(
+      'not_found',
+      'MangaDex returned 404 — the manga ID was not found. Check that the URL points to a valid title.',
+      404,
+    )
+  }
+  if (!res.ok) {
+    throw new MangaDexError(
+      'http_error',
+      `MangaDex API returned HTTP ${res.status}.`,
+      res.status,
+    )
+  }
+  try {
+    return await res.json()
+  } catch (e: any) {
+    throw new MangaDexError(
+      'http_error',
+      `Failed to parse MangaDex API JSON response: ${e?.message || e}`,
+    )
+  }
+}
+
+/**
+ * Fetch manga metadata + the full English chapter list from MangaDex's REST API.
+ * Each returned Chapter.url is the at-home server endpoint
+ * `https://api.mangadex.org/at-home/server/{chapterId}` so the downloader can
+ * later resolve the page manifest. Chapters are sorted ascending by number.
+ *
+ * Throws MangaDexError on any failure (rate limit, 404, network, ...).
+ */
+export async function parseMangaDex(mangaUrl: string): Promise<MangaInfo> {
+  const id = extractMangaDexId(mangaUrl)
+  if (!id) {
+    throw new MangaDexError(
+      'invalid_url',
+      `Could not extract a MangaDex manga UUID from URL: ${mangaUrl}`,
+    )
+  }
+
+  // 1. Fetch the manga entity (title, alt titles, cover_art relationship).
+  //    `includes[]=cover_art` is required to get the cover filename inline.
+  const mangaJson = await mdFetch(
+    `${MANGADEX_API}/manga/${id}?includes[]=cover_art`,
+  )
+  if (mangaJson?.result !== 'ok' || !mangaJson?.data) {
+    throw new MangaDexError(
+      'http_error',
+      'MangaDex manga endpoint did not return a valid entity.',
+    )
+  }
+  const mangaData = mangaJson.data
+  const attrs = mangaData.attributes || {}
+  const title =
+    pickLocalized(attrs.title) ||
+    pickLocalized(attrs.altTitles?.[0]) ||
+    'Untitled Manga'
+
+  // Cover URL — MangaDex serves covers at uploads.mangadex.org/covers/{id}/{file}.
+  // Use the .512.jpg variant for a reasonable thumbnail size.
+  let coverUrl: string | null = null
+  const coverRel = (mangaData.relationships || []).find(
+    (r: any) => r?.type === 'cover_art',
+  )
+  if (coverRel?.attributes?.fileName) {
+    coverUrl = `https://uploads.mangadex.org/covers/${id}/${coverRel.attributes.fileName}.512.jpg`
+  }
+
+  // 2. Paginate the manga feed (EN, ascending by chapter number).
+  //    100 per page is the API max; loop until we have everything.
+  const chapters: Chapter[] = []
+  const seen = new Set<string>()
+  const limit = 100
+  let offset = 0
+  let total = Infinity
+  // Hard cap to avoid runaway loops on a misbehaving API.
+  while (offset < total && chapters.length < 5000) {
+    const feedUrl =
+      `${MANGADEX_API}/manga/${id}/feed?limit=${limit}&offset=${offset}` +
+      `&translatedLanguage[]=en&order[chapter]=asc` +
+      `&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica`
+    const feed = await mdFetch(feedUrl)
+    if (feed?.result !== 'ok' || !Array.isArray(feed?.data)) {
+      throw new MangaDexError(
+        'http_error',
+        'MangaDex feed endpoint did not return a valid collection.',
+      )
+    }
+    total = typeof feed.total === 'number' ? feed.total : offset + feed.data.length
+    for (const ch of feed.data) {
+      const chId = ch?.id
+      if (!chId) continue
+      if (seen.has(chId)) continue
+      seen.add(chId)
+      const a = ch?.attributes || {}
+      const numStr = a.chapter ? String(a.chapter) : ''
+      const num = numStr ? parseFloat(numStr) : 0
+      const chTitle = a.title ? String(a.title).trim() : ''
+      const label = chTitle
+        ? `Chapter ${numStr || num}: ${chTitle}`
+        : `Chapter ${numStr || num}`
+      chapters.push({
+        url: `${MANGADEX_API}/at-home/server/${chId}`,
+        title: label,
+        number: isNaN(num) ? 0 : num,
+      })
+    }
+    offset += feed.data.length
+    if (feed.data.length === 0) break
+  }
+
+  if (!chapters.length) {
+    throw new MangaDexError(
+      'no_chapters',
+      'MangaDex returned no English chapters for this manga.',
+    )
+  }
+
+  chapters.sort((a, b) => a.number - b.number)
+  return { title, url: mangaUrl, site: 'mangadex.org', coverUrl, chapters }
+}
+
+/**
+ * Resolve the list of full-quality page image URLs for a MangaDex chapter.
+ * `chapterApiUrl` must be the at-home server endpoint
+ *   `https://api.mangadex.org/at-home/server/{chapterId}`
+ * (which is exactly what `parseMangaDex()` puts in Chapter.url).
+ *
+ * Returns an array of `{baseUrl}/data/{hash}/{filename}` URLs — full quality,
+ * since the downstream pipeline re-encodes with sharp anyway.
+ *
+ * Throws MangaDexError on any failure.
+ */
+export async function getMangaDexChapterImages(
+  chapterApiUrl: string,
+): Promise<string[]> {
+  const json = await mdFetch(chapterApiUrl)
+  if (json?.result !== 'ok' || !json?.baseUrl || !json?.chapter) {
+    throw new MangaDexError(
+      'http_error',
+      'MangaDex at-home server did not return a valid chapter payload.',
+    )
+  }
+  const baseUrl: string = json.baseUrl
+  const hash: string = json.chapter.hash
+  const files: string[] = Array.isArray(json.chapter.data) ? json.chapter.data : []
+  if (!files.length) {
+    throw new MangaDexError(
+      'no_chapters',
+      'MangaDex at-home server returned an empty page list for this chapter.',
+    )
+  }
+  return files.map((f) => `${baseUrl}/data/${hash}/${f}`)
+}
+
 export { BROWSER_HEADERS }
-export type { ParseOutcome }

@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import type { MangaInfo, Chapter, BypassSession } from '@shared/types'
 
-export type DownloadFormat = 'pdf'
+export type DownloadFormat = 'pdf' | 'cbz' | 'zip'
 
 interface Settings {
   quality: number // 1-100

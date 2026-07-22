@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from 'react'
 import { CheckCheck, Square, SquareDashed, ListChecks, ArrowRightLeft } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSession, selectedChapters } from '@/lib/session'
+import { staggerContainer, slideInLeft, scaleIn } from '@/lib/motion'
 
 export function ChapterSelector() {
   const { manga, selected, toggle, selectAll, selectNone, selectRange, invert, settings } =
@@ -87,24 +89,35 @@ export function ChapterSelector() {
           <Badge variant="outline" className="border-amber-200 dark:border-amber-800 bg-card text-amber-700 dark:text-amber-400">
             workers={settings.workers}
           </Badge>
+          <Badge variant="outline" className="border-violet-200 dark:border-violet-800 bg-card text-violet-700 dark:text-violet-400 uppercase">
+            {settings.format}
+          </Badge>
         </div>
       </div>
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="max-h-[28rem]">
-          <ul className="divide-y divide-border/50">
+          <motion.ul
+            variants={staggerContainer(0.025, 0.04)}
+            initial="hidden"
+            animate="visible"
+            className="divide-y divide-border/50"
+          >
             {sorted.map((c) => {
               const isSel = selected.has(c.number)
               return (
-                <li key={c.url}>
-                  <button
+                <motion.li key={c.url} variants={slideInLeft}>
+                  <motion.button
                     type="button"
                     onClick={() => toggle(c.number)}
+                    whileTap={{ scale: 0.99 }}
                     className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
                       isSel ? 'bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-50 dark:hover:bg-rose-950/30' : 'hover:bg-accent/50'
                     }`}
                   >
-                    <span
+                    <motion.span
+                      animate={{ scale: isSel ? 1 : 0.92 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                       className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-all ${
                         isSel
                           ? 'border-rose-500 bg-rose-500 dark:bg-rose-600 text-white'
@@ -112,7 +125,7 @@ export function ChapterSelector() {
                       }`}
                     >
                       <CheckCheck className="h-3 w-3" />
-                    </span>
+                    </motion.span>
                     <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-muted text-[11px] font-bold text-muted-foreground">
                       {c.number || '?'}
                     </span>
@@ -122,11 +135,22 @@ export function ChapterSelector() {
                       </span>
                       <span className="block truncate text-[10px] text-muted-foreground">{c.url}</span>
                     </span>
-                    {isSel && (
-                      <Badge className="shrink-0 bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400">queued</Badge>
-                    )}
-                  </button>
-                </li>
+                    <AnimatePresence>
+                      {isSel && (
+                        <motion.span
+                          key="queued-badge"
+                          initial="hidden"
+                          animate="visible"
+                          exit="hidden"
+                          variants={scaleIn}
+                          className="shrink-0"
+                        >
+                          <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400">queued</Badge>
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
+                </motion.li>
               )
             })}
             {!sorted.length && (
@@ -135,7 +159,7 @@ export function ChapterSelector() {
                 No chapters detected.
               </li>
             )}
-          </ul>
+          </motion.ul>
         </div>
       </ScrollArea>
     </div>

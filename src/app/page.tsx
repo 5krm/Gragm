@@ -9,6 +9,8 @@ import { HistoryPanel } from '@/components/manga/history-panel'
 import { DownloadsPanel } from '@/components/manga/downloads-panel'
 import { Footer } from '@/components/manga/footer'
 import { useSession } from '@/lib/session'
+import { motion } from 'framer-motion'
+import { staggerContainer, fadeUp } from '@/lib/motion'
 
 export default function HomePage() {
   const manga = useSession((s) => s.manga)
@@ -17,10 +19,17 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-background dark:to-background">
       <Header />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-        <Hero />
+      <motion.main
+        variants={staggerContainer(0.1, 0.05)}
+        initial="hidden"
+        animate="visible"
+        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
+      >
+        <motion.div variants={fadeUp}>
+          <Hero />
+        </motion.div>
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <motion.div variants={fadeUp} className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left column: URL + settings + history */}
           <div className="space-y-6 lg:col-span-4">
             <ParseCard />
@@ -37,8 +46,8 @@ export default function HomePage() {
           <div className="lg:col-span-3">
             <DownloadsPanel />
           </div>
-        </div>
-      </main>
+        </motion.div>
+      </motion.main>
 
       <Footer />
     </div>

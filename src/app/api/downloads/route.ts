@@ -11,19 +11,26 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
     take: 100,
   })
-  const items: DownloadItem[] = rows.map((r) => ({
-    id: r.id,
-    mangaTitle: r.mangaTitle,
-    mangaUrl: r.mangaUrl,
-    chapterTitle: r.chapterTitle,
-    chapterNumber: r.chapterNumber,
-    fileSizeBytes: r.fileSizeBytes.toString(),
-    imageCount: r.imageCount,
-    quality: r.quality,
-    durationMs: r.durationMs,
-    status: r.status,
-    createdAt: r.createdAt.toISOString(),
-  }))
+  const items: DownloadItem[] = rows.map((r) => {
+    // Derive the output format from the file extension on disk.
+    const ext = r.pdfPath.toLowerCase().split('.').pop() || 'pdf'
+    const format: 'pdf' | 'cbz' | 'zip' =
+      ext === 'cbz' ? 'cbz' : ext === 'zip' ? 'zip' : 'pdf'
+    return {
+      id: r.id,
+      mangaTitle: r.mangaTitle,
+      mangaUrl: r.mangaUrl,
+      chapterTitle: r.chapterTitle,
+      chapterNumber: r.chapterNumber,
+      fileSizeBytes: r.fileSizeBytes.toString(),
+      imageCount: r.imageCount,
+      quality: r.quality,
+      durationMs: r.durationMs,
+      status: r.status,
+      createdAt: r.createdAt.toISOString(),
+      format,
+    }
+  })
   return NextResponse.json({ items })
 }
 

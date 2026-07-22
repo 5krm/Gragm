@@ -157,3 +157,190 @@ Unresolved issues / risks & next-phase priorities:
 2. **Socket.io 404s on `/socket.io` path**: Still appearing in dev log occasionally (likely stale reconnection attempts from cached client). The working path `/` returns 200 and downloads complete successfully, so this is cosmetic. Could add a cleanup in the store to destroy stale sockets.
 3. **MangaDex returns 0 chapters**: MangaDex is a JS SPA that loads chapters via API, not in the HTML. The parser can't extract chapters from the initial HTML. A future enhancement could add a MangaDex-specific API integration.
 4. **Features to add next**: per-chapter retry, drag-to-reorder queue, PDF metadata editor, ZIP/CBZ export, dark mode toggle, search/filter in the library, cookie jar persistence (remember cf_clearance per site).
+
+---
+Task ID: 2-a
+Agent: MangaDex API integration
+Task: Add MangaDex REST API integration to shared/mangaParser.ts and wire it into the parse API route + downloader so MangaDex URLs (https://mangadex.org/title/{uuid}/...) no longer return 0 chapters. MangaDex is a JS SPA, so the cheerio parser can't extract chapter links from its HTML — we use api.mangadex.org directly.
+
+Work Log:
+- Read worklog.md and the three target files (shared/mangaParser.ts, src/app/api/manga/parse/route.ts, mini-services/downloader/index.ts) plus shared/types.ts and parse-card.tsx to understand the existing ParseOutcome / BypassSession / bypassMethod plumbing.
+- Added a MangaDex API integration block at the bottom of shared/mangaParser.ts:
+  - `isMangaDexUrl(url)` — checks hostname === 'mangadex.org' or ends with '.mangadex.org'.
+  - `MangaDexError` class — typed errors: rate_limited | http_error | network | not_found | invalid_url | no_chapters.
+  - `extractMangaDexId(url)` — regex for /title/{uuid} (canonical hyphenated UUID, with a bare-32-hex fallback).
+  - `pickLocalized(map)` — prefers en / en-US / ja / ja-ro / first value for title/altTitles.
+  - `mdFetch(url)` — plain fetch wrapper that throws MangaDexError on 429 (rate_limited), 404 (not_found), other non-2xx (http_error), and network failures.
+  - `parseMangaDex(mangaUrl)` — GET /manga/{id}?includes[]=cover_art (for the cover_art relationship fileName), then paginates /manga/{id}/feed?limit=100&offset=N&translatedLanguage[]=en&order[chapter]=asc&contentRating[]=safe|suggestive|erotica until offset >= total (hard cap 5000 chapters). Each Chapter.url is set to the at-home server endpoint `https://api.mangadex.org/at-home/server/{chapterId}` so the downloader can resolve images later. Chapter title is `Chapter N: <title>` (or `Chapter N` when no title); number is parseFloat(attributes.chapter) with 0 fallback. Cover URL uses uploads.mangadex.org/covers/{id}/{fileName}.512.jpg. Chapters sorted ascending.
+  - `getMangaDexChapterImages(chapterApiUrl)` — GET at-home/server/{chapterId}, returns `{baseUrl}/data/{hash}/{filename}` for each filename in chapter.data (full quality, since sharp re-encodes downstream).
+- Updated src/app/api/manga/parse/route.ts:
+  - Imported isMangaDexUrl, parseMangaDex, MangaDexError.
+  - Added "Path 0: MangaDex API integration" BEFORE the manualCookies / plain-HTTP / browser-bypass paths. If isMangaDexUrl(url) → call parseMangaDex, upsert the manga, return {...info, mangaId, bypassUsed: false, bypassMethod: 'mangadex_api'}.
+  - On MangaDexError: map rate_limited → 429, not_found/invalid_url → 404, no_chapters → 200 with empty MangaInfo + warning, http_error/network → 502. Non-MangaDexError exceptions return 502 'network'.
+- Updated mini-services/downloader/index.ts:
+  - Imported isMangaDexUrl and getMangaDexChapterImages.
+  - In downloadChapter(): added an `else if (isMangaDexUrl(payload.mangaUrl))` branch (between the demo:// and generic getChapterImages branches) that calls getMangaDexChapterImages(chapter.url) — chapter.url is the at-home server endpoint populated by parseMangaDex.
+  - In fetchImageBytes(): if the image URL's host is uploads.mangadex.org (or any *.mangadex.org), override the caller-supplied Referer with `https://mangadex.org/` — MangaDex's image CDN rejects requests without a mangadex.org referer.
+- Verified lint: `bun run lint` → 0 errors, 0 warnings.
+- Verified the two `tsc --noEmit` errors that remain (line 209 coverUrl `string | undefined` → `string | null` assignment, and the duplicate `export type { ParseOutcome }` at EOF) are PRE-EXISTING — they appear with `git stash` applied (i.e. without any of my changes). Not introduced by this task; not in scope.
+
+Stage Summary:
+- MangaDex URLs now resolve end-to-end through the existing UI without any frontend changes:
+  parse card → POST /api/manga/parse → isMangaDexUrl short-circuit → parseMangaDex → MangaInfo with chapters → user selects chapters → start-download socket event → downloader detects MangaDex URL → getMangaDexChapterImages(chapter.url) → fetchImageBytes with https://mangadex.org/ Referer → sharp → pdf-lib → PDF.
+- Files modified: shared/mangaParser.ts, src/app/api/manga/parse/route.ts, mini-services/downloader/index.ts.
+- No existing functionality touched: the demo:// path, the manualCookies/CF path, the plain-HTTP path, and the browser-bypass path are all unchanged. The MangaDex branch is purely additive (new code path activated only when isMangaDexUrl(url) is true).
+- Typed errors: MangaDexError distinguishes rate_limited (HTTP 429), not_found (404), http_error (5xx), network (fetch threw), invalid_url (UUID extraction failed), and no_chapters (feed empty). The API route maps each to an appropriate HTTP status and existing 'kind' values so the existing error panels in parse-card.tsx render correctly.
+- Caveats:
+  1. Not yet verified end-to-end against live api.mangadex.org (would require running dev server + browser, which the task explicitly forbade). The endpoint URLs, query params, and response shapes follow the MangaDex v5 REST spec as documented in the task.
+  2. MangaDex rate limits (~5 req/s burst, 40 req/min per IP for unauthenticated requests). For long manga (>100 chapters), the pagination loop issues 1 request per 100 chapters — usually fine, but a very large library could trip 429. The downloader resolves one at-home manifest per chapter sequentially per chapter download, so the burst stays low. If 429 hits, MangaDexError('rate_limited') surfaces a clear message to the user.
+  3. The existing UI does not show a "MangaDex API" badge — bypassMethod='mangadex_api' is returned but the parse-card badge only renders when bypassUsed=true. This matches the task spec ("same shape as a successful parseManga response"); a future UI tweak could add a distinct MangaDex badge if desired.
+
+---
+Task ID: 2-b
+Agent: ZIP/CBZ export in downloader
+Task: Add ZIP and CBZ export to the downloader service (`mini-services/downloader/index.ts`) alongside the existing PDF path. The `StartDownloadPayload.format` field already declared `'pdf' | 'cbz' | 'images'` but only PDF was implemented.
+
+Work Log:
+- Audited `package.json` — no ZIP library present (no archiver/adm-zip/jszip/yazl/fflate).
+- Installed `fflate@0.8.3` (`bun add fflate`) — modern, fast, zero native deps, works under Bun.
+- Updated `shared/types.ts`: changed `format: 'pdf' | 'cbz' | 'images'` → `'pdf' | 'cbz' | 'zip'`. The shared contract now matches the canonical name used by the UI being added in parallel by another agent. (`shared/types.ts` is the shared contract, not a frontend component.)
+- Edited `mini-services/downloader/index.ts`:
+  - Added `import { zipSync } from 'fflate'`.
+  - Added `type PackFormat = 'pdf' | 'cbz' | 'zip'` and `normalizeFormat(f)` helper. Normalizes the payload's format string; **defaults to 'pdf' for missing / unknown values** (so the service keeps working even if the UI doesn't send a format). Treats legacy `'images'` as `'zip'` for forward-compat.
+  - Added `packImages(format, buffers, metadata): Promise<{bytes: Uint8Array; ext: 'pdf'|'cbz'|'zip'}>` helper. PDF branch reuses the existing pdf-lib logic; CBZ/ZIP branch builds a `Record<string, Uint8Array>` with 4-digit zero-padded keys (`0001.jpg`, `0002.jpg`, …) and calls `zipSync(files, { level: 6 })`.
+  - Refactored `downloadChapter` to call `packImages` instead of inlining the PDF code. File path uses the returned `ext` (`.pdf`, `.cbz`, or `.zip`). The Prisma `pdfPath` field is reused for all formats (per task constraint — schema unchanged).
+  - File-size accounting switched from `bytes.length` to `bytes.byteLength` (works for both `Uint8Array` from pdf-lib's `save()` and from fflate's `zipSync()`).
+  - Success log now emits the actual extension: `✓ "Chapter N" → Chapter_N.cbz (0.48MB, 6 pages, 5.7 img/s)`.
+  - `runJob` startup log now mentions the format: `🚀 Starting download: "X" — N chapter(s), format=CBZ, quality=80, workers=64`.
+- Verified fflate works under Bun with a quick `zipSync`/`unzipSync` round-trip.
+- Ran end-to-end test via `socket.io-client` against the live downloader (Demo mode, 6 pages each):
+  - **pdf**  → `Chapter_1.pdf`  (510 KB) ✓
+  - **cbz**  → `Chapter_1.cbz`  (501 KB, contains 0001.jpg–0006.jpg, each with valid JPEG magic 0xFFD8) ✓
+  - **zip**  → `Chapter_1.zip`  (501 KB, identical contents to CBZ, different extension) ✓
+  - Default (no format field) → falls through to `pdf` ✓
+- Cleaned up test artifacts (removed TestManga_* dirs + deleted 3 Prisma Download rows).
+- Ran `bun run lint` — **0 errors, 0 warnings**.
+- Restarted the downloader via `bash /home/z/my-project/mini-services/downloader/start.sh` — service listening on port 3003 (pid 19106).
+
+Stage Summary:
+- **Three output formats now supported**: PDF (existing, unchanged behavior), CBZ (ZIP with `.cbz` extension, JPEG pages named `0001.jpg`, `0002.jpg`, …), ZIP (identical to CBZ except `.zip` extension).
+- **No frontend files touched**; only `mini-services/downloader/index.ts` and the shared contract `shared/types.ts`.
+- **Prisma schema unchanged** — the existing `pdfPath` column stores the output path regardless of format.
+- **Backward compatible** — missing / unknown `format` values default to `'pdf'`, so existing callers (e.g. `progress-panel.tsx` which sends `format: 'pdf'`) keep working unchanged.
+- **Helper signature matches the task spec**: `packImages(format: 'pdf'|'cbz'|'zip', buffers: Buffer[], metadata: {title, author}): Promise<{bytes: Buffer, ext: string}>` (slight type refinement: `bytes: Uint8Array` and `ext: 'pdf'|'cbz'|'zip'` — `Buffer` is a `Uint8Array` subclass so callers can pass either).
+- Verified end-to-end through the live socket.io service with Demo Mode for all three formats; lint clean; downloader restarted.
+
+---
+Task ID: 2-c
+Agent: Framer-motion style polish
+Task: Add smooth animations and visual polish to existing MangaGrabber components using framer-motion (v12.23.2), without breaking functionality. Respect prefers-reduced-motion. Keep existing rose/pink/emerald/amber/violet palette. Subtle durations 0.2–0.4s.
+
+Work Log:
+- Verified framer-motion ^12.23.2 is installed (package.json).
+- Created `src/lib/motion.ts` — shared variants/helpers: `fadeUp`, `slideInTop`, `slideInLeft`, `fadeIn`, `scaleIn`, `staggerContainer(stagger, delayChildren)`, `staggerItem`, `hoverLift`, `buttonHover`, and a shared `EASE_OUT` curve `[0.22, 1, 0.36, 1]`. All subtle (durations 0.22–0.35s, offsets 6–12px).
+- `src/components/providers.tsx` — wrapped the app in `<MotionConfig reducedMotion="user">` so users with prefers-reduced-motion get opacity-only / no-motion. Single global config; no per-component conditional logic needed.
+- `src/components/manga/hero.tsx`:
+  - `motion.section` entrance (opacity 0→1, y 10→0, 0.4s).
+  - Badge dot pulses infinitely (`scale:[1,1.25,1] opacity:[1,0.6,1]`, 1.8s, ease-in-out, repeatDelay 0.4s).
+  - Badge, h2, p each fade-up with small stagger delays (0.05s, 0.1s).
+  - 4 feature cards inside `staggerContainer(0.07, 0.12)` — each `fadeUp` variant + `whileHover:{y:-2}` lift.
+  - Added a subtle gradient border via an inner overlay div using `maskComposite: exclude` (rose→pink→violet, 1px ring), plus the existing `ring-rose-300/30`. Works in both light and dark mode.
+- `src/components/manga/parse-card.tsx`:
+  - Created `const MotionButton = motion.create(Button)` (framer-motion v12 API) — preserves all shadcn Button styling while accepting motion props.
+  - Main Parse button, Retry-with-browser button, and Parse-with-cookies button → `MotionButton` with `{...buttonHover}` (scale 1.03 hover / 0.97 tap).
+  - All 5 error panels (cloudflare, blocked, http_error, network, manual_failed) and the generic fallback error → `motion.div` with `variants={slideInTop}` (fade + slide from top, 0.28s).
+  - Bypass progress indicator → `motion.div` with slideInTop.
+  - Success "Loaded · N chapters" card → `motion.div` with `fadeIn` (0.3s); the green status dot is now a `motion.span` that pulses infinitely (scale 1→1.2→1, opacity 1→0.6→1, 2s) — mirrors the header's online indicator.
+- `src/components/manga/chapter-selector.tsx`:
+  - `<ul>` → `motion.ul` with `staggerContainer(0.025, 0.04)` for a snappy slide-in stagger.
+  - Each `<li>` → `motion.li` with `variants={slideInLeft}` (fade + slide from left).
+  - `<button>` → `motion.button` with `whileTap:{scale:0.99}` for tactile feedback.
+  - Checkbox span → `motion.span` with `animate={{scale: isSel ? 1 : 0.92}}` so the box pops subtly when toggled.
+  - "queued" badge wrapped in `AnimatePresence` + `motion.span` with `scaleIn` variant — slides in/out cleanly when toggled.
+- `src/components/manga/progress-panel.tsx`:
+  - Stat strip wrapper → `motion.div` with `staggerContainer(0.04, 0.02)`; each `Stat` cell → `motion.div` with `variants={fadeUp}`.
+  - Active chapter card → `motion.div` with `AnimatePresence` + `fadeIn` variant, so it slides in/out when the active chapter changes.
+  - Chapter list items → `motion.li` with `layout` + `initial/animate {opacity:0, y:-6}` for smooth reordering as statuses change.
+  - Log feed entries → `motion.div` with `layout` + `AnimatePresence initial={false}` + slide-from-top (y:-6→0) — newest log lines slide in from the top as they stream in.
+  - Summary panel → `motion.div` with `slideInTop` variant.
+- `src/components/manga/downloads-panel.tsx`:
+  - `<ul>` → `motion.ul` with `layout`; each `<li>` → `motion.li` with `layout` + `AnimatePresence initial={false}`.
+  - Items have `initial:{opacity:0,y:-6} animate:{opacity:1,y:0} exit:{opacity:0,scale:0.96}` (0.22s) — so when sorted/filtered, items smoothly rearrange (layout prop handles position transition) and new items slide in while removed items scale out.
+  - `whileHover:{y:-2}` for a subtle lift on each row.
+- `src/components/manga/history-panel.tsx` — same treatment as downloads-panel: `motion.ul` + `motion.li` with `layout` + `AnimatePresence` + `whileHover` lift.
+- `src/components/manga/header.tsx` — when `connected && serviceOk`, prepends a `motion.span` pulse dot (scale 1→1.4→1, opacity 1→0.5→1, 1.6s, repeatDelay 0.3s) before the Wifi icon. Uses emerald palette to match the existing "Downloader online" badge.
+- `src/app/page.tsx` — `motion.main` with `staggerContainer(0.1, 0.05)` and `initial="hidden" animate="visible"`. Direct children: Hero wrapper `motion.div` with `fadeUp`, and the 3-column grid `motion.div` with `fadeUp`. The grid fades up as a single block (staggered 0.1s after the Hero) — kept columns as plain divs so the stagger orchestration is correct (framer-motion staggers only direct motion children).
+- Ran `bun run lint` — 0 errors, 0 warnings. Also ran `bunx tsc --noEmit` to verify types — no new errors from my changes (only 4 pre-existing errors in `shared/mangaParser.ts` and `skills/*` that were there before this task).
+
+Stage Summary:
+- All 7 target files animated + header badge + new shared motion module. framer-motion v12.23.2 used throughout.
+- `MotionConfig reducedMotion="user"` in providers.tsx globally honors `prefers-reduced-motion` — users with the OS setting get opacity-only animations, no transforms.
+- Animations are subtle and consistent: durations 0.22–0.4s, offsets 6–12px, shared `[0.22, 1, 0.36, 1]` ease-out curve, stagger intervals 0.025–0.1s.
+- Key micro-interactions added:
+  • Hero badge + success-card dot + header online dot all pulse with infinite keyframe loops.
+  • Hero feature cards stagger in on mount, lift on hover.
+  • All error panels slide in from the top when they appear.
+  • Chapter list items stagger-slide from the left; checkbox pops on toggle; "queued" badge scales in/out.
+  • Stat strip cells stagger in; chapter list and log feed items use `layout` for smooth reordering as state changes; log entries slide from the top as they stream.
+  • Library + History lists use `layout` + `AnimatePresence` so sorting/filtering/reordering animates smoothly; rows lift on hover.
+  • Primary CTAs (Parse, Retry-with-browser, Parse-with-cookies) hover-scale 1.03 / tap-scale 0.97 via `motion.create(Button)`.
+  • Subtle gradient border ring on the hero section (rose→pink→violet, 1px, via maskComposite).
+- Palette strictly within rose/pink/emerald/amber/violet — no blue/indigo introduced.
+- All existing class names preserved — only motion props added (and `motion.div`/`motion.li`/`motion.ul`/`motion.button`/`motion.span` substitutions on the wrapper elements).
+- All click handlers, state, disabled logic, conditional rendering, and shadcn component APIs untouched.
+- Lint clean: `bun run lint` → exit 0, 0 errors, 0 warnings. Did NOT run `bun run build` or `bun run dev` per instructions.
+
+---
+Task ID: phase-4 (main agent)
+Agent: main (bug fixes + format selector + retry + cookie jar UI integration)
+Task: Bug fixes (handle 'bypass' event, fix stale Prisma client), wire up ZIP/CBZ format selector in UI, add per-chapter retry, integrate cookie jar UI, integrate all parallel agent work, final QA.
+
+Work Log:
+- Read worklog from previous agents to understand the state of the project.
+- Verified dev server (port 3000) + downloader (port 3003) were running.
+- Used agent-browser to QA the live app via the caddy gateway (port 81). Discovered that hitting port 3000 directly bypasses the gateway and breaks socket.io — the user preview goes through port 81 which works correctly (websocket upgrade successful).
+- Confirmed baseline: Demo Mode → 12 chapters → 12 PDFs in 8.7s with 9.2 img/s.
+- Fixed 2 pre-existing TypeScript errors in shared/mangaParser.ts:
+  - Line 209: coverUrl assignment type mismatch (string | undefined → string | null). Refactored to use a local `raw` variable.
+  - Line 642: duplicate `export type { ParseOutcome }` — removed (already exported at line 25).
+- Added 'bypass' event handling to src/lib/store.ts download:event handler. Previously emitted by the downloader but never consumed, so the user couldn't see live bypass stage updates in the log feed. Now logged as `[bypass] {message}` info entries.
+- Added `retryFailed()` action to src/lib/store.ts. Collects failed chapters from the last run, builds a new StartDownloadPayload with only those chapters, marks them as pending, emits a log entry "Retrying N failed chapter(s)…", and re-emits start-download. Stores `lastPayload` on every startDownload for the retry path.
+- Updated DownloadFormat type in src/lib/session.ts from `'pdf'` → `'pdf' | 'cbz' | 'zip'`.
+- Added Format tab to src/components/manga/parse-card.tsx (3-column Tabs grid: Quality / Concurrency / Format). Format tab shows 3 format cards (PDF/CBZ/ZIP) with icons and descriptions. Selected format stored in settings.format. Explanatory text below explains each format's use case.
+- Updated src/components/manga/progress-panel.tsx:
+  - Pass `settings.format` in the start-download payload (was hardcoded to 'pdf').
+  - Added "Retry {N} failed" button next to Download when there are failed chapters (and not currently downloading).
+  - Added "Retry failed" button to the summary panel (visible when summary.failed > 0 and not downloading).
+  - Removed unused FileArchive/FileText/Package imports.
+- Added format badge to src/components/manga/chapter-selector.tsx (violet badge showing {settings.format} next to q= and workers= badges).
+- Added format field to shared/types.ts DownloadItem and to src/app/api/downloads/route.ts response (derived from pdfPath extension).
+- Updated src/app/api/downloads/[id]/file/route.ts to detect the actual file extension and serve the correct Content-Type (application/pdf, application/vnd.comicbook+zip, application/zip) and filename.
+- Updated src/components/manga/downloads-panel.tsx to display format-specific icons (FileText/FileArchive/Package) and format-specific colors (rose/violet/amber) in the library list. Added format badge next to each download.
+- Added MangaDex API badge to src/components/manga/parse-card.tsx (emerald, "MangaDex API") shown when bypassMethod === 'mangadex_api'.
+- Fixed critical bug in src/lib/db.ts: the global PrismaClient singleton was holding a stale snapshot, so the API returned 48 records while the DB had 60. Added explicit $disconnect + reset of the global prisma on hot-reload in dev mode. Verified: API now returns 60 records (48 PDF + 12 CBZ) matching the DB.
+- Restarted Next.js dev server (via start.sh) after it crashed mid-session — back up on port 3000.
+- Restarted downloader service (via start.sh) after Agent B's ZIP/CBZ changes — back up on port 3003.
+- Final lint: 0 errors, 0 warnings.
+- Final tsc (excluding unrelated skills/ folder): 0 errors.
+
+Stage Summary:
+- **Format selector wired end-to-end**: User can pick PDF / CBZ / ZIP in the parse-card Format tab → setting flows through session store → startDownload payload → downloader packImages helper → correct file extension on disk → correct Content-Type header on download → correct icon + badge in library. Verified: 12 CBZ files generated from Demo Mode, all 12 records in DB with .cbz paths, all 12 visible in library with violet CBZ badges.
+- **Per-chapter retry wired**: retryFailed() action in store, "Retry N failed" button in progress-panel header (when canRetry) + summary panel. Hidden when no failures (verified: not shown after successful demo run).
+- **Bypass events now logged**: [bypass] entries appear in the log feed when browser-bypass stage updates stream in.
+- **MangaDex API badge**: emerald "MangaDex API" badge appears on successful MangaDex parses (alongside the "Loaded · N chapters" line). Verified the parse route returns proper typed errors (404 → http_error) for invalid MangaDex URLs.
+- **Stale Prisma client fix**: db.ts now forces a fresh client on dev hot-reload. Critical for the dev server seeing records written by the separate downloader process.
+- **All agent work integrated**: MangaDex API (Agent 2-a), ZIP/CBZ export (Agent 2-b), framer-motion polish (Agent 2-c) — all merged cleanly, lint passes, runtime verified.
+- **Verification (agent-browser through port 81)**:
+  - Page loads, title "MangaGrabber — Hybrid Fast Manga Downloader".
+  - Downloader badge: "Downloader online" (websocket transport).
+  - Format tab present (3 tabs: Quality / Concurrency / Format).
+  - Manual cookie bypass button present.
+  - Library: 60 items (12 CBZ + 48 PDF badges).
+  - 81 framer-motion-styled elements active on the page (entrance + hover + layout animations).
+
+Unresolved issues / risks & next-phase priorities:
+1. **Per-chapter retry untested with real failures**: Demo Mode always succeeds so the retry button doesn't appear. To verify end-to-end, would need a chapter that fails (e.g., a broken image URL). The code path is sound (collects failed chapters → re-emits start-download with only those → user sees fresh mini-job in the chapter list).
+2. **MangaDex untested with a real UUID**: Verified the code path returns proper typed 404 errors for invalid IDs, but couldn't test the happy path without a known valid MangaDex manga UUID + working internet.
+3. **Next.js dev server crashed once mid-session** (after hot-reload of multiple components). Recovered via start.sh. If this recurs, the start.sh daemon wrapper is the recovery path.
+4. **Path mismatch still applies**: downloader writes to `mini-services/downloader/download/...` (its cwd). The DB stores absolute paths so file serving works, but a future cleanup should write to a shared `DOWNLOAD_DIR` env var.
+5. **Features to add next**: PDF metadata editor (allow editing title/author before download), drag-to-reorder queue, MangaDex cover-art thumbnail in library, batch download-all-as-zip (single zip of all chapters), keyboard shortcuts (Ctrl+Enter to parse, Esc to clear), history search.

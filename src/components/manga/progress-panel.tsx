@@ -13,7 +13,9 @@ import {
   Image as ImageIcon,
   Clock,
   Activity,
+  RotateCw,
 } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
@@ -21,6 +23,12 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useDownloadStore } from '@/lib/store'
 import { useSession } from '@/lib/session'
 import { formatBytes, formatDuration } from '@/lib/format'
+import {
+  staggerContainer,
+  fadeUp,
+  slideInTop,
+  fadeIn,
+} from '@/lib/motion'
 
 export function ProgressPanel() {
   const {
@@ -34,6 +42,7 @@ export function ProgressPanel() {
     cancelDownload,
     clearLog,
     startDownload,
+    retryFailed,
     connected,
   } = useDownloadStore()
   const { manga, selected, settings } = useSession()
@@ -52,15 +61,20 @@ export function ProgressPanel() {
       chapters: list.map((c) => ({ url: c.url, title: c.title, number: c.number })),
       quality: settings.quality,
       workers: settings.workers,
-      format: 'pdf',
+      format: settings.format,
       session: (manga as any).session,
     })
+  }
+
+  const onRetry = () => {
+    retryFailed()
   }
 
   const done = chapters.filter((c) => c.status === 'done').length
   const failed = chapters.filter((c) => c.status === 'failed').length
   const active = chapters.find((c) => c.status === 'active')
   const overallPct = queueTotal > 0 ? Math.round(((done + failed) / queueTotal) * 100) : 0
+  const canRetry = !isDownloading && failed > 0
 
   const totalImages = chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
 
@@ -89,21 +103,40 @@ export function ProgressPanel() {
               <X className="h-3.5 w-3.5" /> Cancel
             </Button>
           ) : (
-            <Button
-              size="sm"
-              className="h-8 gap-1 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600"
-              disabled={!manga || selected.size === 0 || !connected}
-              onClick={onStart}
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download {selected.size > 0 ? `${selected.size} chapter(s)` : ''}
-            </Button>
+            <>
+              {canRetry && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1 border-amber-300 bg-amber-50 text-xs text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/40"
+                  onClick={onRetry}
+                  disabled={!connected}
+                  title={`Retry ${failed} failed chapter(s)`}
+                >
+                  <RotateCw className="h-3.5 w-3.5" /> Retry {failed} failed
+                </Button>
+              )}
+              <Button
+                size="sm"
+                className="h-8 gap-1 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600"
+                disabled={!manga || selected.size === 0 || !connected}
+                onClick={onStart}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download {selected.size > 0 ? `${selected.size} chapter(s)` : ''}
+              </Button>
+            </>
           )}
         </div>
       </div>
 
       {/* Stat strip */}
-      <div className="grid grid-cols-2 gap-px border-b border-border/50 bg-border/50 sm:grid-cols-4">
+      <motion.div
+        variants={staggerContainer(0.04, 0.02)}
+        initial="hidden"
+        animate="visible"
+        className="grid grid-cols-2 gap-px border-b border-border/50 bg-border/50 sm:grid-cols-4"
+      >
         <Stat label="Chapters" value={`${done + failed}/${queueTotal || selected.size}`} icon={<Download className="h-3 w-3" />} accent="rose" />
         <Stat label="Images" value={`${totalImages}`} icon={<ImageIcon className="h-3 w-3" />} accent="amber" />
         <Stat
@@ -118,7 +151,7 @@ export function ProgressPanel() {
           icon={<Gauge className="h-3 w-3" />}
           accent={isDownloading ? 'emerald' : 'slate'}
         />
-      </div>
+      </motion.div>
 
       {/* Overall progress */}
       <div className="border-b border-border/50 p-4">
@@ -127,25 +160,34 @@ export function ProgressPanel() {
           <span className="text-muted-foreground">{overallPct}%</span>
         </div>
         <Progress value={overallPct} className="h-2 bg-rose-100 dark:bg-rose-950/50 [&>div]:bg-gradient-to-r [&>div]:from-rose-500 [&>div]:to-pink-500" />
-        {active && (
-          <div className="mt-3 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 p-2 text-[11px]">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-rose-800 dark:text-rose-200">
-                Now: {active.chapterTitle}
-              </span>
-              <span className="font-mono text-rose-600 dark:text-rose-400">
-                {active.downloaded}/{active.imageCount}
-                {active.failed > 0 && (
-                  <span className="ml-1 text-rose-400">· {active.failed} failed</span>
-                )}
-              </span>
-            </div>
-            <Progress
-              value={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
-              className="mt-1.5 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600"
-            />
-          </div>
-        )}
+        <AnimatePresence>
+          {active && (
+            <motion.div
+              key="active-chapter"
+              initial="hidden"
+              animate="visible"
+              exit="hidden"
+              variants={fadeIn}
+              className="mt-3 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 p-2 text-[11px]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-rose-800 dark:text-rose-200">
+                  Now: {active.chapterTitle}
+                </span>
+                <span className="font-mono text-rose-600 dark:text-rose-400">
+                  {active.downloaded}/{active.imageCount}
+                  {active.failed > 0 && (
+                    <span className="ml-1 text-rose-400">· {active.failed} failed</span>
+                  )}
+                </span>
+              </div>
+              <Progress
+                value={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
+                className="mt-1.5 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600"
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Chapter list + log */}
@@ -167,7 +209,14 @@ export function ProgressPanel() {
                 </li>
               )}
               {chapters.map((c) => (
-                <li key={c.index} className="flex items-center gap-3 px-4 py-2.5">
+                <motion.li
+                  key={c.index}
+                  layout
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex items-center gap-3 px-4 py-2.5"
+                >
                   <StatusIcon status={c.status} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold text-foreground">
@@ -201,7 +250,7 @@ export function ProgressPanel() {
                       PDF
                     </a>
                   )}
-                </li>
+                </motion.li>
               ))}
             </ul>
           </ScrollArea>
@@ -226,7 +275,12 @@ export function ProgressPanel() {
       </div>
 
       {summary && (
-        <div className="border-t border-border/50 bg-accent/50 p-3 text-xs">
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={slideInTop}
+          className="border-t border-border/50 bg-accent/50 p-3 text-xs"
+        >
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="font-bold text-foreground">Summary</span>
             <span className="text-emerald-700 dark:text-emerald-400">✓ {summary.success} ok</span>
@@ -237,8 +291,19 @@ export function ProgressPanel() {
             {summary.avgSpeed > 0 && (
               <span className="text-muted-foreground">{summary.avgSpeed.toFixed(1)} img/s avg</span>
             )}
+            {canRetry && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="ml-auto h-7 gap-1 border-amber-300 bg-amber-50 text-[11px] text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/40"
+                onClick={onRetry}
+                disabled={!connected}
+              >
+                <RotateCw className="h-3 w-3" /> Retry failed
+              </Button>
+            )}
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   )
@@ -262,7 +327,7 @@ function Stat({
     slate: 'text-muted-foreground bg-muted',
   }[accent]
   return (
-    <div className="flex items-center gap-2 bg-card p-3">
+    <motion.div variants={fadeUp} className="flex items-center gap-2 bg-card p-3">
       <span className={`grid h-7 w-7 place-items-center rounded-md ${palette}`}>{icon}</span>
       <div className="min-w-0">
         <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -270,7 +335,7 @@ function Stat({
         </div>
         <div className="truncate text-sm font-bold text-foreground">{value}</div>
       </div>
-    </div>
+    </motion.div>
   )
 }
 
@@ -299,14 +364,23 @@ function LogFeed() {
         {log.length === 0 ? (
           <p className="py-6 text-center text-muted-foreground">Logs will stream here during download.</p>
         ) : (
-          log.map((e) => (
-            <div key={e.id} className="flex gap-2 border-b border-border/50 py-1">
-              <span className="shrink-0 text-muted-foreground">
-                {new Date(e.ts).toLocaleTimeString([], { hour12: false })}
-              </span>
-              <span className={`flex-1 ${palette[e.level] || 'text-muted-foreground'}`}>{e.message}</span>
-            </div>
-          ))
+          <AnimatePresence initial={false}>
+            {log.map((e) => (
+              <motion.div
+                key={e.id}
+                layout
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="flex gap-2 border-b border-border/50 py-1"
+              >
+                <span className="shrink-0 text-muted-foreground">
+                  {new Date(e.ts).toLocaleTimeString([], { hour12: false })}
+                </span>
+                <span className={`flex-1 ${palette[e.level] || 'text-muted-foreground'}`}>{e.message}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         )}
       </div>
     </ScrollArea>
