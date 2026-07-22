@@ -1,13 +1,22 @@
 'use client'
 
 import { useEffect } from 'react'
-import { BookOpenCheck, Wifi, WifiOff, Zap } from 'lucide-react'
+import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor } from 'lucide-react'
 import { useDownloadStore } from '@/lib/store'
+import { useTheme } from 'next-themes'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 export function Header() {
   const connected = useDownloadStore((s) => s.connected)
   const serviceOk = useDownloadStore((s) => s.serviceOk)
   const connect = useDownloadStore((s) => s.connect)
+  const { setTheme, theme } = useTheme()
 
   useEffect(() => {
     connect()
@@ -19,20 +28,20 @@ export function Header() {
   }, [connect])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-rose-100/70 bg-white/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="relative grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-500/30">
+          <div className="relative grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-500/25 dark:shadow-rose-500/10">
             <BookOpenCheck className="h-5 w-5" />
-            <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-amber-400 text-[9px] font-black text-amber-950 ring-2 ring-white">
+            <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-amber-400 text-[9px] font-black text-amber-950 ring-2 ring-background">
               <Zap className="h-2.5 w-2.5" />
             </span>
           </div>
           <div className="leading-tight">
-            <h1 className="text-base font-extrabold tracking-tight text-slate-900 sm:text-lg">
-              Manga<span className="text-rose-600">Grabber</span>
+            <h1 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+              Manga<span className="text-rose-600 dark:text-rose-400">Grabber</span>
             </h1>
-            <p className="hidden text-[11px] font-medium text-slate-500 sm:block">
+            <p className="hidden text-[11px] font-medium text-muted-foreground sm:block">
               Hybrid Fast Downloader · Cloudflare-aware · PDF export
             </p>
           </div>
@@ -42,8 +51,8 @@ export function Header() {
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition-colors ${
               connected && serviceOk
-                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
-                : 'bg-rose-50 text-rose-700 ring-rose-200'
+                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-800'
+                : 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:ring-rose-800'
             }`}
           >
             {connected && serviceOk ? (
@@ -53,6 +62,33 @@ export function Header() {
             )}
             {connected && serviceOk ? 'Downloader online' : 'Service offline'}
           </span>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-accent">
+                <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                <span className="sr-only">Toggle theme</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[120px]">
+              <DropdownMenuItem onClick={() => setTheme('light')} className="gap-2">
+                <Sun className="h-4 w-4" />
+                Light
+                {theme === 'light' && <span className="ml-auto text-xs">✓</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme('dark')} className="gap-2">
+                <Moon className="h-4 w-4" />
+                Dark
+                {theme === 'dark' && <span className="ml-auto text-xs">✓</span>}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setTheme('system')} className="gap-2">
+                <Monitor className="h-4 w-4" />
+                System
+                {theme === 'system' && <span className="ml-auto text-xs">✓</span>}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </header>

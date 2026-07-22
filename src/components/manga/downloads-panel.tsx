@@ -7,18 +7,32 @@ import {
   Download as DownloadIcon,
   HardDriveDownload,
   RefreshCw,
+  Search,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
 import type { DownloadItem } from '@shared/types'
+import { useMemo, useState } from 'react'
 
 export function DownloadsPanel() {
   const qc = useQueryClient()
   const { toast } = useToast()
+
+  const [search, setSearch] = useState('')
+  const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size'>('recent')
+  const [mangaFilter, setMangaFilter] = useState<string>('all')
 
   const { data, isLoading, refetch, isFetching } = useQuery<{ items: DownloadItem[] }>({
     queryKey: ['downloads'],
@@ -47,17 +61,48 @@ export function DownloadsPanel() {
   const items = data?.items ?? []
   const totalSize = items.reduce((s, d) => s + Number(d.fileSizeBytes || 0), 0)
 
+  // Unique manga titles for filter dropdown
+  const mangaTitles = Array.from(new Set(items.map((d) => d.mangaTitle))).sort()
+
+  // Filtered + sorted items (computed inline)
+  let filteredItems = items
+  if (search.trim()) {
+    const q = search.toLowerCase()
+    filteredItems = filteredItems.filter(
+      (d) =>
+        d.mangaTitle.toLowerCase().includes(q) ||
+        d.chapterTitle.toLowerCase().includes(q) ||
+        String(d.chapterNumber).includes(q) ||
+        d.mangaUrl.toLowerCase().includes(q),
+    )
+  }
+  if (mangaFilter !== 'all') {
+    filteredItems = filteredItems.filter((d) => d.mangaTitle === mangaFilter)
+  }
+  if (sortBy === 'recent') {
+    filteredItems = [...filteredItems].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+  } else if (sortBy === 'name') {
+    filteredItems = [...filteredItems].sort((a, b) => a.chapterTitle.localeCompare(b.chapterTitle))
+  } else if (sortBy === 'size') {
+    filteredItems = [...filteredItems].sort(
+      (a, b) => Number(b.fileSizeBytes) - Number(a.fileSizeBytes),
+    )
+  }
+
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-rose-100 bg-white shadow-sm shadow-rose-100/40">
-      <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-border/40 p-4">
         <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
             <HardDriveDownload className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Library</h3>
-            <p className="text-[11px] text-slate-500">
-              {items.length} file(s) · {formatBytes(totalSize)}
+            <h3 className="text-sm font-bold text-foreground">Library</h3>
+            <p className="text-[11px] text-muted-foreground">
+              {filteredItems.length} file(s) · {formatBytes(totalSize)}
             </p>
           </div>
         </div>
@@ -65,7 +110,7 @@ export function DownloadsPanel() {
           <Button
             size="sm"
             variant="ghost"
-            className="h-8 w-8 p-0 text-slate-500"
+            className="h-8 w-8 p-0 text-muted-foreground"
             onClick={() => refetch()}
             title="Refresh"
           >
@@ -75,7 +120,7 @@ export function DownloadsPanel() {
             <Button
               size="sm"
               variant="ghost"
-              className="h-8 gap-1 text-xs text-slate-500 hover:text-rose-600"
+              className="h-8 gap-1 text-xs text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
               onClick={() => clearAll.mutate()}
               disabled={clearAll.isPending}
             >
@@ -85,6 +130,44 @@ export function DownloadsPanel() {
         </div>
       </div>
 
+      {/* Search & Filter bar */}
+      {items.length > 3 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-muted/30 p-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by title, chapter…"
+              className="h-8 pl-8 text-xs bg-background"
+            />
+          </div>
+          {mangaTitles.length > 1 && (
+            <Select value={mangaFilter} onValueChange={setMangaFilter}>
+              <SelectTrigger className="h-8 w-[140px] text-xs">
+                <SelectValue placeholder="All manga" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All manga</SelectItem>
+                {mangaTitles.map((t) => (
+                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
+            <SelectTrigger className="h-8 w-[100px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Recent</SelectItem>
+              <SelectItem value="name">Name</SelectItem>
+              <SelectItem value="size">Size</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
       <ScrollArea className="min-h-0 flex-1">
         <div className="max-h-[26rem]">
           {isLoading ? (
@@ -93,25 +176,25 @@ export function DownloadsPanel() {
                 <Skeleton key={i} className="h-14 w-full rounded-xl" />
               ))}
             </div>
-          ) : items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">
-              <FileText className="mx-auto mb-2 h-6 w-6 text-slate-300" />
-              No downloads yet. Completed chapters will land here.
+          ) : filteredItems.length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              <FileText className="mx-auto mb-2 h-6 w-6 text-muted-foreground/30" />
+              {search ? 'No results match your search.' : 'No downloads yet. Completed chapters will land here.'}
             </div>
           ) : (
-            <ul className="divide-y divide-slate-50">
-              {items.map((d) => (
-                <li key={d.id} className="group flex items-center gap-3 p-3 hover:bg-slate-50">
-                  <div className="grid h-10 w-9 shrink-0 place-items-center rounded-md bg-rose-50 text-rose-600">
+            <ul className="divide-y divide-border/10">
+              {filteredItems.map((d) => (
+                <li key={d.id} className="group flex items-center gap-3 p-3 transition-colors hover:bg-accent/50">
+                  <div className="grid h-10 w-9 shrink-0 place-items-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
                     <FileText className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-slate-800">
+                    <div className="truncate text-xs font-semibold text-foreground">
                       {d.mangaTitle}{' '}
-                      <span className="text-slate-400">· Ch {d.chapterNumber}</span>
+                      <span className="text-muted-foreground">· Ch {d.chapterNumber}</span>
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400">
-                      <span className="font-medium text-slate-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                      <span className="font-medium text-foreground">
                         {formatBytes(d.fileSizeBytes)}
                       </span>
                       <span>· {d.imageCount} pages</span>
@@ -119,7 +202,7 @@ export function DownloadsPanel() {
                       <span>· {formatDuration(d.durationMs)}</span>
                       <span>· {timeAgo(d.createdAt)}</span>
                       {d.status !== 'completed' && (
-                        <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600">
+                        <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600 dark:border-rose-800 dark:text-rose-400">
                           {d.status}
                         </Badge>
                       )}
@@ -128,14 +211,14 @@ export function DownloadsPanel() {
                   <div className="flex shrink-0 items-center gap-1">
                     <a
                       href={`/api/downloads/${d.id}/file`}
-                      className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200"
+                      className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800"
                       title="Download PDF"
                     >
                       <DownloadIcon className="h-3.5 w-3.5" />
                     </a>
                     <button
                       onClick={() => removeOne.mutate(d.id)}
-                      className="grid h-8 w-8 place-items-center rounded-md text-slate-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                      className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-100"
                       title="Delete"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

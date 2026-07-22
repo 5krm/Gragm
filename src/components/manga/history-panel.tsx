@@ -66,22 +66,22 @@ export function HistoryPanel() {
   const items = data?.items ?? []
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-rose-100 bg-white shadow-sm shadow-rose-100/40">
-      <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
+      <div className="flex items-center justify-between border-b border-border/50 p-4">
         <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
             <History className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Recent</h3>
-            <p className="text-[11px] text-slate-500">{items.length} manga</p>
+            <h3 className="text-sm font-bold text-foreground">Recent</h3>
+            <p className="text-[11px] text-muted-foreground">{items.length} manga</p>
           </div>
         </div>
         {items.length > 0 && (
           <Button
             size="sm"
             variant="ghost"
-            className="h-8 gap-1 text-xs text-slate-500 hover:text-rose-600"
+            className="h-8 gap-1 text-xs text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400"
             onClick={() => clearAll.mutate()}
             disabled={clearAll.isPending}
           >
@@ -99,15 +99,15 @@ export function HistoryPanel() {
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-400">
-              <ImageOff className="mx-auto mb-2 h-6 w-6 text-slate-300" />
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              <ImageOff className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
               No history yet. Parsed manga will appear here.
             </div>
           ) : (
-            <ul className="divide-y divide-slate-50">
+            <ul className="divide-y divide-border/50">
               {items.map((m) => (
-                <li key={m.id} className="group flex items-start gap-3 p-3 hover:bg-slate-50">
-                  <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-slate-100">
+                <li key={m.id} className="group flex items-start gap-3 p-3 hover:bg-accent/50">
+                  <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
                     {m.coverUrl ? (
                       <img
                         src={m.coverUrl}
@@ -117,7 +117,7 @@ export function HistoryPanel() {
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="grid h-full w-full place-items-center text-slate-300">
+                      <div className="grid h-full w-full place-items-center text-muted-foreground">
                         <ImageOff className="h-4 w-4" />
                       </div>
                     )}
@@ -125,20 +125,20 @@ export function HistoryPanel() {
                   <div className="min-w-0 flex-1">
                     <button
                       onClick={() => reload(m)}
-                      className="block w-full text-left text-xs font-bold text-slate-800 hover:text-rose-700"
+                      className="block w-full text-left text-xs font-bold text-foreground hover:text-rose-700 dark:hover:text-rose-400"
                     >
                       <span className="line-clamp-1">{m.title}</span>
                     </button>
-                    <div className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-400">
+                    <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                       <Clock className="h-2.5 w-2.5" />
                       {timeAgo(m.lastAccessed)}
                     </div>
                     <div className="mt-1 flex items-center gap-1">
-                      <Badge variant="outline" className="border-rose-100 text-[9px] text-rose-600">
+                      <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[9px] text-rose-600 dark:text-rose-400">
                         {m.chapterCount} ch
                       </Badge>
                       {m.site && (
-                        <Badge variant="outline" className="border-slate-100 text-[9px] text-slate-500">
+                        <Badge variant="outline" className="border-border text-[9px] text-muted-foreground">
                           {m.site}
                         </Badge>
                       )}
@@ -149,14 +149,14 @@ export function HistoryPanel() {
                       href={m.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
                       title="Open source"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                     <button
                       onClick={() => removeOne.mutate(m.id)}
-                      className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-md p-1 text-muted-foreground hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400"
                       title="Remove"
                     >
                       <Trash2 className="h-3.5 w-3.5" />

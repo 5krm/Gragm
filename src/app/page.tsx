@@ -14,7 +14,7 @@ export default function HomePage() {
   const manga = useSession((s) => s.manga)
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-white to-white">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-background dark:to-background">
       <Header />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
@@ -47,8 +47,8 @@ export default function HomePage() {
 
 function EmptyChapterCard() {
   return (
-    <div className="rounded-2xl border border-dashed border-rose-200 bg-white/60 p-10 text-center">
-      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-500">
+    <div className="rounded-2xl border border-dashed border-border/60 bg-card/60 p-10 text-center">
+      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50 dark:text-rose-400">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="22"
@@ -63,8 +63,8 @@ function EmptyChapterCard() {
           <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
         </svg>
       </div>
-      <h3 className="text-sm font-bold text-slate-800">No manga loaded yet</h3>
-      <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
+      <h3 className="text-sm font-bold text-foreground">No manga loaded yet</h3>
+      <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
         Paste a manga series URL on the left and hit <span className="font-semibold">Parse</span> to
         load its chapters here.
       </p>

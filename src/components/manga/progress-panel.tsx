@@ -65,15 +65,15 @@ export function ProgressPanel() {
   const totalImages = chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
 
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-rose-100 bg-white shadow-sm shadow-rose-100/40">
-      <div className="flex items-center justify-between border-b border-slate-100 p-4">
+    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
+      <div className="flex items-center justify-between border-b border-border/50 p-4">
         <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600">
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
             <Activity className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Download Progress</h3>
-            <p className="text-[11px] text-slate-500">
+            <h3 className="text-sm font-bold text-foreground">Download Progress</h3>
+            <p className="text-[11px] text-muted-foreground">
               {isDownloading ? 'Live · streaming from downloader service' : 'Idle'}
             </p>
           </div>
@@ -91,7 +91,7 @@ export function ProgressPanel() {
           ) : (
             <Button
               size="sm"
-              className="h-8 gap-1 bg-rose-600 text-xs hover:bg-rose-700"
+              className="h-8 gap-1 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600"
               disabled={!manga || selected.size === 0 || !connected}
               onClick={onStart}
             >
@@ -103,7 +103,7 @@ export function ProgressPanel() {
       </div>
 
       {/* Stat strip */}
-      <div className="grid grid-cols-2 gap-px border-b border-slate-100 bg-slate-100 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border-b border-border/50 bg-border/50 sm:grid-cols-4">
         <Stat label="Chapters" value={`${done + failed}/${queueTotal || selected.size}`} icon={<Download className="h-3 w-3" />} accent="rose" />
         <Stat label="Images" value={`${totalImages}`} icon={<ImageIcon className="h-3 w-3" />} accent="amber" />
         <Stat
@@ -121,19 +121,19 @@ export function ProgressPanel() {
       </div>
 
       {/* Overall progress */}
-      <div className="border-b border-slate-100 p-4">
+      <div className="border-b border-border/50 p-4">
         <div className="mb-1.5 flex items-center justify-between text-xs">
-          <span className="font-semibold text-slate-700">Overall</span>
-          <span className="text-slate-500">{overallPct}%</span>
+          <span className="font-semibold text-foreground">Overall</span>
+          <span className="text-muted-foreground">{overallPct}%</span>
         </div>
-        <Progress value={overallPct} className="h-2 bg-rose-100 [&>div]:bg-gradient-to-r [&>div]:from-rose-500 [&>div]:to-pink-500" />
+        <Progress value={overallPct} className="h-2 bg-rose-100 dark:bg-rose-950/50 [&>div]:bg-gradient-to-r [&>div]:from-rose-500 [&>div]:to-pink-500" />
         {active && (
-          <div className="mt-3 rounded-lg bg-rose-50/70 p-2 text-[11px]">
+          <div className="mt-3 rounded-lg bg-rose-50/70 dark:bg-rose-950/30 p-2 text-[11px]">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-rose-800">
+              <span className="font-semibold text-rose-800 dark:text-rose-200">
                 Now: {active.chapterTitle}
               </span>
-              <span className="font-mono text-rose-600">
+              <span className="font-mono text-rose-600 dark:text-rose-400">
                 {active.downloaded}/{active.imageCount}
                 {active.failed > 0 && (
                   <span className="ml-1 text-rose-400">· {active.failed} failed</span>
@@ -142,7 +142,7 @@ export function ProgressPanel() {
             </div>
             <Progress
               value={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
-              className="mt-1.5 h-1.5 bg-rose-200 [&>div]:bg-rose-600"
+              className="mt-1.5 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600"
             />
           </div>
         )}
@@ -150,19 +150,19 @@ export function ProgressPanel() {
 
       {/* Chapter list + log */}
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-2">
-        <div className="border-b border-slate-100 lg:border-b-0 lg:border-r">
+        <div className="border-b border-border/50 lg:border-b-0 lg:border-r">
           <div className="flex items-center justify-between px-4 py-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               Chapters
             </span>
-            <Badge variant="outline" className="border-rose-200 text-[10px] text-rose-700">
+            <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[10px] text-rose-700 dark:text-rose-400">
               {chapters.length}
             </Badge>
           </div>
           <ScrollArea className="h-72 lg:h-[calc(100%-2rem)]">
-            <ul className="divide-y divide-slate-50">
+            <ul className="divide-y divide-border/50">
               {chapters.length === 0 && (
-                <li className="px-4 py-8 text-center text-xs text-slate-400">
+                <li className="px-4 py-8 text-center text-xs text-muted-foreground">
                   No download activity yet.
                 </li>
               )}
@@ -170,10 +170,10 @@ export function ProgressPanel() {
                 <li key={c.index} className="flex items-center gap-3 px-4 py-2.5">
                   <StatusIcon status={c.status} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-slate-800">
+                    <div className="truncate text-xs font-semibold text-foreground">
                       {c.chapterTitle}
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                       {c.status === 'active' && (
                         <>
                           <span>
@@ -189,14 +189,14 @@ export function ProgressPanel() {
                           {c.durationMs && <span>· {formatDuration(c.durationMs)}</span>}
                         </>
                       )}
-                      {c.status === 'failed' && <span className="text-rose-500">failed</span>}
+                      {c.status === 'failed' && <span className="text-rose-500 dark:text-rose-400">failed</span>}
                       {c.status === 'pending' && <span>queued</span>}
                     </div>
                   </div>
                   {c.status === 'done' && c.downloadId && (
                     <a
                       href={`/api/downloads/${c.downloadId}/file`}
-                      className="rounded-md bg-rose-100 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-200"
+                      className="rounded-md bg-rose-100 dark:bg-rose-950/50 px-2 py-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/50"
                     >
                       PDF
                     </a>
@@ -209,13 +209,13 @@ export function ProgressPanel() {
 
         <div className="flex min-h-0 flex-col">
           <div className="flex items-center justify-between px-4 py-2">
-            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               <Terminal className="h-3 w-3" /> Log
             </span>
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 gap-1 px-2 text-[10px] text-slate-400"
+              className="h-6 gap-1 px-2 text-[10px] text-muted-foreground"
               onClick={clearLog}
             >
               <Trash2 className="h-3 w-3" /> Clear
@@ -226,16 +226,16 @@ export function ProgressPanel() {
       </div>
 
       {summary && (
-        <div className="border-t border-slate-100 bg-slate-50 p-3 text-xs">
+        <div className="border-t border-border/50 bg-accent/50 p-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-bold text-slate-700">Summary</span>
-            <span className="text-emerald-700">✓ {summary.success} ok</span>
-            <span className="text-rose-600">✗ {summary.failed} failed</span>
-            <span className="text-slate-500">
+            <span className="font-bold text-foreground">Summary</span>
+            <span className="text-emerald-700 dark:text-emerald-400">✓ {summary.success} ok</span>
+            <span className="text-rose-600 dark:text-rose-400">✗ {summary.failed} failed</span>
+            <span className="text-muted-foreground">
               {formatDuration(summary.durationMs)} · {summary.totalImages} images
             </span>
             {summary.avgSpeed > 0 && (
-              <span className="text-slate-500">{summary.avgSpeed.toFixed(1)} img/s avg</span>
+              <span className="text-muted-foreground">{summary.avgSpeed.toFixed(1)} img/s avg</span>
             )}
           </div>
         </div>
@@ -256,19 +256,19 @@ function Stat({
   accent: 'rose' | 'amber' | 'emerald' | 'slate'
 }) {
   const palette = {
-    rose: 'text-rose-600 bg-rose-50',
-    amber: 'text-amber-600 bg-amber-50',
-    emerald: 'text-emerald-600 bg-emerald-50',
-    slate: 'text-slate-600 bg-slate-50',
+    rose: 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-950/50',
+    amber: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/50',
+    emerald: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/50',
+    slate: 'text-muted-foreground bg-muted',
   }[accent]
   return (
-    <div className="flex items-center gap-2 bg-white p-3">
+    <div className="flex items-center gap-2 bg-card p-3">
       <span className={`grid h-7 w-7 place-items-center rounded-md ${palette}`}>{icon}</span>
       <div className="min-w-0">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           {label}
         </div>
-        <div className="truncate text-sm font-bold text-slate-900">{value}</div>
+        <div className="truncate text-sm font-bold text-foreground">{value}</div>
       </div>
     </div>
   )
@@ -277,10 +277,10 @@ function Stat({
 function StatusIcon({ status }: { status: string }) {
   if (status === 'done')
     return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
-  if (status === 'failed') return <XCircle className="h-4 w-4 shrink-0 text-rose-500" />
+  if (status === 'failed') return <XCircle className="h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
   if (status === 'active')
-    return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-rose-500" />
-  return <div className="h-4 w-4 shrink-0 rounded-full border-2 border-slate-200" />
+    return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-rose-500 dark:text-rose-400" />
+  return <div className="h-4 w-4 shrink-0 rounded-full border-2 border-border" />
 }
 
 function LogFeed() {
@@ -288,23 +288,23 @@ function LogFeed() {
   const ref = useRef<HTMLDivElement>(null)
   // newest-first list; no autoscroll needed since we prepend.
   const palette: Record<string, string> = {
-    info: 'text-slate-600',
-    warn: 'text-amber-600',
-    error: 'text-rose-600',
-    success: 'text-emerald-600',
+    info: 'text-muted-foreground',
+    warn: 'text-amber-600 dark:text-amber-400',
+    error: 'text-rose-600 dark:text-rose-400',
+    success: 'text-emerald-600 dark:text-emerald-400',
   }
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div ref={ref} className="max-h-72 px-4 pb-4 font-mono text-[11px] leading-relaxed">
         {log.length === 0 ? (
-          <p className="py-6 text-center text-slate-400">Logs will stream here during download.</p>
+          <p className="py-6 text-center text-muted-foreground">Logs will stream here during download.</p>
         ) : (
           log.map((e) => (
-            <div key={e.id} className="flex gap-2 border-b border-slate-50 py-1">
-              <span className="shrink-0 text-slate-300">
+            <div key={e.id} className="flex gap-2 border-b border-border/50 py-1">
+              <span className="shrink-0 text-muted-foreground">
                 {new Date(e.ts).toLocaleTimeString([], { hour12: false })}
               </span>
-              <span className={`flex-1 ${palette[e.level] || 'text-slate-600'}`}>{e.message}</span>
+              <span className={`flex-1 ${palette[e.level] || 'text-muted-foreground'}`}>{e.message}</span>
             </div>
           ))
         )}
