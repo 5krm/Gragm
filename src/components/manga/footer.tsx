@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Badge } from '@/components/ui/badge'
 import { formatBytes } from '@/lib/format'
 import { scaleIn, EASE_OUT } from '@/lib/motion'
+import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
 
 interface FooterStats {
   totalDownloads: number
@@ -179,9 +180,12 @@ function TechBadge({ icon, label, colorClass }: { icon: React.ElementType; label
 }
 
 export function Footer() {
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+
   return (
     <>
       <BackToTopButton />
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <footer className="mt-auto border-t border-border/40 bg-gradient-to-b from-card/60 to-card/40">
         {/* Gradient divider between sections */}
         <div className="h-px bg-gradient-to-r from-transparent via-rose-200/40 dark:via-rose-800/20 to-transparent" />
@@ -236,14 +240,14 @@ export function Footer() {
               >
                 <ArrowUp className="h-3 w-3" />
               </motion.button>
-              <motion.a
+              <motion.button
                 whileHover={{ y: -2, transition: { duration: 0.15 } }}
-                href="#shortcuts"
+                onClick={() => setShortcutsOpen(true)}
                 className="grid h-6 w-6 place-items-center rounded-md bg-muted/40 ring-1 ring-border/30 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all"
                 title="Keyboard shortcuts"
               >
                 <Keyboard className="h-3 w-3" />
-              </motion.a>
+              </motion.button>
             </div>
           </div>
         </div>

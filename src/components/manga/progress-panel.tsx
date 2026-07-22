@@ -38,6 +38,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useDownloadStore } from '@/lib/store'
 import { useSession } from '@/lib/session'
 import { formatBytes, formatDuration } from '@/lib/format'
+import { useTheme } from 'next-themes'
 import {
   staggerContainer,
   fadeUp,
@@ -125,8 +126,15 @@ export function ProgressPanel() {
     connected,
   } = useDownloadStore()
   const { manga, selected, settings } = useSession()
+  const { resolvedTheme } = useTheme()
 
   const elapsed = useElapsed(startedAt, isDownloading)
+
+  const totalImages = chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
+  const estimatedSpeed = elapsed > 0 ? totalImages / (elapsed / 1000) : 0
+  const speedHistory = useSpeedHistory(estimatedSpeed, isDownloading, startedAt)
+  const isDark = resolvedTheme === 'dark'
+
   const [viewMode, setViewMode] = useState<'list' | 'timeline'>('list')
   const [logVisible, setLogVisible] = useState(true)
 
@@ -159,9 +167,6 @@ export function ProgressPanel() {
   const active = chapters.find((c) => c.status === 'active')
   const overallPct = queueTotal > 0 ? Math.round(((done + failed) / queueTotal) * 100) : 0
   const canRetry = !isDownloading && failed > 0
-
-  const totalImages = chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
-  const estimatedSpeed = elapsed > 0 ? totalImages / (elapsed / 1000) : 0
 
   // ETA calculation
   const eta = useMemo(() => {
@@ -395,12 +400,38 @@ export function ProgressPanel() {
           }
           accent="slate"
         />
-        <Stat
-          label="Speed"
-          value={estimatedSpeed > 0 ? `${estimatedSpeed.toFixed(1)} img/s` : '—'}
-          icon={<Gauge className="h-3 w-3" />}
-          accent={isDownloading ? 'emerald' : 'slate'}
-        />
+        {/* Speed stat with inline sparkline */}
+        <motion.div
+          variants={fadeUp}
+          className="flex flex-col items-start gap-2 bg-card p-3 dark:bg-emerald-950/10"
+          layout
+          transition={{ layout: { duration: 0.35, ease: EASE_OUT } }}
+        >
+          <div className="flex items-center gap-2">
+            <span className={`grid h-7 w-7 place-items-center rounded-md ${isDownloading ? 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/50' : 'text-muted-foreground bg-muted'}`}>
+              <Gauge className="h-3 w-3" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Speed
+              </div>
+              <motion.div
+                className="truncate text-sm font-bold tabular-nums text-foreground"
+                layout
+                transition={{ duration: 0.35, ease: EASE_OUT }}
+                key={estimatedSpeed > 0 ? `${estimatedSpeed.toFixed(1)} img/s` : '—'}
+              >
+                {estimatedSpeed > 0 ? `${estimatedSpeed.toFixed(1)} img/s` : '—'}
+              </motion.div>
+            </div>
+            {/* Inline sparkline next to speed stat */}
+            <AnimatePresence>
+              {speedHistory.length >= 2 && (
+                <SpeedSparkline data={speedHistory} isActive={isDownloading} isDark={isDark} />
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
         <Stat
           label="ETA"
           value={eta || '—'}
@@ -630,10 +661,17 @@ function Stat({
     violet: 'text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-950/50',
     slate: 'text-muted-foreground bg-muted',
   }[accent]
+  const statBg = {
+    rose: 'dark:bg-rose-950/10',
+    amber: 'dark:bg-amber-950/10',
+    emerald: 'dark:bg-emerald-950/10',
+    violet: 'dark:bg-violet-950/10',
+    slate: '',
+  }[accent]
   return (
     <motion.div
       variants={fadeUp}
-      className="flex items-center gap-2 bg-card p-3"
+      className={`flex items-center gap-2 bg-card p-3 ${statBg}`}
       layout
       transition={{ layout: { duration: 0.35, ease: EASE_OUT } }}
     >
@@ -1042,7 +1080,7 @@ function TerminalLogFeed() {
     <ScrollArea className="min-h-0 flex-1">
       <div
         ref={scrollRef}
-        className="max-h-72 px-3 pb-3 pt-2 font-mono text-[11px] leading-relaxed bg-gray-950 dark:bg-gray-900 text-gray-300"
+        className="max-h-72 px-3 pb-3 pt-2 font-mono text-[11px] leading-relaxed bg-gray-950 dark:bg-gray-900/95 text-gray-300 dark:text-gray-200 ring-1 ring-inset ring-gray-800/40 dark:ring-gray-700/30"
         style={{ scrollBehavior: 'smooth' }}
       >
         {/* Terminal header decoration */}
@@ -1117,4 +1155,155 @@ function useElapsed(startedAt: number | null, running: boolean) {
     if (!startedAt) return 0
     return (useDownloadStore.getState().finishedAt ?? Date.now()) - startedAt
   }, [startedAt, running])
+}
+
+/** Hook that collects speed samples every 2 seconds during active download */
+function useSpeedHistory(speed: number, isDownloading: boolean, startedAt: number | null) {
+  const [history, setHistory] = useState<number[]>([])
+  const [prevStartedAt, setPrevStartedAt] = useState<number | null>(null)
+  const [prevIsDownloading, setPrevIsDownloading] = useState(false)
+  const speedRef = useRef(speed)
+
+  // Reset state during render when download session changes (React-supported pattern)
+  // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-state-when-a-prop-changes
+  if (startedAt !== prevStartedAt && startedAt !== null) {
+    setPrevStartedAt(startedAt)
+    setHistory([])
+  }
+  if (isDownloading && !prevIsDownloading) {
+    setPrevIsDownloading(true)
+    setHistory([])
+  }
+  if (!isDownloading && prevIsDownloading) {
+    setPrevIsDownloading(false)
+  }
+
+  // Keep speed ref updated via effect (avoids ref update during render)
+  useEffect(() => {
+    speedRef.current = speed
+  }, [speed])
+
+  // Sample speed every 2 seconds during active download
+  useEffect(() => {
+    if (!isDownloading) return
+    const id = setInterval(() => {
+      const currentSpeed = speedRef.current
+      setHistory((prev) => {
+        const next = [...prev, currentSpeed]
+        return next.length > 30 ? next.slice(next.length - 30) : next
+      })
+    }, 2000)
+    return () => clearInterval(id)
+  }, [isDownloading])
+
+  return history
+}
+
+/** Generate a smooth SVG path using Catmull-Rom → cubic bezier conversion */
+function sparklinePath(data: number[], width: number, height: number, padding = 1): {
+  line: string
+  area: string
+} {
+  if (data.length < 2) return { line: '', area: '' }
+
+  const max = Math.max(...data, 0.1)
+  const min = Math.min(...data, 0)
+  const range = max - min || 1
+
+  // Map data to x,y coordinates
+  const points = data.map((v, i) => ({
+    x: padding + (i / (data.length - 1)) * (width - 2 * padding),
+    y: padding + (height - 2 * padding) - ((v - min) / range) * (height - 2 * padding),
+  }))
+
+  // Build smooth path using Catmull-Rom → Bezier conversion
+  const segments: string[] = []
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)]
+    const p1 = points[i]
+    const p2 = points[i + 1]
+    const p3 = points[Math.min(points.length - 1, i + 2)]
+
+    // Catmull-Rom tangent → bezier control points
+    const cp1x = p1.x + (p2.x - p0.x) / 6
+    const cp1y = p1.y + (p2.y - p0.y) / 6
+    const cp2x = p2.x - (p3.x - p1.x) / 6
+    const cp2y = p2.y - (p3.y - p1.y) / 6
+
+    segments.push(`C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`)
+  }
+
+  const line = `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)} ${segments.join(' ')}`
+  const lastPoint = points[points.length - 1]
+  const area = `${line} L ${lastPoint.x.toFixed(1)},${(height - padding).toFixed(1)} L ${points[0].x.toFixed(1)},${(height - padding).toFixed(1)} Z`
+
+  return { line, area }
+}
+
+/** Mini sparkline chart showing download speed over time */
+function SpeedSparkline({
+  data,
+  isActive,
+  isDark,
+}: {
+  data: number[]
+  isActive: boolean
+  isDark: boolean
+}) {
+  if (data.length < 2) return null
+
+  const w = 80
+  const h = 24
+  const { line, area } = sparklinePath(data, w, h)
+
+  const gradientId = 'speed-sparkline-gradient'
+
+  // Theme-aware colors: rose-500/pink-500 for light, rose-400/pink-400 for dark
+  const strokeColor = isDark ? '#fb7185' : '#f43f5e'
+  const gradTop = isDark ? '#fb7185' : '#f43f5e'
+  const gradBot = isDark ? '#f472b6' : '#ec4899'
+
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.3, ease: EASE_OUT }}
+            className={`relative hidden sm:flex items-center ${isActive ? 'sparkline-shimmer' : ''}`}
+            style={{ width: w, height: h }}
+          >
+            <svg
+              width={w}
+              height={h}
+              viewBox={`0 0 ${w} ${h}`}
+              className="overflow-visible"
+            >
+              <defs>
+                <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={gradTop} stopOpacity="0.35" />
+                  <stop offset="100%" stopColor={gradBot} stopOpacity="0.05" />
+                </linearGradient>
+              </defs>
+              {/* Fill area under the curve */}
+              <path d={area} fill={`url(#${gradientId})`} />
+              {/* The sparkline line itself */}
+              <path
+                d={line}
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </motion.div>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-xs">
+          {data.length > 0 && `Speed trend: ${data[data.length - 1].toFixed(1)} img/s`}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
 }

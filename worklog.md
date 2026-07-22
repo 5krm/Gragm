@@ -984,3 +984,151 @@ Priority recommendations for next phase:
 - Add ZIP/CBZ export format improvements
 - Consider adding a "bookmarks" or "favorites" feature for saved manga
 - Mobile responsiveness testing and optimization
+
+---
+Task ID: 4-a
+Agent: sparkline-agent
+Task: Add Download Speed Sparkline to Progress Panel
+
+Work Log:
+- Read existing progress-panel.tsx, globals.css, store.ts, motion.ts to understand current architecture
+- Added `useSpeedHistory` custom hook that samples speed every 2 seconds during active download, keeping max 30 samples. Uses ref pattern for speed tracking (avoids interval reset on every speed change). Uses React "adjusting state during render" pattern for history reset on new download sessions (avoids lint violation of setState-in-effect).
+- Added `sparklinePath` utility function that generates smooth SVG paths using Catmull-Rom → cubic bezier conversion. Produces both a stroke line path and an area fill path for the gradient under the curve.
+- Added `SpeedSparkline` component: 80x24px inline SVG mini chart with:
+  - Rose/pink gradient fill area under the curve
+  - Smooth bezier curve line (not jagged)
+  - Theme-aware colors via useTheme (rose-500/pink-500 light, rose-400/pink-400 dark)
+  - Tooltip showing current speed trend
+  - framer-motion entrance animation (fade + scale)
+  - `sparkline-shimmer` CSS class for animated shimmer during active download
+  - Hidden on mobile, visible on sm screens (`hidden sm:flex`)
+  - Only renders when there are ≥2 data points (meaningful sparkline)
+- Replaced generic Speed Stat with custom layout that includes the sparkline inline next to speed info
+- Added `sparkline-shimmer` CSS animation in globals.css: subtle rose-colored shimmer sweep across sparkline during active downloads, with dark mode variant (lighter opacity)
+- Moved `totalImages` and `estimatedSpeed` computations before `useSpeedHistory` hook call to ensure proper variable ordering
+- All lint checks pass (eslint . — no errors)
+
+Key files modified:
+- `/home/z/my-project/src/components/manga/progress-panel.tsx` — Added useSpeedHistory hook, sparklinePath utility, SpeedSparkline component, custom Speed stat tile with inline sparkline
+- `/home/z/my-project/src/app/globals.css` — Added sparkline-shimmer keyframes and CSS class
+
+---
+Task ID: 5-b
+Agent: main
+Task: Add Keyboard Shortcuts Dialog and Improve Dark Mode Styling
+
+Work Log:
+- Created `/src/components/manga/keyboard-shortcuts-dialog.tsx` — a reusable Dialog component showing 5 shortcuts (Ctrl+Enter, Ctrl+D, Ctrl+Shift+L, Esc, Shift+Click) in a 2-column grid with kbd elements, icons, descriptions, and framer-motion entrance animations
+- Wired dialog into header.tsx — replaced inline tooltip shortcuts hint with a full keyboard icon button that opens the dialog (added shortcutsOpen state)
+- Wired dialog into footer.tsx — changed the dead `<a href="#shortcuts">` anchor to a `<button>` that opens the dialog (added shortcutsOpen state, imported KeyboardShortcutsDialog)
+- Dark mode CSS improvements in globals.css:
+  - Increased `--card` from oklch(0.18) to oklch(0.19 0.012) for better contrast against --background
+  - Increased `--popover` similarly for more distinction
+  - Increased `--border` opacity from 8% to 10% and `--input` from 12% to 14%
+  - Added dark mode body gradient overlay for depth (oklch(0.14 → 0.13 → 0.12)
+  - Improved dark mode scrollbar visibility (thumb 20%→30%, hover 40%→50%, Firefox 20%→30%)
+- Hero.tsx dark mode improvements:
+  - Increased decorative blur opacity in dark mode (rose 10%→15%, pink 8%→12%, violet 6%→8%, fuchsia 4%→6%)
+  - Increased noise overlay dark mode opacity from 0.02 to 0.04
+- Progress-panel.tsx dark mode improvements:
+  - Terminal log section: added `dark:text-gray-200`, `dark:bg-gray-900/95`, `ring-1 ring-gray-800/40 dark:ring-gray-700/30` for better contrast
+  - Stat tiles: added `statBg` accent-specific dark background tints (rose-950/10, amber-950/10, emerald-950/10, violet-950/10) per accent color
+  - Speed stat tile also gets `dark:bg-emerald-950/10`
+- Page.tsx root wrapper: changed dark gradient from `dark:via-background` to `dark:via-card/80` for depth
+
+Lint: 0 errors, 0 warnings
+Dev server: running, no compilation errors
+
+---
+Task ID: 5
+Agent: downloads-panel-enhancer
+Task: Enhance Downloads Panel with Better Visual Hierarchy and Format Badges
+
+Work Log:
+- Read existing downloads-panel.tsx (1192 lines) to understand all functionality
+- Enhanced format badges: PDF→rose+BookOpen, CBZ→amber+Archive, ZIP→emerald+Package, batch_zip→violet+Layers
+- Created FormatBadge component with framer-motion hover effect (scale 1.08, y: -1)
+- Created ChapterBadge component with colored circle badge per format
+- Created FileSizeBarColored component showing size-relative progress bar
+- Added colored left border (border-l-3) on DownloadCard items per format
+- Enhanced hover lift effect: y: -2 with enhanced shadow
+- Enhanced GroupedView: bigger header (text-sm font-bold), larger cover (h-12 w-9), format breakdown badges, count badges
+- Improved EmptyLibraryState: larger HardDriveDownload (h-10 w-10) in gradient circle (h-20 w-20), CTA button "Start your first download" with scroll-to-parse, animated entrance
+- Added 'chapters' sort option (sort by chapter number descending)
+- Enhanced sort selector with icons for each option (Clock, BarChart3, Hash, List, ArrowDownFromLine, Zap)
+- Updated all fmt*() helpers to handle batch_zip format
+- Passed avgFileSize prop through GroupedView and DownloadCard for file size bars
+- Lint: 0 errors, 0 warnings
+- Dev server: running, no compilation errors
+
+---
+Task ID: phase-7
+Agent: main (QA testing + feature enhancement + styling polish)
+Task: Assess project status, perform QA testing, fix bugs, add new features (speed sparkline, keyboard shortcuts dialog, enhanced downloads panel, dark mode polish)
+
+Work Log:
+- Assessed project status: both services running, app functional through gateway (port 81)
+- Restarted downloader service (was down after previous context loss)
+- QA testing via agent-browser through gateway: "Online" status confirmed, demo loading works, download completes (12 chapters, 19.5s)
+- Found that socket.io connection works correctly through gateway but shows "server error" when accessed directly via port 3000 (expected - XTransformPort only works through Caddy gateway)
+- Added Speed Sparkline chart to progress panel: useSpeedHistory hook, sparklinePath utility (Catmull-Rom bezier curves), SpeedSparkline SVG component (80x24px, rose/pink gradient, shimmer animation)
+- Created Keyboard Shortcuts Dialog: 5 shortcuts in 2-column grid, styled kbd elements, accessible Dialog component, wired into header and footer
+- Enhanced Downloads Panel: FormatBadge (PDF=rose/BookOpen, CBZ=amber/Archive, ZIP=emerald/Package, batch_zip=violet/Layers), ChapterBadge, FileSizeBarColored, colored left borders per format, improved grouped view headers, enhanced empty state with CTA, added 'chapters' sort option
+- Improved Dark Mode Styling: increased card contrast (oklch 0.18→0.19), better border/input visibility (8%→10%), improved scrollbar (20%→30% thumb), hero decorative blurs more visible (rose /10→/15), noise overlay opacity (0.02→0.04), terminal log better contrast, stat tiles accent-specific background tints, root wrapper gradient depth
+- All lint checks pass (0 errors, 0 warnings)
+- Download test successful: 12 chapters completed in 19.5s, 3.6 img/s average speed
+
+Stage Summary:
+- Project is stable and functional through the Caddy gateway on port 81
+- All new features working: speed sparkline, keyboard shortcuts dialog, enhanced downloads panel
+- Dark mode styling improved across hero, progress panel, globals, and page root
+- Key remaining consideration: app must be accessed through gateway (port 81) for socket.io to work; direct port 3000 access won't route XTransformPort correctly
+- Downloader service needs monitoring - it can go down after context loss but restarts reliably with start.sh
+
+---
+
+# Current Project Status
+
+## Architecture
+- Next.js 16 App Router (port 3000) + Socket.io downloader service (port 3003)
+- Caddy gateway (port 81) routes XTransformPort query to correct service
+- Prisma + SQLite for download history
+- Puppeteer-based CF bypass (browserBypass.ts) integrated into parse API route
+
+## Feature Completeness
+- ✅ URL parsing with cheerio (plain HTTP)
+- ✅ MangaDex API integration (search + chapter resolution)
+- ✅ Cloudflare bypass (automatic via Puppeteer + manual cookie input)
+- ✅ Cookie Jar persistence (save/load cf_clearance per domain)
+- ✅ Demo mode with sample manga data
+- ✅ Chapter selection with shift-click range, quick presets (first/latest 10)
+- ✅ Download with live progress (socket.io), per-chapter progress bars
+- ✅ Terminal-style log viewer
+- ✅ Timeline view for download chapters
+- ✅ Per-chapter retry (individual failed chapter retry)
+- ✅ Speed sparkline chart (new)
+- ✅ Keyboard shortcuts dialog (new)
+- ✅ Format badges in downloads panel (PDF/CBZ/ZIP/batch_zip) (enhanced)
+- ✅ PDF metadata editor (title, author, subject)
+- ✅ Batch ZIP creation
+- ✅ Dark mode with improved contrast (enhanced)
+- ✅ Search/filter in library
+- ✅ Sort options (recent, size, chapters)
+- ✅ Grouped view by manga title
+- ✅ Download details dialog
+- ✅ File download API (PDF/CBZ/ZIP file serving)
+- ✅ Download history management (create/delete)
+
+## Unresolved Issues / Risks
+1. Socket.io only works through Caddy gateway (port 81) - direct port 3000 access doesn't route correctly
+2. Downloader service can go down after context loss - needs manual restart via start.sh
+3. Puppeteer CF bypass may not auto-solve strict Cloudflare Turnstile on datacenter IPs - manual cookie bypass is the fallback
+4. Hero typing animation text may appear truncated during snapshot captures (normal - it cycles through phrases)
+
+## Priority Recommendations for Next Phase
+1. Add robust auto-restart for downloader service (supervisor/watchdog process)
+2. Add per-chapter image preview (thumbnail grid showing downloaded pages)
+3. Implement WebSocket upgrade from polling (currently using polling-first transport)
+4. Add CBZ/ZIP format option in the parse card settings (currently only PDF visible by default)
+5. Add batch operations in downloads panel (delete multiple, re-download)
+6. Improve mobile responsiveness (collapsed panels, better touch targets)

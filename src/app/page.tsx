@@ -84,7 +84,7 @@ export default function HomePage() {
   }, [handleKeyDown])
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-background dark:to-background">
+    <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-card/80 dark:to-background">
       <Header />
 
       <motion.main

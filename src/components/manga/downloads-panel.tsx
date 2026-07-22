@@ -35,6 +35,7 @@ import {
   FolderArchive,
   Columns3,
   Album,
+  BookOpen,
 } from 'lucide-react'
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -108,42 +109,147 @@ function SparklineBar({ value, max, color }: { value: number; max: number; color
 }
 
 /* ------------------------------------------------------------------ */
-/*  Format helpers                                                     */
+/*  Format helpers — enhanced with icon mapping and border colors      */
 /* ------------------------------------------------------------------ */
 function fmtIcon(fmt?: string) {
-  if (fmt === 'cbz') return <FileArchive className="h-4 w-4" />
-  if (fmt === 'zip') return <Package className="h-4 w-4" />
-  return <FileText className="h-4 w-4" />
+  if (fmt === 'cbz') return <Archive className="h-3 w-3" />
+  if (fmt === 'zip') return <Package className="h-3 w-3" />
+  if (fmt === 'batch_zip') return <Layers className="h-3 w-3" />
+  return <BookOpen className="h-3 w-3" />
+}
+
+function fmtFullIcon(fmt?: string, size: number = 4) {
+  if (fmt === 'cbz') return <Archive className={`h-${size} w-${size}`} />
+  if (fmt === 'zip') return <Package className={`h-${size} w-${size}`} />
+  if (fmt === 'batch_zip') return <Layers className={`h-${size} w-${size}`} />
+  return <BookOpen className={`h-${size} w-${size}`} />
 }
 
 function fmtColor(fmt?: string) {
-  if (fmt === 'cbz') return 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400'
-  if (fmt === 'zip') return 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
+  if (fmt === 'cbz') return 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
+  if (fmt === 'zip') return 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
+  if (fmt === 'batch_zip') return 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400'
   return 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
 }
 
 function fmtBadgeColor(fmt?: string) {
-  if (fmt === 'cbz') return 'border-violet-200 text-violet-600 dark:border-violet-800 dark:text-violet-400 bg-gradient-to-r from-violet-50 to-violet-100 dark:from-violet-950/50 dark:to-violet-900/30'
-  if (fmt === 'zip') return 'border-amber-200 text-amber-600 dark:border-amber-800 dark:text-amber-400 bg-gradient-to-r from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/30'
-  return 'border-rose-200 text-rose-600 dark:border-rose-800 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-rose-100 dark:from-rose-950/50 dark:to-rose-900/30'
+  if (fmt === 'cbz') return 'ring-1 ring-amber-200/60 dark:ring-amber-800/40 text-amber-600 dark:text-amber-400 bg-gradient-to-r from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/30'
+  if (fmt === 'zip') return 'ring-1 ring-emerald-200/60 dark:ring-emerald-800/40 text-emerald-600 dark:text-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/30'
+  if (fmt === 'batch_zip') return 'ring-1 ring-violet-200/60 dark:ring-violet-800/40 text-violet-600 dark:text-violet-400 bg-gradient-to-r from-violet-50 to-violet-100 dark:from-violet-950/50 dark:to-violet-900/30'
+  return 'ring-1 ring-rose-200/60 dark:ring-rose-800/40 text-rose-600 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-rose-100 dark:from-rose-950/50 dark:to-rose-900/30'
 }
 
+/** Left border color classes for format type */
+function fmtBorderColor(fmt?: string) {
+  if (fmt === 'cbz') return 'border-l-amber-400 dark:border-l-amber-500'
+  if (fmt === 'zip') return 'border-l-emerald-400 dark:border-l-emerald-500'
+  if (fmt === 'batch_zip') return 'border-l-violet-400 dark:border-l-violet-500'
+  return 'border-l-rose-400 dark:border-l-rose-500'
+}
+
+/** Accent gradient for hover reveal */
 function fmtAccent(fmt?: string) {
-  if (fmt === 'cbz') return 'from-violet-500/10 to-transparent'
-  if (fmt === 'zip') return 'from-amber-500/10 to-transparent'
+  if (fmt === 'cbz') return 'from-amber-500/10 to-transparent'
+  if (fmt === 'zip') return 'from-emerald-500/10 to-transparent'
+  if (fmt === 'batch_zip') return 'from-violet-500/10 to-transparent'
   return 'from-rose-500/10 to-transparent'
 }
 
 function fmtSolid(fmt?: string) {
-  if (fmt === 'cbz') return 'bg-violet-500 text-white'
-  if (fmt === 'zip') return 'bg-amber-500 text-white'
+  if (fmt === 'cbz') return 'bg-amber-500 text-white'
+  if (fmt === 'zip') return 'bg-emerald-500 text-white'
+  if (fmt === 'batch_zip') return 'bg-violet-500 text-white'
   return 'bg-rose-500 text-white'
 }
 
 function fmtLetter(fmt?: string) {
   if (fmt === 'cbz') return 'C'
   if (fmt === 'zip') return 'Z'
+  if (fmt === 'batch_zip') return 'B'
   return 'P'
+}
+
+/** Color name for format, used for sparkline bars etc */
+function fmtColorName(fmt?: string): 'rose' | 'amber' | 'emerald' | 'violet' {
+  if (fmt === 'cbz') return 'amber'
+  if (fmt === 'zip') return 'emerald'
+  if (fmt === 'batch_zip') return 'violet'
+  return 'rose'
+}
+
+/** Chapter badge color classes */
+function fmtChapterBadgeColor(fmt?: string) {
+  if (fmt === 'cbz') return 'bg-amber-100 text-amber-700 ring-amber-200/60 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800/40'
+  if (fmt === 'zip') return 'bg-emerald-100 text-emerald-700 ring-emerald-200/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/40'
+  if (fmt === 'batch_zip') return 'bg-violet-100 text-violet-700 ring-violet-200/60 dark:bg-violet-950/50 dark:text-violet-300 dark:ring-violet-800/40'
+  return 'bg-rose-100 text-rose-700 ring-rose-200/60 dark:bg-rose-950/50 dark:text-rose-300 dark:ring-rose-800/40'
+}
+
+/* ------------------------------------------------------------------ */
+/*  FormatBadge — color-coded badge with icon and hover effect         */
+/* ------------------------------------------------------------------ */
+function FormatBadge({ fmt }: { fmt: string }) {
+  const label = fmt === 'batch_zip' ? 'Batch' : fmt.toUpperCase()
+  return (
+    <motion.span
+      whileHover={{ scale: 1.08, y: -1 }}
+      transition={{ duration: 0.15, ease: EASE_OUT }}
+      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase cursor-default select-none ${fmtBadgeColor(fmt)}`}
+    >
+      {fmtIcon(fmt)}
+      {label}
+    </motion.span>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  ChapterBadge — prominent colored circle with chapter number        */
+/* ------------------------------------------------------------------ */
+function ChapterBadge({ chapterNumber, fmt }: { chapterNumber: number; fmt: string }) {
+  return (
+    <span className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ${fmtChapterBadgeColor(fmt)}`}>
+      Ch {chapterNumber}
+    </span>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/*  FileSizeBar — colored bar that fills based on size vs average      */
+/* ------------------------------------------------------------------ */
+function FileSizeBar({ sizeBytes, avgSize }: { sizeBytes: number; avgSize: number }) {
+  const pct = avgSize > 0 ? Math.min((sizeBytes / avgSize) * 50, 100) : 0 // 50% = average, capped at 100%
+  const fmt = 'rose' // default, we'll use the item's format in context
+  return (
+    <div className="h-0.5 w-16 rounded-full bg-muted/40 overflow-hidden">
+      <motion.div
+        initial={{ width: 0 }}
+        animate={{ width: `${Math.max(pct, 8)}%` }}
+        transition={{ duration: 0.4, ease: EASE_OUT }}
+        className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-500 dark:from-rose-500 dark:to-rose-600"
+      />
+    </div>
+  )
+}
+
+function FileSizeBarColored({ sizeBytes, avgSize, fmt }: { sizeBytes: number; avgSize: number; fmt: string }) {
+  const pct = avgSize > 0 ? Math.min((sizeBytes / avgSize) * 50, 100) : 0
+  const barColors = {
+    rose: 'from-rose-400 to-rose-500 dark:from-rose-500 dark:to-rose-600',
+    amber: 'from-amber-400 to-amber-500 dark:from-amber-500 dark:to-amber-600',
+    emerald: 'from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600',
+    violet: 'from-violet-400 to-violet-500 dark:from-violet-500 dark:to-violet-600',
+  }
+  const colorName = fmtColorName(fmt)
+  return (
+    <div className="h-0.5 w-16 rounded-full bg-muted/40 overflow-hidden">
+      <motion.div
+        initial={{ width: 0 }}
+        animate={{ width: `${Math.max(pct, 8)}%` }}
+        transition={{ duration: 0.4, ease: EASE_OUT }}
+        className={`h-full rounded-full bg-gradient-to-r ${barColors[colorName]}`}
+      />
+    </div>
+  )
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +262,7 @@ export function DownloadsPanel() {
   const finishedAt = useDownloadStore((s) => s.finishedAt)
 
   const [search, setSearch] = useState('')
-  const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size' | 'oldest' | 'fastest'>('recent')
+  const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size' | 'oldest' | 'fastest' | 'chapters'>('recent')
   const [mangaFilter, setMangaFilter] = useState<string>('all')
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -212,6 +318,11 @@ export function DownloadsPanel() {
     ? items.reduce((s, d) => s + (Number(d.imageCount || 0) / (Number(d.durationMs || 1) / 1000)), 0) / items.length
     : 0
 
+  // Average file size for the size-relative progress bar
+  const avgFileSize = items.length
+    ? items.reduce((s, d) => s + Number(d.fileSizeBytes || 0), 0) / items.length
+    : 0
+
   // Unique manga titles for filter dropdown
   const mangaTitles = Array.from(new Set(items.map((d) => d.mangaTitle))).sort()
 
@@ -247,6 +358,10 @@ export function DownloadsPanel() {
   } else if (sortBy === 'fastest') {
     filteredItems = [...filteredItems].sort(
       (a, b) => Number(a.durationMs) - Number(b.durationMs),
+    )
+  } else if (sortBy === 'chapters') {
+    filteredItems = [...filteredItems].sort(
+      (a, b) => Number(b.chapterNumber) - Number(a.chapterNumber),
     )
   }
 
@@ -299,6 +414,16 @@ export function DownloadsPanel() {
       setSelectedIds(new Set(displayItems.map(d => d.id)))
     }
   }, [displayItems, selectedIds])
+
+  // Sort option metadata for better UI
+  const sortOptions: { value: string; label: string; icon: React.ReactNode }[] = [
+    { value: 'recent', label: 'Recent', icon: <Clock className="h-3 w-3" /> },
+    { value: 'size', label: 'Size ↓', icon: <BarChart3 className="h-3 w-3" /> },
+    { value: 'chapters', label: 'Chapters ↓', icon: <Hash className="h-3 w-3" /> },
+    { value: 'name', label: 'Name', icon: <List className="h-3 w-3" /> },
+    { value: 'oldest', label: 'Oldest', icon: <ArrowDownFromLine className="h-3 w-3" /> },
+    { value: 'fastest', label: 'Fastest', icon: <Zap className="h-3 w-3" /> },
+  ]
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden">
@@ -539,7 +664,7 @@ export function DownloadsPanel() {
           </motion.div>
 
           <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-violet-50/50 to-card dark:from-violet-950/20 dark:to-card p-3 shadow-sm">
-            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-violet-500/10 blur-2xl" />
+            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-violet-500/10 blur-2zl" />
             <div className="relative flex items-center gap-2.5">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 ring-1 ring-violet-200/60 dark:ring-violet-800/40">
                 <TrendingUp className="h-3.5 w-3.5" />
@@ -558,7 +683,7 @@ export function DownloadsPanel() {
         </motion.div>
       )}
 
-      {/* Search & Filter bar — shown whenever there's at least one download */}
+      {/* Search & Filter bar — enhanced with sort selector */}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-gradient-to-r from-muted/30 to-muted/10 p-3">
           <div className="relative flex-1 min-w-[120px]">
@@ -591,16 +716,23 @@ export function DownloadsPanel() {
               </SelectContent>
             </Select>
           )}
+          {/* Enhanced sort selector with icon indicators */}
           <Select value={sortBy} onValueChange={(v) => setSortBy(v as any)}>
-            <SelectTrigger className="h-8 w-[110px] text-xs">
-              <SelectValue />
+            <SelectTrigger className="h-8 w-[130px] text-xs">
+              <div className="flex items-center gap-1">
+                {sortOptions.find(o => o.value === sortBy)?.icon}
+                <SelectValue />
+              </div>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="recent">Recent</SelectItem>
-              <SelectItem value="oldest">Oldest</SelectItem>
-              <SelectItem value="size">Largest</SelectItem>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="fastest">Fastest</SelectItem>
+              {sortOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  <span className="flex items-center gap-1.5">
+                    {opt.icon}
+                    {opt.label}
+                  </span>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -630,6 +762,7 @@ export function DownloadsPanel() {
               batchMode={batchMode}
               selectedIds={selectedIds}
               toggleSelect={toggleSelect}
+              avgFileSize={avgFileSize}
             />
           ) : (
             /* ---------- FLAT LIST VIEW ---------- */
@@ -647,6 +780,7 @@ export function DownloadsPanel() {
                     batchMode={batchMode}
                     selected={selectedIds.has(d.id)}
                     toggleSelect={toggleSelect}
+                    avgFileSize={avgFileSize}
                   />
                 ))}
               </AnimatePresence>
@@ -700,7 +834,7 @@ export function DownloadsPanel() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Grouped View — downloads grouped under collapsible manga headers   */
+/*  Grouped View — enhanced with bigger headers, animations, badges     */
 /* ------------------------------------------------------------------ */
 function GroupedView({
   groups,
@@ -714,6 +848,7 @@ function GroupedView({
   batchMode,
   selectedIds,
   toggleSelect,
+  avgFileSize,
 }: {
   groups: [string, DownloadItem[]][]
   removeOne: { mutate: (id: string) => void }
@@ -726,6 +861,7 @@ function GroupedView({
   batchMode: boolean
   selectedIds: Set<string>
   toggleSelect: (id: string) => void
+  avgFileSize: number
 }) {
   // Default: open first group, rest collapsed — lazy initializer
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -759,10 +895,15 @@ function GroupedView({
           const totalGroupPages = groupItems.reduce((s, d) => s + Number(d.imageCount || 0), 0)
           const coverUrl = groupItems.find((d) => d.coverUrl)?.coverUrl
           const primaryFormat = groupItems[0]?.format || 'pdf'
+          const formatCount = new Map<string, number>()
+          for (const d of groupItems) {
+            const f = d.format || 'pdf'
+            formatCount.set(f, (formatCount.get(f) || 0) + 1)
+          }
 
           return (
             <Collapsible key={mangaTitle} open={isOpen} onOpenChange={() => toggleGroup(mangaTitle)}>
-              {/* Group header */}
+              {/* Enhanced group header — bigger, bolder, with cover and count badge */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -770,7 +911,7 @@ function GroupedView({
               >
                 <CollapsibleTrigger asChild>
                   <button className="relative flex w-full items-center gap-3 p-3 transition-colors hover:bg-accent/30 text-left cursor-pointer">
-                    {/* Expand/collapse chevron */}
+                    {/* Expand/collapse chevron with animation */}
                     <motion.span
                       animate={{ rotate: isOpen ? 90 : 0 }}
                       transition={{ duration: 0.2, ease: EASE_OUT }}
@@ -779,8 +920,8 @@ function GroupedView({
                       <ChevronRight className="h-3.5 w-3.5" />
                     </motion.span>
 
-                    {/* Cover thumbnail */}
-                    <div className="relative h-10 w-7 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border/40">
+                    {/* Cover thumbnail — larger */}
+                    <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border/40 transition-all duration-200 group-hover:ring-rose-300/60 dark:group-hover:ring-rose-700/40">
                       {coverUrl ? (
                         <img
                           src={coverUrl}
@@ -800,21 +941,26 @@ function GroupedView({
                       </div>
                     </div>
 
-                    {/* Title & stats */}
+                    {/* Title & stats — bigger, bolder */}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold text-foreground">{mangaTitle}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                      <div className="truncate text-sm font-bold text-foreground">{mangaTitle}</div>
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        {/* Count badge */}
+                        <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold ${fmtBadgeColor(primaryFormat)}`}>
                           {groupItems.length} ch
                         </span>
                         <span>·</span>
-                        <span>{formatBytes(totalGroupSize)}</span>
+                        <span className="font-semibold">{formatBytes(totalGroupSize)}</span>
                         <span>·</span>
                         <span>{totalGroupPages}p</span>
+                        {/* Format breakdown badges */}
+                        {Array.from(formatCount.entries()).map(([fmt, count]) => (
+                          <FormatBadge key={fmt} fmt={fmt} />
+                        ))}
                       </div>
                     </div>
 
-                    {/* Download all button */}
+                    {/* Download all button per group */}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -829,7 +975,7 @@ function GroupedView({
                 </CollapsibleTrigger>
               </motion.div>
 
-              {/* Collapsible content: chapter cards */}
+              {/* Collapsible content: chapter cards with expand/collapse animation */}
               <CollapsibleContent forceMount>
                 <AnimatePresence initial={false}>
                   {isOpen && (
@@ -854,6 +1000,7 @@ function GroupedView({
                             batchMode={batchMode}
                             selected={selectedIds.has(d.id)}
                             toggleSelect={toggleSelect}
+                            avgFileSize={avgFileSize}
                           />
                         ))}
                       </div>
@@ -906,9 +1053,9 @@ function GroupedView({
 }
 
 /* ------------------------------------------------------------------ */
-/*  Download Card — enhanced with hover lift, mini progress bar, etc.  */
+/*  Download Card — enhanced with left border, chapter badge, size bar  */
 /* ------------------------------------------------------------------ */
-function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected, toggleSelect }: {
+function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected, toggleSelect, avgFileSize }: {
   d: DownloadItem
   onDelete: () => void
   onOpenDetails: () => void
@@ -916,6 +1063,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
   batchMode?: boolean
   selected?: boolean
   toggleSelect?: (id: string) => void
+  avgFileSize?: number
 }) {
   const fmt = d.format || 'pdf'
   const isFailed = d.status !== 'completed' && d.status !== 'success'
@@ -923,11 +1071,14 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
 
   // Mini progress bar for recently completed downloads (within last 30s)
   const isRecent = (Date.now() - new Date(d.createdAt).getTime()) < 30000
-  const progressPct = 100 // completed downloads are 100%
 
   const handleRetry = useCallback(() => {
     window.open(`/api/downloads/${d.id}/file`, '_blank')
   }, [d.id])
+
+  // Size bar data
+  const fileSizeNum = Number(d.fileSizeBytes || 0)
+  const avgSize = avgFileSize || fileSizeNum
 
   return (
     <motion.li
@@ -936,7 +1087,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className="group relative overflow-hidden"
+      className={`group relative overflow-hidden border-l-3 ${fmtBorderColor(fmt)}`}
     >
       {/* Animated gradient reveal on hover */}
       <motion.div
@@ -953,7 +1104,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
       )}
 
       <motion.div
-        whileHover={{ y: -1, boxShadow: '0 4px 12px rgba(0,0,0,0.08)' }}
+        whileHover={{ y: -2, boxShadow: '0 6px 16px rgba(0,0,0,0.1)' }}
         transition={{ duration: 0.2 }}
         className={`relative flex items-center gap-3 transition-colors group-hover:bg-accent/30 ${compact ? 'p-2.5' : 'p-3'}`}
       >
@@ -1013,10 +1164,10 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
           className="min-w-0 flex-1 text-left cursor-pointer"
           title="View details"
         >
-          {/* Better hierarchy: manga title bold, chapter title distinct */}
-          <div className="flex items-baseline gap-1">
+          {/* Better hierarchy: manga title bold, chapter badge prominent */}
+          <div className="flex items-center gap-1.5">
             <span className="truncate text-xs font-bold text-foreground">{d.mangaTitle}</span>
-            <span className="text-[10px] text-rose-500/80 dark:text-rose-400/80 font-semibold shrink-0">Ch {d.chapterNumber}</span>
+            <ChapterBadge chapterNumber={d.chapterNumber} fmt={fmt} />
           </div>
           {/* Chapter title */}
           {d.chapterTitle && d.chapterTitle !== `Chapter ${d.chapterNumber}` && (
@@ -1028,6 +1179,8 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
             <span className="font-semibold text-foreground">
               {formatBytes(d.fileSizeBytes)}
             </span>
+            {/* File size progress bar */}
+            <FileSizeBarColored sizeBytes={fileSizeNum} avgSize={avgSize} fmt={fmt} />
             <span className="text-muted-foreground/40">·</span>
             <span>{d.imageCount}p</span>
             <span className="text-muted-foreground/40">·</span>
@@ -1036,14 +1189,15 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
             <span>{formatDuration(d.durationMs)}</span>
             <span className="text-muted-foreground/40">·</span>
             <span>{timeAgo(d.createdAt)}</span>
-            {/* Format badge with color-coded gradient background */}
-            <Badge variant="outline" className={`text-[9px] uppercase font-semibold ${fmtBadgeColor(fmt)}`}>
-              {fmt}
-            </Badge>
+            {/* Format badge with icon and hover effect */}
+            <FormatBadge fmt={fmt} />
             {isFailed && (
-              <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600 dark:border-rose-800 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/50 dark:to-red-950/30">
+              <motion.span
+                whileHover={{ scale: 1.05 }}
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase ring-1 ring-rose-200/60 dark:ring-rose-800/40 text-rose-600 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/50 dark:to-red-950/30"
+              >
                 {d.status}
-              </Badge>
+              </motion.span>
             )}
           </div>
           {/* Mini progress bar for recently completed downloads */}
@@ -1051,11 +1205,12 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
             <div className="mt-1 h-1 w-full rounded-full bg-muted/40 overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${progressPct}%` }}
+                animate={{ width: '100%' }}
                 transition={{ duration: 0.8, ease: EASE_OUT }}
                 className={`h-full rounded-full ${
-                  fmt === 'cbz' ? 'bg-gradient-to-r from-violet-500 to-violet-400 dark:from-violet-400 dark:to-violet-300'
-                  : fmt === 'zip' ? 'bg-gradient-to-r from-amber-500 to-amber-400 dark:from-amber-400 dark:to-amber-300'
+                  fmt === 'cbz' ? 'bg-gradient-to-r from-amber-500 to-amber-400 dark:from-amber-400 dark:to-amber-300'
+                  : fmt === 'zip' ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 dark:from-emerald-400 dark:to-emerald-300'
+                  : fmt === 'batch_zip' ? 'bg-gradient-to-r from-violet-500 to-violet-400 dark:from-violet-400 dark:to-violet-300'
                   : 'bg-gradient-to-r from-rose-500 to-rose-400 dark:from-rose-400 dark:to-rose-300'
                 }`}
               />
@@ -1110,32 +1265,40 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
 }
 
 /* ------------------------------------------------------------------ */
-/*  Empty Library State — animated floating icons                      */
+/*  Empty Library State — enhanced with gradient circle and CTA button  */
 /* ------------------------------------------------------------------ */
 const floatingIcons = [
-  { icon: <FileText className="h-5 w-5" />, delay: 0, x: -30, y: 10, color: 'text-rose-400 dark:text-rose-500' },
-  { icon: <FileArchive className="h-4 w-4" />, delay: 0.4, x: 25, y: -15, color: 'text-violet-400 dark:text-violet-500' },
+  { icon: <BookOpen className="h-5 w-5" />, delay: 0, x: -30, y: 10, color: 'text-rose-400 dark:text-rose-500' },
+  { icon: <Archive className="h-4 w-4" />, delay: 0.4, x: 25, y: -15, color: 'text-amber-400 dark:text-amber-500' },
   { icon: <ImageIcon className="h-4 w-4" />, delay: 0.8, x: -10, y: -20, color: 'text-emerald-400 dark:text-emerald-500' },
-  { icon: <Zap className="h-4 w-4" />, delay: 1.2, x: 20, y: 12, color: 'text-amber-400 dark:text-amber-500' },
-  { icon: <Package className="h-3.5 w-3.5" />, delay: 1.6, x: -20, y: -10, color: 'text-pink-400 dark:text-pink-500' },
+  { icon: <Package className="h-3.5 w-3.5" />, delay: 1.2, x: 20, y: 12, color: 'text-violet-400 dark:text-violet-500' },
+  { icon: <Zap className="h-4 w-4" />, delay: 1.6, x: -20, y: -10, color: 'text-pink-400 dark:text-pink-500' },
 ]
 
 function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
+  // For scroll to parse section
+  const scrollToParse = useCallback(() => {
+    const parseSection = document.querySelector('[data-section="parse"]')
+    if (parseSection) {
+      parseSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [])
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4, ease: EASE_OUT }}
+      transition={{ duration: 0.5, ease: EASE_OUT }}
       className="relative p-10 text-center"
     >
-      {/* Central empty icon */}
+      {/* Central empty icon — larger, in gradient circle */}
       <motion.div
-        initial={{ scale: 0.8, opacity: 0 }}
+        initial={{ scale: 0.6, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="relative mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/30 text-rose-400 dark:text-rose-500 ring-1 ring-rose-200/40 dark:ring-rose-800/30"
+        transition={{ duration: 0.5, ease: EASE_OUT }}
+        className="relative mx-auto mb-5 grid h-20 w-20 place-items-center rounded-2xl bg-gradient-to-br from-rose-100 via-pink-50 to-rose-50 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-rose-950/20 text-rose-500 dark:text-rose-400 ring-1 ring-rose-200/40 dark:ring-rose-800/30 shadow-lg shadow-rose-500/10"
       >
-        <Album className="h-7 w-7" />
+        <HardDriveDownload className="h-10 w-10" />
 
         {/* Floating animated icons around the central icon */}
         {floatingIcons.map((item, i) => (
@@ -1161,30 +1324,46 @@ function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
       </motion.div>
 
       <motion.p
-        initial={{ y: 6, opacity: 0 }}
+        initial={{ y: 8, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.2, duration: 0.3 }}
-        className="text-xs font-semibold text-foreground"
+        transition={{ delay: 0.25, duration: 0.35 }}
+        className="text-sm font-bold text-foreground"
       >
-        {hasSearch ? 'No results match your search' : 'No downloads yet'}
+        {hasSearch ? 'No results match your search' : 'Your download library is empty'}
       </motion.p>
       {!hasSearch && (
-        <motion.p
-          initial={{ y: 6, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.35, duration: 0.3 }}
-          className="mt-1.5 text-[11px] text-muted-foreground/70"
-        >
-          Completed chapter downloads will appear here
-          <br />
-          with format badges and size info.
-        </motion.p>
+        <>
+          <motion.p
+            initial={{ y: 8, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.4, duration: 0.35 }}
+            className="mt-2 text-xs text-muted-foreground/70 max-w-[240px] mx-auto"
+          >
+            Completed chapter downloads appear here with format badges, file size bars, and chapter info.
+          </motion.p>
+          <motion.div
+            initial={{ y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.55, duration: 0.35 }}
+            className="mt-4"
+          >
+            <Button
+              size="sm"
+              className="gap-1.5 text-xs bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm hover:shadow-md"
+              onClick={scrollToParse}
+            >
+              <HardDriveDownload className="h-3.5 w-3.5" />
+              Start your first download
+            </Button>
+          </motion.div>
+        </>
       )}
 
-      {/* Decorative dots pattern */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-[0.03] dark:opacity-[0.02]">
-        <div className="absolute -left-4 -top-4 h-24 w-24 rounded-full bg-rose-500 blur-3xl" />
-        <div className="absolute -right-4 -bottom-4 h-20 w-20 rounded-full bg-emerald-500 blur-3xl" />
+      {/* Decorative gradient orbs */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-[0.04] dark:opacity-[0.02]">
+        <div className="absolute -left-8 -top-8 h-32 w-32 rounded-full bg-rose-500 blur-3xl" />
+        <div className="absolute -right-8 -bottom-8 h-28 w-28 rounded-full bg-emerald-500 blur-3xl" />
+        <div className="absolute left-1/2 bottom-0 h-24 w-24 rounded-full bg-amber-500 blur-3xl" />
       </div>
     </motion.div>
   )

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Cookie } from 'lucide-react'
+import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
 import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
 import { useTheme } from 'next-themes'
@@ -27,6 +28,7 @@ export function Header() {
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const { setTheme, theme } = useTheme()
   const [cookieOpen, setCookieOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   useEffect(() => {
     connect()
@@ -106,22 +108,22 @@ export function Header() {
             </Tooltip>
           </TooltipProvider>
 
-          {/* Keyboard shortcuts hint */}
+          {/* Keyboard shortcuts button */}
           <TooltipProvider delayDuration={300}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="hidden inline-flex items-center gap-1 rounded-md bg-muted/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
-                  <Keyboard className="h-3 w-3" />
-                  Ctrl+Enter · Ctrl+D
-                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full hover:bg-muted/60 hover:text-foreground transition-colors"
+                  onClick={() => setShortcutsOpen(true)}
+                >
+                  <Keyboard className="h-4 w-4" />
+                  <span className="sr-only">Keyboard shortcuts</span>
+                </Button>
               </TooltipTrigger>
-              <TooltipContent className="text-xs max-w-[220px]">
-                <div className="space-y-1">
-                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+Enter</kbd> — Parse URL</div>
-                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+D</kbd> — Start download</div>
-                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+Shift+L</kbd> — Toggle theme</div>
-                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Esc</kbd> — Clear input</div>
-                </div>
+              <TooltipContent className="text-xs">
+                View keyboard shortcuts
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -177,6 +179,7 @@ export function Header() {
         </div>
       </div>
       <CookieJarPanel open={cookieOpen} onClose={() => setCookieOpen(false)} />
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </header>
   )
 }

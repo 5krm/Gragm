@@ -1,0 +1,993 @@
+     1→@import "tailwindcss";
+     2→@import "tw-animate-css";
+     3→
+     4→@custom-variant dark (&:is(.dark *));
+     5→
+     6→@theme inline {
+     7→  --color-background: var(--background);
+     8→  --color-foreground: var(--foreground);
+     9→  --font-sans: var(--font-geist-sans);
+    10→  --font-mono: var(--font-geist-mono);
+    11→  --color-sidebar-ring: var(--sidebar-ring);
+    12→  --color-sidebar-border: var(--sidebar-border);
+    13→  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    14→  --color-sidebar-accent: var(--sidebar-accent);
+    15→  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    16→  --color-sidebar-primary: var(--sidebar-primary);
+    17→  --color-sidebar-foreground: var(--sidebar-foreground);
+    18→  --color-sidebar: var(--sidebar);
+    19→  --color-chart-5: var(--chart-5);
+    20→  --color-chart-4: var(--chart-4);
+    21→  --color-chart-3: var(--chart-3);
+    22→  --color-chart-2: var(--chart-2);
+    23→  --color-chart-1: var(--chart-1);
+    24→  --color-ring: var(--ring);
+    25→  --color-input: var(--input);
+    26→  --color-border: var(--border);
+    27→  --color-destructive: var(--destructive);
+    28→  --color-accent-foreground: var(--accent-foreground);
+    29→  --color-accent: var(--accent);
+    30→  --color-muted-foreground: var(--muted-foreground);
+    31→  --color-muted: var(--muted);
+    32→  --color-secondary-foreground: var(--secondary-foreground);
+    33→  --color-secondary: var(--secondary);
+    34→  --color-primary-foreground: var(--primary-foreground);
+    35→  --color-primary: var(--primary);
+    36→  --color-popover-foreground: var(--popover-foreground);
+    37→  --color-popover: var(--popover);
+    38→  --color-card-foreground: var(--card-foreground);
+    39→  --color-card: var(--card);
+    40→  --color-rose: var(--rose);
+    41→  --color-rose-foreground: var(--rose-foreground);
+    42→  --color-emerald-accent: var(--emerald-accent);
+    43→  --color-amber-accent: var(--amber-accent);
+    44→  --color-violet-accent: var(--violet-accent);
+    45→  --radius-sm: calc(var(--radius) - 4px);
+    46→  --radius-md: calc(var(--radius) - 2px);
+    47→  --radius-lg: var(--radius);
+    48→  --radius-xl: calc(var(--radius) + 4px);
+    49→}
+    50→
+    51→/* ═══════════════════════════════════════════════════════════════════
+    52→   Light mode — rose primary, neutral grays, clean white surface
+    53→   ═══════════════════════════════════════════════════════════════════ */
+    54→:root {
+    55→  --radius: 0.625rem;
+    56→
+    57→  /* Surface palette */
+    58→  --background: oklch(0.985 0.002 0);
+    59→  --foreground: oklch(0.145 0.02 0);
+    60→  --card: oklch(1 0 0);
+    61→  --card-foreground: oklch(0.145 0.02 0);
+    62→  --popover: oklch(1 0 0);
+    63→  --popover-foreground: oklch(0.145 0.02 0);
+    64→
+    65→  /* Rose/pink primary */
+    66→  --rose: oklch(0.6 0.22 15);
+    67→  --rose-foreground: oklch(1 0 0);
+    68→  --primary: oklch(0.6 0.22 15);
+    69→  --primary-foreground: oklch(1 0 0);
+    70→
+    71→  /* Secondary — warm gray */
+    72→  --secondary: oklch(0.96 0.01 15);
+    73→  --secondary-foreground: oklch(0.25 0.02 0);
+    74→
+    75→  /* Muted */
+    76→  --muted: oklch(0.96 0.005 0);
+    77→  --muted-foreground: oklch(0.556 0.02 0);
+    78→
+    79→  /* Accent — lighter rose */
+    80→  --accent: oklch(0.94 0.03 15);
+    81→  --accent-foreground: oklch(0.25 0.02 0);
+    82→
+    83→  /* Secondary accent colors */
+    84→  --emerald-accent: oklch(0.6 0.18 163);
+    85→  --amber-accent: oklch(0.75 0.18 80);
+    86→  --violet-accent: oklch(0.55 0.22 290);
+    87→
+    88→  /* Destructive */
+    89→  --destructive: oklch(0.577 0.245 27.325);
+    90→
+    91→  /* Borders & inputs */
+    92→  --border: oklch(0.91 0.01 0);
+    93→  --input: oklch(0.91 0.01 0);
+    94→  --ring: oklch(0.6 0.22 15);
+    95→
+    96→  /* Charts — rose + emerald + amber + violet */
+    97→  --chart-1: oklch(0.6 0.22 15);
+    98→  --chart-2: oklch(0.6 0.18 163);
+    99→  --chart-3: oklch(0.75 0.18 80);
+   100→  --chart-4: oklch(0.55 0.22 290);
+   101→  --chart-5: oklch(0.65 0.16 350);
+   102→
+   103→  /* Sidebar */
+   104→  --sidebar: oklch(0.985 0 0);
+   105→  --sidebar-foreground: oklch(0.145 0.02 0);
+   106→  --sidebar-primary: oklch(0.6 0.22 15);
+   107→  --sidebar-primary-foreground: oklch(1 0 0);
+   108→  --sidebar-accent: oklch(0.94 0.03 15);
+   109→  --sidebar-accent-foreground: oklch(0.25 0.02 0);
+   110→  --sidebar-border: oklch(0.91 0.01 0);
+   111→  --sidebar-ring: oklch(0.6 0.22 15);
+   112→}
+   113→
+   114→/* ═══════════════════════════════════════════════════════════════════
+   115→   Dark mode — deep charcoal with rose/violet accents
+   116→   ═══════════════════════════════════════════════════════════════════ */
+   117→.dark {
+   118→  --background: oklch(0.13 0.005 0);
+   119→  --foreground: oklch(0.95 0.01 0);
+   120→  --card: oklch(0.18 0.01 0);
+   121→  --card-foreground: oklch(0.95 0.01 0);
+   122→  --popover: oklch(0.18 0.01 0);
+   123→  --popover-foreground: oklch(0.95 0.01 0);
+   124→
+   125→  /* Rose/pink primary — brighter for dark bg */
+   126→  --rose: oklch(0.65 0.22 15);
+   127→  --rose-foreground: oklch(0.98 0 0);
+   128→  --primary: oklch(0.65 0.22 15);
+   129→  --primary-foreground: oklch(0.13 0.005 0);
+   130→
+   131→  /* Secondary — dark warm gray */
+   132→  --secondary: oklch(0.24 0.02 0);
+   133→  --secondary-foreground: oklch(0.95 0.01 0);
+   134→
+   135→  /* Muted */
+   136→  --muted: oklch(0.24 0.01 0);
+   137→  --muted-foreground: oklch(0.65 0.02 0);
+   138→
+   139→  /* Accent — rose tint */
+   140→  --accent: oklch(0.24 0.04 15);
+   141→  --accent-foreground: oklch(0.95 0.01 0);
+   142→
+   143→  /* Secondary accent colors — brighter for dark */
+   144→  --emerald-accent: oklch(0.65 0.18 163);
+   145→  --amber-accent: oklch(0.78 0.16 80);
+   146→  --violet-accent: oklch(0.6 0.22 290);
+   147→
+   148→  /* Destructive */
+   149→  --destructive: oklch(0.704 0.191 22.216);
+   150→
+   151→  /* Borders & inputs — subtle luminous */
+   152→  --border: oklch(1 0 0 / 8%);
+   153→  --input: oklch(1 0 0 / 12%);
+   154→  --ring: oklch(0.65 0.22 15);
+   155→
+   156→  /* Charts */
+   157→  --chart-1: oklch(0.65 0.22 15);
+   158→  --chart-2: oklch(0.65 0.18 163);
+   159→  --chart-3: oklch(0.78 0.16 80);
+   160→  --chart-4: oklch(0.6 0.22 290);
+   161→  --chart-5: oklch(0.55 0.24 350);
+   162→
+   163→  /* Sidebar */
+   164→  --sidebar: oklch(0.18 0.01 0);
+   165→  --sidebar-foreground: oklch(0.95 0.01 0);
+   166→  --sidebar-primary: oklch(0.65 0.22 15);
+   167→  --sidebar-primary-foreground: oklch(0.98 0 0);
+   168→  --sidebar-accent: oklch(0.24 0.04 15);
+   169→  --sidebar-accent-foreground: oklch(0.95 0.01 0);
+   170→  --sidebar-border: oklch(1 0 0 / 8%);
+   171→  --sidebar-ring: oklch(0.65 0.22 15);
+   172→}
+   173→
+   174→/* ═══════════════════════════════════════════════════════════════════
+   175→   Base layer — global resets & defaults
+   176→   ═══════════════════════════════════════════════════════════════════ */
+   177→@layer base {
+   178→  * {
+   179→    @apply border-border outline-ring/50;
+   180→  }
+   181→  body {
+   182→    @apply bg-background text-foreground;
+   183→    -webkit-font-smoothing: antialiased;
+   184→    -moz-osx-font-smoothing: grayscale;
+   185→  }
+   186→}
+   187→
+   188→/* ═══════════════════════════════════════════════════════════════════
+   189→   Custom Scrollbar — thin, rounded, rose-colored
+   190→   ═══════════════════════════════════════════════════════════════════ */
+   191→::-webkit-scrollbar {
+   192→  width: 6px;
+   193→  height: 6px;
+   194→}
+   195→::-webkit-scrollbar-track {
+   196→  background: transparent;
+   197→  border-radius: 3px;
+   198→}
+   199→::-webkit-scrollbar-thumb {
+   200→  background: oklch(0.6 0.22 15 / 25%);
+   201→  border-radius: 3px;
+   202→  transition: background 0.2s ease;
+   203→}
+   204→::-webkit-scrollbar-thumb:hover {
+   205→  background: oklch(0.6 0.22 15 / 45%);
+   206→}
+   207→::-webkit-scrollbar-corner {
+   208→  background: transparent;
+   209→}
+   210→
+   211→.dark ::-webkit-scrollbar-thumb {
+   212→  background: oklch(0.65 0.22 15 / 20%);
+   213→}
+   214→.dark ::-webkit-scrollbar-thumb:hover {
+   215→  background: oklch(0.65 0.22 15 / 40%);
+   216→}
+   217→
+   218→/* Firefox scrollbar — rose-themed */
+   219→* {
+   220→  scrollbar-width: thin;
+   221→  scrollbar-color: oklch(0.6 0.22 15 / 25%) transparent;
+   222→}
+   223→.dark * {
+   224→  scrollbar-color: oklch(0.65 0.22 15 / 20%) transparent;
+   225→}
+   226→
+   227→/* Narrow scrollbar variant for search results & tight panels */
+   228→.custom-scrollbar::-webkit-scrollbar {
+   229→  width: 4px;
+   230→  height: 4px;
+   231→}
+   232→.custom-scrollbar::-webkit-scrollbar-thumb {
+   233→  background: oklch(0.6 0.22 15 / 15%);
+   234→  border-radius: 2px;
+   235→}
+   236→.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+   237→  background: oklch(0.6 0.22 15 / 30%);
+   238→}
+   239→
+   240→/* Hide scrollbar but keep scrollable */
+   241→.no-scrollbar::-webkit-scrollbar { display: none; }
+   242→.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+   243→
+   244→/* Smooth scroll for Radix scroll areas */
+   245→[data-radix-scroll-area-viewport] {
+   246→  scroll-behavior: smooth;
+   247→}
+   248→
+   249→/* ═══════════════════════════════════════════════════════════════════
+   250→   Focus-visible — rose accent ring
+   251→   ═══════════════════════════════════════════════════════════════════ */
+   252→@layer base {
+   253→  :focus-visible {
+   254→    outline: 2px solid oklch(0.6 0.22 15 / 60%);
+   255→    outline-offset: 2px;
+   256→    border-radius: var(--radius-sm);
+   257→  }
+   258→  .dark :focus-visible {
+   259→    outline-color: oklch(0.65 0.22 15 / 50%);
+   260→  }
+   261→}
+   262→
+   263→/* Override specific elements that need thicker ring */
+   264→button:focus-visible,
+   265→a:focus-visible,
+   266→[role="button"]:focus-visible {
+   267→  outline: 2px solid oklch(0.6 0.22 15);
+   268→  outline-offset: 2px;
+   269→  box-shadow: 0 0 0 4px oklch(0.6 0.22 15 / 15%);
+   270→}
+   271→
+   272→.dark button:focus-visible,
+   273→.dark a:focus-visible,
+   274→.dark [role="button"]:focus-visible {
+   275→  outline-color: oklch(0.65 0.22 15);
+   276→  box-shadow: 0 0 0 4px oklch(0.65 0.22 15 / 12%);
+   277→}
+   278→
+   279→/* ═══════════════════════════════════════════════════════════════════
+   280→   Smooth Page Transitions
+   281→   ═══════════════════════════════════════════════════════════════════ */
+   282→@keyframes page-enter {
+   283→  0% { opacity: 0; transform: translateY(8px); }
+   284→  100% { opacity: 1; transform: translateY(0); }
+   285→}
+   286→
+   287→@keyframes page-exit {
+   288→  0% { opacity: 1; transform: translateY(0); }
+   289→  100% { opacity: 0; transform: translateY(-8px); }
+   290→}
+   291→
+   292→@keyframes fade-in {
+   293→  0% { opacity: 0; }
+   294→  100% { opacity: 1; }
+   295→}
+   296→
+   297→@keyframes fade-out {
+   298→  0% { opacity: 1; }
+   299→  100% { opacity: 0; }
+   300→}
+   301→
+   302→@keyframes slide-up {
+   303→  0% { opacity: 0; transform: translateY(20px); }
+   304→  100% { opacity: 1; transform: translateY(0); }
+   305→}
+   306→
+   307→@keyframes slide-down {
+   308→  0% { opacity: 0; transform: translateY(-20px); }
+   309→  100% { opacity: 1; transform: translateY(0); }
+   310→}
+   311→
+   312→@keyframes scale-in {
+   313→  0% { opacity: 0; transform: scale(0.95); }
+   314→  100% { opacity: 1; transform: scale(1); }
+   315→}
+   316→
+   317→.page-enter {
+   318→  animation: page-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+   319→}
+   320→.page-exit {
+   321→  animation: page-exit 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+   322→}
+   323→.fade-in {
+   324→  animation: fade-in 0.3s ease-out;
+   325→}
+   326→.fade-out {
+   327→  animation: fade-out 0.2s ease-in;
+   328→}
+   329→.slide-up {
+   330→  animation: slide-up 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+   331→}
+   332→.slide-down {
+   333→  animation: slide-down 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+   334→}
+   335→.scale-in {
+   336→  animation: scale-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+   337→}
+   338→
+   339→/* ═══════════════════════════════════════════════════════════════════
+   340→   Gradient Text — rose→violet gradient on text
+   341→   ═══════════════════════════════════════════════════════════════════ */
+   342→.text-gradient {
+   343→  background: linear-gradient(135deg,
+   344→    oklch(0.6 0.22 15),
+   345→    oklch(0.55 0.22 290),
+   346→    oklch(0.75 0.18 80));
+   347→  background-size: 200% 200%;
+   348→  -webkit-background-clip: text;
+   349→  background-clip: text;
+   350→  -webkit-text-fill-color: transparent;
+   351→  animation: gradient-shift 6s ease infinite;
+   352→}
+   353→
+   354→.dark .text-gradient {
+   355→  background: linear-gradient(135deg,
+   356→    oklch(0.65 0.22 15),
+   357→    oklch(0.6 0.22 290),
+   358→    oklch(0.78 0.16 80));
+   359→  background-size: 200% 200%;
+   360→  -webkit-background-clip: text;
+   361→  background-clip: text;
+   362→  -webkit-text-fill-color: transparent;
+   363→}
+   364→
+   365→/* Static variant — no animation, just gradient */
+   366→.text-gradient-static {
+   367→  background: linear-gradient(135deg,
+   368→    oklch(0.6 0.22 15),
+   369→    oklch(0.55 0.22 290));
+   370→  -webkit-background-clip: text;
+   371→  background-clip: text;
+   372→  -webkit-text-fill-color: transparent;
+   373→}
+   374→
+   375→.dark .text-gradient-static {
+   376→  background: linear-gradient(135deg,
+   377→    oklch(0.65 0.22 15),
+   378→    oklch(0.6 0.22 290));
+   379→  -webkit-background-clip: text;
+   380→  background-clip: text;
+   381→  -webkit-text-fill-color: transparent;
+   382→}
+   383→
+   384→/* ═══════════════════════════════════════════════════════════════════
+   385→   Animated Gradient Border — rotating rose/emerald/violet
+   386→   ═══════════════════════════════════════════════════════════════════ */
+   387→@keyframes gradient-shift {
+   388→  0%, 100% { background-position: 0% 50%; }
+   389→  50% { background-position: 100% 50%; }
+   390→}
+   391→
+   392→.gradient-border {
+   393→  position: relative;
+   394→  isolation: isolate;
+   395→}
+   396→.gradient-border::before {
+   397→  content: '';
+   398→  position: absolute;
+   399→  inset: 0;
+   400→  border-radius: inherit;
+   401→  padding: 2px;
+   402→  background: linear-gradient(135deg,
+   403→    oklch(0.6 0.22 15),
+   404→    oklch(0.6 0.18 163),
+   405→    oklch(0.55 0.22 290),
+   406→    oklch(0.75 0.18 80),
+   407→    oklch(0.6 0.22 15));
+   408→  background-size: 300% 300%;
+   409→  animation: gradient-shift 6s ease infinite;
+   410→  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+   411→  -webkit-mask-composite: xor;
+   412→  mask-composite: exclude;
+   413→  pointer-events: none;
+   414→  z-index: -1;
+   415→}
+   416→
+   417→.dark .gradient-border::before {
+   418→  background: linear-gradient(135deg,
+   419→    oklch(0.65 0.22 15),
+   420→    oklch(0.65 0.18 163),
+   421→    oklch(0.6 0.22 290),
+   422→    oklch(0.78 0.16 80),
+   423→    oklch(0.65 0.22 15));
+   424→  background-size: 300% 300%;
+   425→}
+   426→
+   427→/* Thin variant — 1px border, subtler */
+   428→.gradient-border-thin::before {
+   429→  padding: 1px;
+   430→}
+   431→
+   432→/* ═══════════════════════════════════════════════════════════════════
+   433→   Shimmer Background — loading placeholder effect
+   434→   ═══════════════════════════════════════════════════════════════════ */
+   435→@keyframes shimmer {
+   436→  0% { background-position: -200% 0; }
+   437→  100% { background-position: 200% 0; }
+   438→}
+   439→
+   440→.shimmer-bg {
+   441→  background: linear-gradient(90deg,
+   442→    transparent 0%,
+   443→    oklch(0.6 0.22 15 / 12%) 40%,
+   444→    oklch(0.6 0.22 15 / 18%) 50%,
+   445→    oklch(0.6 0.22 15 / 12%) 60%,
+   446→    transparent 100%);
+   447→  background-size: 200% 100%;
+   448→  animation: shimmer 2s ease infinite;
+   449→}
+   450→
+   451→.dark .shimmer-bg {
+   452→  background: linear-gradient(90deg,
+   453→    transparent 0%,
+   454→    oklch(0.65 0.22 15 / 8%) 40%,
+   455→    oklch(0.65 0.22 15 / 14%) 50%,
+   456→    oklch(0.65 0.22 15 / 8%) 60%,
+   457→    transparent 100%);
+   458→  background-size: 200% 100%;
+   459→}
+   460→
+   461→/* Skeleton shimmer — for loading placeholders */
+   462→@keyframes skeleton-shimmer {
+   463→  0% { background-position: -200% 0; }
+   464→  100% { background-position: 200% 0; }
+   465→}
+   466→
+   467→.skeleton-shimmer {
+   468→  background: linear-gradient(90deg,
+   469→    oklch(0.92 0.01 0 / 60%) 25%,
+   470→    oklch(0.85 0.03 15 / 80%) 50%,
+   471→    oklch(0.92 0.01 0 / 60%) 75%);
+   472→  background-size: 200% 100%;
+   473→  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+   474→  border-radius: var(--radius-md);
+   475→}
+   476→
+   477→.dark .skeleton-shimmer {
+   478→  background: linear-gradient(90deg,
+   479→    oklch(0.25 0.01 0 / 60%) 25%,
+   480→    oklch(0.35 0.04 15 / 80%) 50%,
+   481→    oklch(0.25 0.01 0 / 60%) 75%);
+   482→  background-size: 200% 100%;
+   483→}
+   484→
+   485→/* ═══════════════════════════════════════════════════════════════════
+   486→   Hover Lift — subtle elevation on card hover
+   487→   ═══════════════════════════════════════════════════════════════════ */
+   488→.hover-lift {
+   489→  transition:
+   490→    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+   491→    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+   492→}
+   493→.hover-lift:hover {
+   494→  transform: translateY(-3px) scale(1.01);
+   495→  box-shadow:
+   496→    0 4px 12px oklch(0.6 0.22 15 / 8%),
+   497→    0 12px 28px oklch(0 0 0 / 12%);
+   498→}
+   499→.hover-lift:active {
+   500→  transform: translateY(-1px) scale(0.99);
+   501→  transition-duration: 0.08s;
+   502→}
+   503→
+   504→.dark .hover-lift:hover {
+   505→  box-shadow:
+   506→    0 4px 12px oklch(0.65 0.22 15 / 10%),
+   507→    0 12px 28px oklch(0 0 0 / 24%);
+   508→}
+   509→
+   510→/* Gentle variant — less dramatic */
+   511→.hover-lift-soft:hover {
+   512→  transform: translateY(-1px);
+   513→  box-shadow: 0 4px 12px oklch(0.6 0.22 15 / 6%);
+   514→}
+   515→.dark .hover-lift-soft:hover {
+   516→  box-shadow: 0 4px 12px oklch(0.65 0.22 15 / 8%);
+   517→}
+   518→
+   519→/* ═══════════════════════════════════════════════════════════════════
+   520→   Status Pulse — animated pulse for active indicators
+   521→   ═══════════════════════════════════════════════════════════════════ */
+   522→@keyframes status-pulse {
+   523→  0%, 100% {
+   524→    opacity: 1;
+   525→    transform: scale(1);
+   526→  }
+   527→  50% {
+   528→    opacity: 0.55;
+   529→    transform: scale(0.82);
+   530→  }
+   531→}
+   532→
+   533→.status-pulse {
+   534→  animation: status-pulse 1.4s ease-in-out infinite;
+   535→}
+   536→
+   537→/* Rose-colored status pulse */
+   538→.status-pulse-rose {
+   539→  animation: status-pulse 1.4s ease-in-out infinite;
+   540→  color: oklch(0.6 0.22 15);
+   541→}
+   542→.dark .status-pulse-rose {
+   543→  color: oklch(0.65 0.22 15);
+   544→}
+   545→
+   546→/* Emerald-colored status pulse (for success states) */
+   547→.status-pulse-emerald {
+   548→  animation: status-pulse 1.4s ease-in-out infinite;
+   549→  color: oklch(0.6 0.18 163);
+   550→}
+   551→.dark .status-pulse-emerald {
+   552→  color: oklch(0.65 0.18 163);
+   553→}
+   554→
+   555→/* ═══════════════════════════════════════════════════════════════════
+   556→   Progress Glow — glow effect on progress bars
+   557→   ═══════════════════════════════════════════════════════════════════ */
+   558→.progress-glow > div {
+   559→  box-shadow:
+   560→    0 0 8px oklch(0.6 0.22 15 / 40%),
+   561→    0 0 20px oklch(0.6 0.22 15 / 15%);
+   562→  border-radius: 9999px;
+   563→}
+   564→
+   565→.dark .progress-glow > div {
+   566→  box-shadow:
+   567→    0 0 8px oklch(0.65 0.22 15 / 35%),
+   568→    0 0 20px oklch(0.65 0.22 15 / 10%);
+   569→}
+   570→
+   571→/* Emerald variant — for completed/success progress */
+   572→.progress-glow-emerald > div {
+   573→  box-shadow:
+   574→    0 0 8px oklch(0.6 0.18 163 / 40%),
+   575→    0 0 20px oklch(0.6 0.18 163 / 15%);
+   576→  border-radius: 9999px;
+   577→}
+   578→
+   579→/* Amber variant — for paused/warning progress */
+   580→.progress-glow-amber > div {
+   581→  box-shadow:
+   582→    0 0 8px oklch(0.75 0.18 80 / 40%),
+   583→    0 0 20px oklch(0.75 0.18 80 / 15%);
+   584→  border-radius: 9999px;
+   585→}
+   586→
+   587→/* ═══════════════════════════════════════════════════════════════════
+   588→   Grid Background — subtle animated grid for hero sections
+   589→   ═══════════════════════════════════════════════════════════════════ */
+   590→@keyframes grid-pan {
+   591→  0% { background-position: 0 0; }
+   592→  100% { background-position: 60px 60px; }
+   593→}
+   594→
+   595→.grid-bg {
+   596→  background-image:
+   597→    linear-gradient(oklch(0.6 0.22 15 / 3%) 1px, transparent 1px),
+   598→    linear-gradient(90deg, oklch(0.6 0.22 15 / 3%) 1px, transparent 1px);
+   599→  background-size: 60px 60px;
+   600→  animation: grid-pan 12s linear infinite;
+   601→}
+   602→
+   603→.dark .grid-bg {
+   604→  background-image:
+   605→    linear-gradient(oklch(0.65 0.22 15 / 5%) 1px, transparent 1px),
+   606→    linear-gradient(90deg, oklch(0.65 0.22 15 / 5%) 1px, transparent 1px);
+   607→}
+   608→
+   609→/* Dense grid variant — tighter grid for smaller sections */
+   610→.grid-bg-dense {
+   611→  background-image:
+   612→    linear-gradient(oklch(0.6 0.22 15 / 2%) 1px, transparent 1px),
+   613→    linear-gradient(90deg, oklch(0.6 0.22 15 / 2%) 1px, transparent 1px);
+   614→  background-size: 30px 30px;
+   615→  animation: grid-pan 8s linear infinite;
+   616→}
+   617→
+   618→.dark .grid-bg-dense {
+   619→  background-image:
+   620→    linear-gradient(oklch(0.65 0.22 15 / 4%) 1px, transparent 1px),
+   621→    linear-gradient(90deg, oklch(0.65 0.22 15 / 4%) 1px, transparent 1px);
+   622→}
+   623→
+   624→/* ═══════════════════════════════════════════════════════════════════
+   625→   Live Dot — animated pulse for real-time/live status
+   626→   ═══════════════════════════════════════════════════════════════════ */
+   627→@keyframes live-pulse {
+   628→  0% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 60%); }
+   629→  70% { box-shadow: 0 0 0 8px oklch(0.6 0.18 163 / 0%); }
+   630→  100% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 0%); }
+   631→}
+   632→
+   633→.live-dot {
+   634→  animation: live-pulse 1.6s ease-out infinite;
+   635→}
+   636→
+   637→/* Rose live dot variant */
+   638→@keyframes live-pulse-rose {
+   639→  0% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 60%); }
+   640→  70% { box-shadow: 0 0 0 8px oklch(0.6 0.22 15 / 0%); }
+   641→  100% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 0%); }
+   642→}
+   643→
+   644→.live-dot-rose {
+   645→  animation: live-pulse-rose 1.6s ease-out infinite;
+   646→}
+   647→
+   648→/* Amber live dot variant */
+   649→@keyframes live-pulse-amber {
+   650→  0% { box-shadow: 0 0 0 0 oklch(0.75 0.18 80 / 60%); }
+   651→  70% { box-shadow: 0 0 0 8px oklch(0.75 0.18 80 / 0%); }
+   652→  100% { box-shadow: 0 0 0 0 oklch(0.75 0.18 80 / 0%); }
+   653→}
+   654→
+   655→.live-dot-amber {
+   656→  animation: live-pulse-amber 1.6s ease-out infinite;
+   657→}
+   658→
+   659→/* ═══════════════════════════════════════════════════════════════════
+   660→   Glass Morphism — frosted glass card effects
+   661→   ═══════════════════════════════════════════════════════════════════ */
+   662→.glass-card {
+   663→  backdrop-filter: blur(16px) saturate(1.4);
+   664→  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+   665→  background: oklch(1 0 0 / 65%);
+   666→  border: 1px solid oklch(1 0 0 / 25%);
+   667→  box-shadow:
+   668→    0 4px 16px oklch(0 0 0 / 6%),
+   669→    inset 0 1px 0 oklch(1 0 0 / 40%);
+   670→}
+   671→
+   672→.dark .glass-card {
+   673→  background: oklch(0.18 0.01 0 / 55%);
+   674→  border: 1px solid oklch(1 0 0 / 8%);
+   675→  box-shadow:
+   676→    0 4px 16px oklch(0 0 0 / 20%),
+   677→    inset 0 1px 0 oklch(1 0 0 / 6%);
+   678→}
+   679→
+   680→/* Stronger glass variant — more blur, more frosted */
+   681→.glass-card-strong {
+   682→  backdrop-filter: blur(24px) saturate(1.6);
+   683→  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+   684→  background: oklch(1 0 0 / 50%);
+   685→  border: 1px solid oklch(1 0 0 / 30%);
+   686→  box-shadow:
+   687→    0 8px 32px oklch(0 0 0 / 8%),
+   688→    inset 0 1px 0 oklch(1 0 0 / 50%);
+   689→}
+   690→
+   691→.dark .glass-card-strong {
+   692→  background: oklch(0.18 0.01 0 / 40%);
+   693→  border: 1px solid oklch(1 0 0 / 10%);
+   694→  box-shadow:
+   695→    0 8px 32px oklch(0 0 0 / 24%),
+   696→    inset 0 1px 0 oklch(1 0 0 / 8%);
+   697→}
+   698→
+   699→/* Glass with rose tint */
+   700→.glass-card-rose {
+   701→  backdrop-filter: blur(16px) saturate(1.4);
+   702→  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+   703→  background: oklch(0.6 0.22 15 / 8%);
+   704→  border: 1px solid oklch(0.6 0.22 15 / 15%);
+   705→  box-shadow:
+   706→    0 4px 16px oklch(0.6 0.22 15 / 6%),
+   707→    inset 0 1px 0 oklch(1 0 0 / 30%);
+   708→}
+   709→
+   710→.dark .glass-card-rose {
+   711→  background: oklch(0.65 0.22 15 / 6%);
+   712→  border: 1px solid oklch(0.65 0.22 15 / 10%);
+   713→  box-shadow:
+   714→    0 4px 16px oklch(0.65 0.22 15 / 8%),
+   715→    inset 0 1px 0 oklch(1 0 0 / 5%);
+   716→}
+   717→
+   718→/* ═══════════════════════════════════════════════════════════════════
+   719→   Completion Celebration — confetti burst animation
+   720→   ═══════════════════════════════════════════════════════════════════ */
+   721→@keyframes confetti-burst {
+   722→  0% { transform: translateY(0) scale(1); opacity: 1; }
+   723→  50% { opacity: 0.8; }
+   724→  100% { transform: translateY(-40px) scale(0.3); opacity: 0; }
+   725→}
+   726→
+   727→@keyframes pulse-ring {
+   728→  0% { transform: scale(1); opacity: 0.6; }
+   729→  100% { transform: scale(1.5); opacity: 0; }
+   730→}
+   731→
+   732→.completion-ring {
+   733→  animation: pulse-ring 1.5s ease-out 3;
+   734→}
+   735→
+   736→/* ═══════════════════════════════════════════════════════════════════
+   737→   Number Animations — ticker flip for stat values
+   738→   ═══════════════════════════════════════════════════════════════════ */
+   739→@keyframes ticker {
+   740→  0% { transform: translateY(8px); opacity: 0; }
+   741→  100% { transform: translateY(0); opacity: 1; }
+   742→}
+   743→
+   744→.ticker-in {
+   745→  animation: ticker 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+   746→}
+   747→
+   748→@keyframes number-flip {
+   749→  0% { transform: translateY(6px) scale(0.96); opacity: 0; filter: blur(2px); }
+   750→  100% { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
+   751→}
+   752→
+   753→.number-flip {
+   754→  animation: number-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+   755→}
+   756→
+   757→/* ═══════════════════════════════════════════════════════════════════
+   758→   Floating Animation — for decorative elements
+   759→   ═══════════════════════════════════════════════════════════════════ */
+   760→@keyframes float-y {
+   761→  0%, 100% { transform: translateY(0); }
+   762→  50% { transform: translateY(-8px); }
+   763→}
+   764→
+   765→.float-y {
+   766→  animation: float-y 4s ease-in-out infinite;
+   767→}
+   768→
+   769→@keyframes float-x {
+   770→  0%, 100% { transform: translateX(0); }
+   771→  50% { transform: translateX(6px); }
+   772→}
+   773→
+   774→.float-x {
+   775→  animation: float-x 5s ease-in-out infinite;
+   776→}
+   777→
+   778→/* ═══════════════════════════════════════════════════════════════════
+   779→   Slide-in from right — toasts & side-anchored alerts
+   780→   ═══════════════════════════════════════════════════════════════════ */
+   781→@keyframes slide-in-right {
+   782→  0% { transform: translateX(20px); opacity: 0; }
+   783→  100% { transform: translateX(0); opacity: 1; }
+   784→}
+   785→
+   786→.slide-in-right {
+   787→  animation: slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+   788→}
+   789→
+   790→@keyframes slide-in-left {
+   791→  0% { transform: translateX(-20px); opacity: 0; }
+   792→  100% { transform: translateX(0); opacity: 1; }
+   793→}
+   794→
+   795→.slide-in-left {
+   796→  animation: slide-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+   797→}
+   798→
+   799→/* ═══════════════════════════════════════════════════════════════════
+   800→   Glow Ring — pulsing ring around important CTAs
+   801→   ═══════════════════════════════════════════════════════════════════ */
+   802→@keyframes glow-ring {
+   803→  0%, 100% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 0%); }
+   804→  50% { box-shadow: 0 0 0 6px oklch(0.6 0.22 15 / 18%); }
+   805→}
+   806→
+   807→.glow-ring {
+   808→  animation: glow-ring 2.4s ease-in-out infinite;
+   809→}
+   810→
+   811→/* Emerald glow ring */
+   812→@keyframes glow-ring-emerald {
+   813→  0%, 100% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 0%); }
+   814→  50% { box-shadow: 0 0 0 6px oklch(0.6 0.18 163 / 18%); }
+   815→}
+   816→
+   817→.glow-ring-emerald {
+   818→  animation: glow-ring-emerald 2.4s ease-in-out infinite;
+   819→}
+   820→
+   821→/* ═══════════════════════════════════════════════════════════════════
+   822→   Sparkline — animated dash for live data lines
+   823→   ═══════════════════════════════════════════════════════════════════ */
+   824→@keyframes dash-flow {
+   825→  0% { stroke-dashoffset: 0; }
+   826→  100% { stroke-dashoffset: -20; }
+   827→}
+   828→
+   829→.dash-flow {
+   830→  stroke-dasharray: 4 4;
+   831→  animation: dash-flow 1s linear infinite;
+   832→}
+   833→
+   834→/* ═══════════════════════════════════════════════════════════════════
+   835→   Additional Micro-interactions
+   836→   ═══════════════════════════════════════════════════════════════════ */
+   837→
+   838→/* Rotate spin — for loading indicators */
+   839→@keyframes spin-slow {
+   840→  from { transform: rotate(0deg); }
+   841→  to { transform: rotate(360deg); }
+   842→}
+   843→
+   844→.spin-slow {
+   845→  animation: spin-slow 3s linear infinite;
+   846→}
+   847→
+   848→/* Bounce subtle — for notification badges */
+   849→@keyframes bounce-subtle {
+   850→  0%, 100% { transform: translateY(0); }
+   851→  50% { transform: translateY(-3px); }
+   852→}
+   853→
+   854→.bounce-subtle {
+   855→  animation: bounce-subtle 2s ease-in-out infinite;
+   856→}
+   857→
+   858→/* Expand on hover — for buttons */
+   859→.hover-expand {
+   860→  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+   861→}
+   862→.hover-expand:hover {
+   863→  transform: scale(1.04);
+   864→}
+   865→.hover-expand:active {
+   866→  transform: scale(0.97);
+   867→  transition-duration: 0.08s;
+   868→}
+   869→
+   870→/* Shine sweep — button shine effect on hover */
+   871→@keyframes shine-sweep {
+   872→  0% { left: -100%; }
+   873→  100% { left: 200%; }
+   874→}
+   875→
+   876→.hover-shine {
+   877→  position: relative;
+   878→  overflow: hidden;
+   879→}
+   880→.hover-shine::after {
+   881→  content: '';
+   882→  position: absolute;
+   883→  top: 0;
+   884→  left: -100%;
+   885→  width: 60%;
+   886→  height: 100%;
+   887→  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 30%), transparent);
+   888→  transition: none;
+   889→}
+   890→.hover-shine:hover::after {
+   891→  animation: shine-sweep 0.6s ease-out;
+   892→}
+   893→
+   894→/* Border glow on hover */
+   895→.hover-border-glow {
+   896→  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+   897→  border: 1px solid oklch(0.91 0.01 0);
+   898→}
+   899→.hover-border-glow:hover {
+   900→  border-color: oklch(0.6 0.22 15 / 50%);
+   901→  box-shadow: 0 0 12px oklch(0.6 0.22 15 / 15%);
+   902→}
+   903→
+   904→.dark .hover-border-glow {
+   905→  border-color: oklch(1 0 0 / 8%);
+   906→}
+   907→.dark .hover-border-glow:hover {
+   908→  border-color: oklch(0.65 0.22 15 / 40%);
+   909→  box-shadow: 0 0 12px oklch(0.65 0.22 15 / 10%);
+   910→}
+   911→
+   912→/* ═══════════════════════════════════════════════════════════════════
+   913→   Utility: Rose tint overlays for decorative sections
+   914→   ═══════════════════════════════════════════════════════════════════ */
+   915→.rose-tint-bg {
+   916→  background: linear-gradient(135deg,
+   917→    oklch(0.6 0.22 15 / 4%) 0%,
+   918→    oklch(0.55 0.22 290 / 3%) 50%,
+   919→    oklch(0.75 0.18 80 / 2%) 100%);
+   920→}
+   921→
+   922→.dark .rose-tint-bg {
+   923→  background: linear-gradient(135deg,
+   924→    oklch(0.65 0.22 15 / 6%) 0%,
+   925→    oklch(0.6 0.22 290 / 4%) 50%,
+   926→    oklch(0.78 0.16 80 / 3%) 100%);
+   927→}
+   928→
+   929→/* Top-edge rose accent line */
+   930→.rose-top-line {
+   931→  position: relative;
+   932→}
+   933→.rose-top-line::before {
+   934→  content: '';
+   935→  position: absolute;
+   936→  top: 0;
+   937→  left: 0;
+   938→  right: 0;
+   939→  height: 2px;
+   940→  background: linear-gradient(90deg,
+   941→    oklch(0.6 0.22 15),
+   942→    oklch(0.55 0.22 290),
+   943→    oklch(0.6 0.18 163));
+   944→  border-radius: 2px;
+   945→}
+   946→
+   947→.dark .rose-top-line::before {
+   948→  background: linear-gradient(90deg,
+   949→    oklch(0.65 0.22 15),
+   950→    oklch(0.6 0.22 290),
+   951→    oklch(0.65 0.18 163));
+   952→}
+   953→
+   954→/* ═══════════════════════════════════════════════════════════════════
+   955→   Selection styling — rose highlight
+   956→   ═══════════════════════════════════════════════════════════════════ */
+   957→::selection {
+   958→  background: oklch(0.6 0.22 15 / 25%);
+   959→  color: oklch(0.145 0 0);
+   960→}
+   961→.dark ::selection {
+   962→  background: oklch(0.65 0.22 15 / 30%);
+   963→  color: oklch(0.95 0 0);
+   964→}
+   965→
+   966→::-moz-selection {
+   967→  background: oklch(0.6 0.22 15 / 25%);
+   968→}
+   969→.dark ::-moz-selection {
+   970→  background: oklch(0.65 0.22 15 / 30%);
+   971→}
+   972→
+   973→/* ═══════════════════════════════════════════════════════════════════
+   974→   Print-friendly overrides
+   975→   ═══════════════════════════════════════════════════════════════════ */
+   976→@media print {
+   977→  .gradient-border::before,
+   978→  .rose-top-line::before,
+   979→  .hover-shine::after {
+   980→    display: none;
+   981→  }
+   982→  .glass-card,
+   983→  .glass-card-strong,
+   984→  .glass-card-rose {
+   985→    backdrop-filter: none;
+   986→    background: white;
+   987→  }
+   988→  .hover-lift:hover {
+   989→    transform: none;
+   990→    box-shadow: none;
+   991→  }
+   992→}
+   993→
