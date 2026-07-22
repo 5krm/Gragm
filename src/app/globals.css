@@ -37,127 +37,353 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-rose: var(--rose);
+  --color-rose-foreground: var(--rose-foreground);
+  --color-emerald-accent: var(--emerald-accent);
+  --color-amber-accent: var(--amber-accent);
+  --color-violet-accent: var(--violet-accent);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   Light mode — rose primary, neutral grays, clean white surface
+   ═══════════════════════════════════════════════════════════════════ */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+
+  /* Surface palette */
+  --background: oklch(0.985 0.002 0);
+  --foreground: oklch(0.145 0.02 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.145 0.02 0);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.145 0.02 0);
+
+  /* Rose/pink primary */
+  --rose: oklch(0.6 0.22 15);
+  --rose-foreground: oklch(1 0 0);
+  --primary: oklch(0.6 0.22 15);
+  --primary-foreground: oklch(1 0 0);
+
+  /* Secondary — warm gray */
+  --secondary: oklch(0.96 0.01 15);
+  --secondary-foreground: oklch(0.25 0.02 0);
+
+  /* Muted */
+  --muted: oklch(0.96 0.005 0);
+  --muted-foreground: oklch(0.556 0.02 0);
+
+  /* Accent — lighter rose */
+  --accent: oklch(0.94 0.03 15);
+  --accent-foreground: oklch(0.25 0.02 0);
+
+  /* Secondary accent colors */
+  --emerald-accent: oklch(0.6 0.18 163);
+  --amber-accent: oklch(0.75 0.18 80);
+  --violet-accent: oklch(0.55 0.22 290);
+
+  /* Destructive */
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+
+  /* Borders & inputs */
+  --border: oklch(0.91 0.01 0);
+  --input: oklch(0.91 0.01 0);
+  --ring: oklch(0.6 0.22 15);
+
+  /* Charts — rose + emerald + amber + violet */
+  --chart-1: oklch(0.6 0.22 15);
+  --chart-2: oklch(0.6 0.18 163);
+  --chart-3: oklch(0.75 0.18 80);
+  --chart-4: oklch(0.55 0.22 290);
+  --chart-5: oklch(0.65 0.16 350);
+
+  /* Sidebar */
   --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-foreground: oklch(0.145 0.02 0);
+  --sidebar-primary: oklch(0.6 0.22 15);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.94 0.03 15);
+  --sidebar-accent-foreground: oklch(0.25 0.02 0);
+  --sidebar-border: oklch(0.91 0.01 0);
+  --sidebar-ring: oklch(0.6 0.22 15);
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   Dark mode — deep charcoal with rose/violet accents
+   ═══════════════════════════════════════════════════════════════════ */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.13 0.005 0);
+  --foreground: oklch(0.95 0.01 0);
+  --card: oklch(0.18 0.01 0);
+  --card-foreground: oklch(0.95 0.01 0);
+  --popover: oklch(0.18 0.01 0);
+  --popover-foreground: oklch(0.95 0.01 0);
+
+  /* Rose/pink primary — brighter for dark bg */
+  --rose: oklch(0.65 0.22 15);
+  --rose-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.65 0.22 15);
+  --primary-foreground: oklch(0.13 0.005 0);
+
+  /* Secondary — dark warm gray */
+  --secondary: oklch(0.24 0.02 0);
+  --secondary-foreground: oklch(0.95 0.01 0);
+
+  /* Muted */
+  --muted: oklch(0.24 0.01 0);
+  --muted-foreground: oklch(0.65 0.02 0);
+
+  /* Accent — rose tint */
+  --accent: oklch(0.24 0.04 15);
+  --accent-foreground: oklch(0.95 0.01 0);
+
+  /* Secondary accent colors — brighter for dark */
+  --emerald-accent: oklch(0.65 0.18 163);
+  --amber-accent: oklch(0.78 0.16 80);
+  --violet-accent: oklch(0.6 0.22 290);
+
+  /* Destructive */
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+
+  /* Borders & inputs — subtle luminous */
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.65 0.22 15);
+
+  /* Charts */
+  --chart-1: oklch(0.65 0.22 15);
+  --chart-2: oklch(0.65 0.18 163);
+  --chart-3: oklch(0.78 0.16 80);
+  --chart-4: oklch(0.6 0.22 290);
+  --chart-5: oklch(0.55 0.24 350);
+
+  /* Sidebar */
+  --sidebar: oklch(0.18 0.01 0);
+  --sidebar-foreground: oklch(0.95 0.01 0);
+  --sidebar-primary: oklch(0.65 0.22 15);
+  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-accent: oklch(0.24 0.04 15);
+  --sidebar-accent-foreground: oklch(0.95 0.01 0);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.65 0.22 15);
 }
 
-/* Custom scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: oklch(0.708 0 0 / 30%);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.708 0 0 / 50%);
-}
-.dark ::-webkit-scrollbar-thumb {
-  background: oklch(0.556 0 0 / 30%);
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.556 0 0 / 50%);
-}
-
-/* Custom scrollbar class for search results */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: oklch(0.708 0 0 / 20%);
-  border-radius: 2px;
-}
-
-/* Smooth scroll for scroll areas */
-[data-radix-scroll-area-viewport] {
-  scroll-behavior: smooth;
-}
-
+/* ═══════════════════════════════════════════════════════════════════
+   Base layer — global resets & defaults
+   ═══════════════════════════════════════════════════════════════════ */
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* Utility: animated gradient border */
+/* ═══════════════════════════════════════════════════════════════════
+   Custom Scrollbar — thin, rounded, rose-colored
+   ═══════════════════════════════════════════════════════════════════ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.6 0.22 15 / 25%);
+  border-radius: 3px;
+  transition: background 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.6 0.22 15 / 45%);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.65 0.22 15 / 20%);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.65 0.22 15 / 40%);
+}
+
+/* Firefox scrollbar — rose-themed */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.6 0.22 15 / 25%) transparent;
+}
+.dark * {
+  scrollbar-color: oklch(0.65 0.22 15 / 20%) transparent;
+}
+
+/* Narrow scrollbar variant for search results & tight panels */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: oklch(0.6 0.22 15 / 15%);
+  border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.6 0.22 15 / 30%);
+}
+
+/* Hide scrollbar but keep scrollable */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Smooth scroll for Radix scroll areas */
+[data-radix-scroll-area-viewport] {
+  scroll-behavior: smooth;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Focus-visible — rose accent ring
+   ═══════════════════════════════════════════════════════════════════ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid oklch(0.6 0.22 15 / 60%);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+  .dark :focus-visible {
+    outline-color: oklch(0.65 0.22 15 / 50%);
+  }
+}
+
+/* Override specific elements that need thicker ring */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid oklch(0.6 0.22 15);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px oklch(0.6 0.22 15 / 15%);
+}
+
+.dark button:focus-visible,
+.dark a:focus-visible,
+.dark [role="button"]:focus-visible {
+  outline-color: oklch(0.65 0.22 15);
+  box-shadow: 0 0 0 4px oklch(0.65 0.22 15 / 12%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Smooth Page Transitions
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes page-enter {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes page-exit {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+
+@keyframes fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes fade-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes slide-up {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-down {
+  0% { opacity: 0; transform: translateY(-20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scale-in {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.page-enter {
+  animation: page-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.page-exit {
+  animation: page-exit 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fade-in {
+  animation: fade-in 0.3s ease-out;
+}
+.fade-out {
+  animation: fade-out 0.2s ease-in;
+}
+.slide-up {
+  animation: slide-up 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.slide-down {
+  animation: slide-down 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scale-in {
+  animation: scale-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Gradient Text — rose→violet gradient on text
+   ═══════════════════════════════════════════════════════════════════ */
+.text-gradient {
+  background: linear-gradient(135deg,
+    oklch(0.6 0.22 15),
+    oklch(0.55 0.22 290),
+    oklch(0.75 0.18 80));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-shift 6s ease infinite;
+}
+
+.dark .text-gradient {
+  background: linear-gradient(135deg,
+    oklch(0.65 0.22 15),
+    oklch(0.6 0.22 290),
+    oklch(0.78 0.16 80));
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Static variant — no animation, just gradient */
+.text-gradient-static {
+  background: linear-gradient(135deg,
+    oklch(0.6 0.22 15),
+    oklch(0.55 0.22 290));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.dark .text-gradient-static {
+  background: linear-gradient(135deg,
+    oklch(0.65 0.22 15),
+    oklch(0.6 0.22 290));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Animated Gradient Border — rotating rose/emerald/violet
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes gradient-shift {
   0%, 100% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
@@ -165,28 +391,333 @@
 
 .gradient-border {
   position: relative;
+  isolation: isolate;
 }
 .gradient-border::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(135deg, oklch(0.6 0.22 15), oklch(0.65 0.2 350), oklch(0.55 0.18 280));
-  background-size: 200% 200%;
+  padding: 2px;
+  background: linear-gradient(135deg,
+    oklch(0.6 0.22 15),
+    oklch(0.6 0.18 163),
+    oklch(0.55 0.22 290),
+    oklch(0.75 0.18 80),
+    oklch(0.6 0.22 15));
+  background-size: 300% 300%;
   animation: gradient-shift 6s ease infinite;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
+  z-index: -1;
 }
 
 .dark .gradient-border::before {
-  background: linear-gradient(135deg, oklch(0.55 0.18 15), oklch(0.5 0.15 350), oklch(0.45 0.12 280));
-  background-size: 200% 200%;
+  background: linear-gradient(135deg,
+    oklch(0.65 0.22 15),
+    oklch(0.65 0.18 163),
+    oklch(0.6 0.22 290),
+    oklch(0.78 0.16 80),
+    oklch(0.65 0.22 15));
+  background-size: 300% 300%;
 }
 
-/* Completion celebration animation */
+/* Thin variant — 1px border, subtler */
+.gradient-border-thin::before {
+  padding: 1px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Shimmer Background — loading placeholder effect
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.shimmer-bg {
+  background: linear-gradient(90deg,
+    transparent 0%,
+    oklch(0.6 0.22 15 / 12%) 40%,
+    oklch(0.6 0.22 15 / 18%) 50%,
+    oklch(0.6 0.22 15 / 12%) 60%,
+    transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2s ease infinite;
+}
+
+.dark .shimmer-bg {
+  background: linear-gradient(90deg,
+    transparent 0%,
+    oklch(0.65 0.22 15 / 8%) 40%,
+    oklch(0.65 0.22 15 / 14%) 50%,
+    oklch(0.65 0.22 15 / 8%) 60%,
+    transparent 100%);
+  background-size: 200% 100%;
+}
+
+/* Skeleton shimmer — for loading placeholders */
+@keyframes skeleton-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg,
+    oklch(0.92 0.01 0 / 60%) 25%,
+    oklch(0.85 0.03 15 / 80%) 50%,
+    oklch(0.92 0.01 0 / 60%) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+  border-radius: var(--radius-md);
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(90deg,
+    oklch(0.25 0.01 0 / 60%) 25%,
+    oklch(0.35 0.04 15 / 80%) 50%,
+    oklch(0.25 0.01 0 / 60%) 75%);
+  background-size: 200% 100%;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Hover Lift — subtle elevation on card hover
+   ═══════════════════════════════════════════════════════════════════ */
+.hover-lift {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hover-lift:hover {
+  transform: translateY(-3px) scale(1.01);
+  box-shadow:
+    0 4px 12px oklch(0.6 0.22 15 / 8%),
+    0 12px 28px oklch(0 0 0 / 12%);
+}
+.hover-lift:active {
+  transform: translateY(-1px) scale(0.99);
+  transition-duration: 0.08s;
+}
+
+.dark .hover-lift:hover {
+  box-shadow:
+    0 4px 12px oklch(0.65 0.22 15 / 10%),
+    0 12px 28px oklch(0 0 0 / 24%);
+}
+
+/* Gentle variant — less dramatic */
+.hover-lift-soft:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px oklch(0.6 0.22 15 / 6%);
+}
+.dark .hover-lift-soft:hover {
+  box-shadow: 0 4px 12px oklch(0.65 0.22 15 / 8%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Status Pulse — animated pulse for active indicators
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes status-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
+}
+
+.status-pulse {
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+
+/* Rose-colored status pulse */
+.status-pulse-rose {
+  animation: status-pulse 1.4s ease-in-out infinite;
+  color: oklch(0.6 0.22 15);
+}
+.dark .status-pulse-rose {
+  color: oklch(0.65 0.22 15);
+}
+
+/* Emerald-colored status pulse (for success states) */
+.status-pulse-emerald {
+  animation: status-pulse 1.4s ease-in-out infinite;
+  color: oklch(0.6 0.18 163);
+}
+.dark .status-pulse-emerald {
+  color: oklch(0.65 0.18 163);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Progress Glow — glow effect on progress bars
+   ═══════════════════════════════════════════════════════════════════ */
+.progress-glow > div {
+  box-shadow:
+    0 0 8px oklch(0.6 0.22 15 / 40%),
+    0 0 20px oklch(0.6 0.22 15 / 15%);
+  border-radius: 9999px;
+}
+
+.dark .progress-glow > div {
+  box-shadow:
+    0 0 8px oklch(0.65 0.22 15 / 35%),
+    0 0 20px oklch(0.65 0.22 15 / 10%);
+}
+
+/* Emerald variant — for completed/success progress */
+.progress-glow-emerald > div {
+  box-shadow:
+    0 0 8px oklch(0.6 0.18 163 / 40%),
+    0 0 20px oklch(0.6 0.18 163 / 15%);
+  border-radius: 9999px;
+}
+
+/* Amber variant — for paused/warning progress */
+.progress-glow-amber > div {
+  box-shadow:
+    0 0 8px oklch(0.75 0.18 80 / 40%),
+    0 0 20px oklch(0.75 0.18 80 / 15%);
+  border-radius: 9999px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Grid Background — subtle animated grid for hero sections
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes grid-pan {
+  0% { background-position: 0 0; }
+  100% { background-position: 60px 60px; }
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(oklch(0.6 0.22 15 / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.6 0.22 15 / 3%) 1px, transparent 1px);
+  background-size: 60px 60px;
+  animation: grid-pan 12s linear infinite;
+}
+
+.dark .grid-bg {
+  background-image:
+    linear-gradient(oklch(0.65 0.22 15 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.65 0.22 15 / 5%) 1px, transparent 1px);
+}
+
+/* Dense grid variant — tighter grid for smaller sections */
+.grid-bg-dense {
+  background-image:
+    linear-gradient(oklch(0.6 0.22 15 / 2%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.6 0.22 15 / 2%) 1px, transparent 1px);
+  background-size: 30px 30px;
+  animation: grid-pan 8s linear infinite;
+}
+
+.dark .grid-bg-dense {
+  background-image:
+    linear-gradient(oklch(0.65 0.22 15 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, oklch(0.65 0.22 15 / 4%) 1px, transparent 1px);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Live Dot — animated pulse for real-time/live status
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 60%); }
+  70% { box-shadow: 0 0 0 8px oklch(0.6 0.18 163 / 0%); }
+  100% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 0%); }
+}
+
+.live-dot {
+  animation: live-pulse 1.6s ease-out infinite;
+}
+
+/* Rose live dot variant */
+@keyframes live-pulse-rose {
+  0% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 60%); }
+  70% { box-shadow: 0 0 0 8px oklch(0.6 0.22 15 / 0%); }
+  100% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 0%); }
+}
+
+.live-dot-rose {
+  animation: live-pulse-rose 1.6s ease-out infinite;
+}
+
+/* Amber live dot variant */
+@keyframes live-pulse-amber {
+  0% { box-shadow: 0 0 0 0 oklch(0.75 0.18 80 / 60%); }
+  70% { box-shadow: 0 0 0 8px oklch(0.75 0.18 80 / 0%); }
+  100% { box-shadow: 0 0 0 0 oklch(0.75 0.18 80 / 0%); }
+}
+
+.live-dot-amber {
+  animation: live-pulse-amber 1.6s ease-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Glass Morphism — frosted glass card effects
+   ═══════════════════════════════════════════════════════════════════ */
+.glass-card {
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  background: oklch(1 0 0 / 65%);
+  border: 1px solid oklch(1 0 0 / 25%);
+  box-shadow:
+    0 4px 16px oklch(0 0 0 / 6%),
+    inset 0 1px 0 oklch(1 0 0 / 40%);
+}
+
+.dark .glass-card {
+  background: oklch(0.18 0.01 0 / 55%);
+  border: 1px solid oklch(1 0 0 / 8%);
+  box-shadow:
+    0 4px 16px oklch(0 0 0 / 20%),
+    inset 0 1px 0 oklch(1 0 0 / 6%);
+}
+
+/* Stronger glass variant — more blur, more frosted */
+.glass-card-strong {
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  background: oklch(1 0 0 / 50%);
+  border: 1px solid oklch(1 0 0 / 30%);
+  box-shadow:
+    0 8px 32px oklch(0 0 0 / 8%),
+    inset 0 1px 0 oklch(1 0 0 / 50%);
+}
+
+.dark .glass-card-strong {
+  background: oklch(0.18 0.01 0 / 40%);
+  border: 1px solid oklch(1 0 0 / 10%);
+  box-shadow:
+    0 8px 32px oklch(0 0 0 / 24%),
+    inset 0 1px 0 oklch(1 0 0 / 8%);
+}
+
+/* Glass with rose tint */
+.glass-card-rose {
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  background: oklch(0.6 0.22 15 / 8%);
+  border: 1px solid oklch(0.6 0.22 15 / 15%);
+  box-shadow:
+    0 4px 16px oklch(0.6 0.22 15 / 6%),
+    inset 0 1px 0 oklch(1 0 0 / 30%);
+}
+
+.dark .glass-card-rose {
+  background: oklch(0.65 0.22 15 / 6%);
+  border: 1px solid oklch(0.65 0.22 15 / 10%);
+  box-shadow:
+    0 4px 16px oklch(0.65 0.22 15 / 8%),
+    inset 0 1px 0 oklch(1 0 0 / 5%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Completion Celebration — confetti burst animation
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes confetti-burst {
   0% { transform: translateY(0) scale(1); opacity: 1; }
   50% { opacity: 0.8; }
@@ -198,76 +729,13 @@
   100% { transform: scale(1.5); opacity: 0; }
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
 .completion-ring {
   animation: pulse-ring 1.5s ease-out 3;
 }
 
-.shimmer-bg {
-  background: linear-gradient(90deg, transparent, oklch(0.8 0.1 15 / 15%), transparent);
-  background-size: 200% 100%;
-  animation: shimmer 2s ease infinite;
-}
-
-.dark .shimmer-bg {
-  background: linear-gradient(90deg, transparent, oklch(0.4 0.08 15 / 10%), transparent);
-  background-size: 200% 100%;
-}
-
-/* Glassmorphism card effect */
-.glass-card {
-  backdrop-filter: blur(12px) saturate(1.2);
-  background: oklch(1 0 0 / 70%);
-  border: 1px solid oklch(1 0 0 / 20%);
-}
-
-.dark .glass-card {
-  background: oklch(0.205 0 0 / 60%);
-  border: 1px solid oklch(1 0 0 / 8%);
-}
-
-/* Live pulse dot — indicates active streaming / live state */
-@keyframes live-pulse {
-  0% { box-shadow: 0 0 0 0 oklch(0.6 0.2 145 / 60%); }
-  70% { box-shadow: 0 0 0 8px oklch(0.6 0.2 145 / 0%); }
-  100% { box-shadow: 0 0 0 0 oklch(0.6 0.2 145 / 0%); }
-}
-
-.live-dot {
-  animation: live-pulse 1.6s ease-out infinite;
-}
-
-/* Animated grid background — used behind hero */
-@keyframes grid-pan {
-  0% { background-position: 0 0; }
-  100% { background-position: 60px 60px; }
-}
-
-.grid-bg {
-  background-image:
-    linear-gradient(oklch(0.5 0.1 15 / 4%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.5 0.1 15 / 4%) 1px, transparent 1px);
-  background-size: 60px 60px;
-  animation: grid-pan 12s linear infinite;
-}
-
-.dark .grid-bg {
-  background-image:
-    linear-gradient(oklch(0.6 0.1 15 / 6%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.6 0.1 15 / 6%) 1px, transparent 1px);
-}
-
-/* Progress bar glow effect — applied to active progress bars */
-.progress-glow > div {
-  box-shadow: 0 0 12px oklch(0.65 0.22 15 / 50%);
-  border-radius: 9999px;
-}
-
-/* Number ticker animation — for stat values */
+/* ═══════════════════════════════════════════════════════════════════
+   Number Animations — ticker flip for stat values
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes ticker {
   0% { transform: translateY(8px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
@@ -277,39 +745,6 @@
   animation: ticker 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Subtle floating animation — for decorative elements */
-@keyframes float-y {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-
-.float-y {
-  animation: float-y 4s ease-in-out infinite;
-}
-
-/* Status pulse — for "active" chapter status icons */
-@keyframes status-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(0.85); }
-}
-
-.status-pulse {
-  animation: status-pulse 1.4s ease-in-out infinite;
-}
-
-/* Soft hover lift utility — for clickable cards */
-.hover-lift {
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
-}
-.hover-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px oklch(0.5 0.1 15 / 12%);
-}
-.dark .hover-lift:hover {
-  box-shadow: 0 8px 24px oklch(0 0 0 / 30%);
-}
-
-/* Number flip animation — for stat values that change */
 @keyframes number-flip {
   0% { transform: translateY(6px) scale(0.96); opacity: 0; filter: blur(2px); }
   100% { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
@@ -319,7 +754,30 @@
   animation: number-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Slide-in from right — for toasts and side-anchored alerts */
+/* ═══════════════════════════════════════════════════════════════════
+   Floating Animation — for decorative elements
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.float-y {
+  animation: float-y 4s ease-in-out infinite;
+}
+
+@keyframes float-x {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(6px); }
+}
+
+.float-x {
+  animation: float-x 5s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Slide-in from right — toasts & side-anchored alerts
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes slide-in-right {
   0% { transform: translateX(20px); opacity: 0; }
   100% { transform: translateX(0); opacity: 1; }
@@ -329,17 +787,40 @@
   animation: slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Soft glow ring — pulsing ring around important CTAs */
+@keyframes slide-in-left {
+  0% { transform: translateX(-20px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.slide-in-left {
+  animation: slide-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Glow Ring — pulsing ring around important CTAs
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes glow-ring {
-  0%, 100% { box-shadow: 0 0 0 0 oklch(0.65 0.22 15 / 0%); }
-  50% { box-shadow: 0 0 0 6px oklch(0.65 0.22 15 / 18%); }
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.6 0.22 15 / 0%); }
+  50% { box-shadow: 0 0 0 6px oklch(0.6 0.22 15 / 18%); }
 }
 
 .glow-ring {
   animation: glow-ring 2.4s ease-in-out infinite;
 }
 
-/* Sparkline trail — animated dash for live data lines */
+/* Emerald glow ring */
+@keyframes glow-ring-emerald {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.6 0.18 163 / 0%); }
+  50% { box-shadow: 0 0 0 6px oklch(0.6 0.18 163 / 18%); }
+}
+
+.glow-ring-emerald {
+  animation: glow-ring-emerald 2.4s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Sparkline — animated dash for live data lines
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes dash-flow {
   0% { stroke-dashoffset: 0; }
   100% { stroke-dashoffset: -20; }
@@ -350,31 +831,162 @@
   animation: dash-flow 1s linear infinite;
 }
 
-/* Skeleton shimmer — for loading placeholders */
-@keyframes skeleton-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+/* ═══════════════════════════════════════════════════════════════════
+   Additional Micro-interactions
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Rotate spin — for loading indicators */
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-.skeleton-shimmer {
+.spin-slow {
+  animation: spin-slow 3s linear infinite;
+}
+
+/* Bounce subtle — for notification badges */
+@keyframes bounce-subtle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.bounce-subtle {
+  animation: bounce-subtle 2s ease-in-out infinite;
+}
+
+/* Expand on hover — for buttons */
+.hover-expand {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hover-expand:hover {
+  transform: scale(1.04);
+}
+.hover-expand:active {
+  transform: scale(0.97);
+  transition-duration: 0.08s;
+}
+
+/* Shine sweep — button shine effect on hover */
+@keyframes shine-sweep {
+  0% { left: -100%; }
+  100% { left: 200%; }
+}
+
+.hover-shine {
+  position: relative;
+  overflow: hidden;
+}
+.hover-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 30%), transparent);
+  transition: none;
+}
+.hover-shine:hover::after {
+  animation: shine-sweep 0.6s ease-out;
+}
+
+/* Border glow on hover */
+.hover-border-glow {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid oklch(0.91 0.01 0);
+}
+.hover-border-glow:hover {
+  border-color: oklch(0.6 0.22 15 / 50%);
+  box-shadow: 0 0 12px oklch(0.6 0.22 15 / 15%);
+}
+
+.dark .hover-border-glow {
+  border-color: oklch(1 0 0 / 8%);
+}
+.dark .hover-border-glow:hover {
+  border-color: oklch(0.65 0.22 15 / 40%);
+  box-shadow: 0 0 12px oklch(0.65 0.22 15 / 10%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Utility: Rose tint overlays for decorative sections
+   ═══════════════════════════════════════════════════════════════════ */
+.rose-tint-bg {
+  background: linear-gradient(135deg,
+    oklch(0.6 0.22 15 / 4%) 0%,
+    oklch(0.55 0.22 290 / 3%) 50%,
+    oklch(0.75 0.18 80 / 2%) 100%);
+}
+
+.dark .rose-tint-bg {
+  background: linear-gradient(135deg,
+    oklch(0.65 0.22 15 / 6%) 0%,
+    oklch(0.6 0.22 290 / 4%) 50%,
+    oklch(0.78 0.16 80 / 3%) 100%);
+}
+
+/* Top-edge rose accent line */
+.rose-top-line {
+  position: relative;
+}
+.rose-top-line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
   background: linear-gradient(90deg,
-    oklch(0.92 0 0 / 60%) 25%,
-    oklch(0.85 0 0 / 90%) 50%,
-    oklch(0.92 0 0 / 60%) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+    oklch(0.6 0.22 15),
+    oklch(0.55 0.22 290),
+    oklch(0.6 0.18 163));
+  border-radius: 2px;
 }
 
-.dark .skeleton-shimmer {
+.dark .rose-top-line::before {
   background: linear-gradient(90deg,
-    oklch(0.25 0 0 / 60%) 25%,
-    oklch(0.35 0 0 / 90%) 50%,
-    oklch(0.25 0 0 / 60%) 75%);
-  background-size: 200% 100%;
+    oklch(0.65 0.22 15),
+    oklch(0.6 0.22 290),
+    oklch(0.65 0.18 163));
 }
 
-/* Hide scrollbar but keep scrollable */
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+/* ═══════════════════════════════════════════════════════════════════
+   Selection styling — rose highlight
+   ═══════════════════════════════════════════════════════════════════ */
+::selection {
+  background: oklch(0.6 0.22 15 / 25%);
+  color: oklch(0.145 0 0);
+}
+.dark ::selection {
+  background: oklch(0.65 0.22 15 / 30%);
+  color: oklch(0.95 0 0);
+}
 
-/* trigger reload */
+::-moz-selection {
+  background: oklch(0.6 0.22 15 / 25%);
+}
+.dark ::-moz-selection {
+  background: oklch(0.65 0.22 15 / 30%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   Print-friendly overrides
+   ═══════════════════════════════════════════════════════════════════ */
+@media print {
+  .gradient-border::before,
+  .rose-top-line::before,
+  .hover-shine::after {
+    display: none;
+  }
+  .glass-card,
+  .glass-card-strong,
+  .glass-card-rose {
+    backdrop-filter: none;
+    background: white;
+  }
+  .hover-lift:hover {
+    transform: none;
+    box-shadow: none;
+  }
+}

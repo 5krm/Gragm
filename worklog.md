@@ -559,3 +559,228 @@ shared/
 ```
 
 Phase 8 complete. All systems operational, all features verified, lint clean, VLM 9/10.
+
+---
+Task ID: 4
+Agent: frontend-styling-expert
+Task: Improve global CSS styling for MangaGrabber — add professional micro-interactions, utility classes, rose/pink design language, dark mode support.
+
+Work Log:
+- Read worklog.md and current globals.css to understand existing state
+- Completely rewrote globals.css with comprehensive enhancements (~380 lines → ~560 lines)
+- Enhanced color system: replaced neutral grayscale with rose/pink primary (oklch 0.6 0.22 15), emerald (0.6 0.18 163), amber (0.75 0.18 80), violet (0.55 0.22 290) accent colors in both light/dark modes
+- Dark mode: shifted to deeper charcoal (oklch 0.13), brighter rose (oklch 0.65), luminous borders
+- Custom scrollbar: now rose-colored (oklch 0.6 0.22 15 / 25%), thin 6px, rounded 3px, with smooth transition; added Firefox scrollbar-color support
+- Focus-visible: rose accent ring (oklch 0.6 0.22 15 / 60%) with offset 2px, stronger ring on buttons/links with box-shadow halo
+- Page transitions: added 8 animation keyframes + classes (page-enter, page-exit, fade-in/out, slide-up/down, scale-in)
+- .text-gradient: animated rose→violet→amber gradient text with -webkit-background-clip, plus .text-gradient-static variant
+- .gradient-border: enhanced to 2px padding, 4-color gradient (rose→emerald→violet→amber), 300% background-size, added .gradient-border-thin variant
+- .shimmer-bg: rose-tinted shimmer with 5-stop gradient, smoother distribution
+- .hover-lift: added translateY(-3px) scale(1.01), rose-tinted shadow, :active state with translateY(-1px) scale(0.99), plus .hover-lift-soft variant
+- .status-pulse: kept original, added .status-pulse-rose and .status-pulse-emerald color variants
+- .progress-glow: enhanced with dual-layer box-shadow (8px + 20px glow), added .progress-glow-emerald and .progress-glow-amber variants
+- .grid-bg: rose-colored grid lines, added .grid-bg-dense variant (30px spacing)
+- .live-dot: kept original emerald, added .live-dot-rose and .live-dot-amber variants with matching keyframes
+- Glass morphism: enhanced .glass-card (16px blur, saturate 1.4, inset highlight), added .glass-card-strong (24px blur) and .glass-card-rose (rose tint)
+- Added .rose-tint-bg gradient overlay utility
+- Added .rose-top-line decorative accent line
+- Added ::selection styling with rose highlight
+- Added micro-interaction utilities: .spin-slow, .bounce-subtle, .hover-expand, .hover-shine, .hover-border-glow, .float-x
+- Added .glow-ring-emerald variant
+- Added print-friendly @media print overrides (disable decorations, flatten glass)
+- All existing utility classes preserved with enhanced versions
+- No component files modified — only globals.css changed
+
+Files Modified:
+- src/app/globals.css (complete rewrite with ~560 lines of professional CSS)
+
+CSS Utility Classes Added/Enhanced:
+  Core design:
+    :root + .dark — rose/pink primary color system
+    ::selection — rose highlight
+    focus-visible — rose accent ring
+
+  Utilities:
+    .text-gradient / .text-gradient-static
+    .gradient-border / .gradient-border-thin
+    .shimmer-bg (enhanced)
+    .hover-lift / .hover-lift-soft (enhanced with :active)
+    .status-pulse / .status-pulse-rose / .status-pulse-emerald
+    .progress-glow / .progress-glow-emerald / .progress-glow-amber
+    .grid-bg / .grid-bg-dense
+    .live-dot / .live-dot-rose / .live-dot-amber
+    .glass-card / .glass-card-strong / .glass-card-rose
+    .rose-tint-bg / .rose-top-line
+
+  Animations & transitions:
+    .page-enter / .page-exit / .fade-in / .fade-out
+    .slide-up / .slide-down / .scale-in
+    .slide-in-left (new)
+    .spin-slow / .bounce-subtle / .float-x
+    .hover-expand / .hover-shine / .hover-border-glow
+    .glow-ring-emerald
+
+  Scrollbar:
+    ::-webkit-scrollbar (rose-colored, thin, rounded)
+    Firefox scrollbar-color support
+    .custom-scrollbar (rose variant)
+
+  Print:
+    @media print overrides for decorations/glass
+
+---
+Task ID: 5-a
+Agent: downloads-panel-enhancer
+Task: Enhance the downloads-panel.tsx component with significant new features and styling improvements.
+
+Work Log:
+- Read worklog.md to understand previous agents' work (phase-6 main agent, styling/feature enhancements)
+- Read current downloads-panel.tsx (476 lines) to understand structure: flat list view, basic stats, simple download cards, empty state
+- Read supporting files: format.ts, motion.ts, store.ts, types.ts, download-details-dialog.tsx, collapsible.tsx, toggle.tsx
+- Checked dev server log — everything running normally, no errors
+
+Enhancements implemented (all in downloads-panel.tsx, no new files):
+
+1. **Group downloads by manga series** (viewMode toggle: flat/grouped):
+   - Added viewMode state with List/Layers toggle buttons in the header
+   - Created `GroupedView` component that groups items by mangaTitle using useMemo
+   - Each group is a collapsible section (using shadcn Collapsible) with:
+     - Manga title, total chapters count badge, total size, total pages
+     - Cover thumbnail from first item with coverUrl
+     - Animated chevron that rotates on open/close (framer-motion)
+     - "Download all" button (FolderDown icon, opens all file links)
+   - First group auto-opens via lazy useState initializer
+   - Groups sorted by chapter count descending
+   - Show more/less pagination for groups (>5 groups)
+
+2. **Visual stats dashboard** (enhanced from simple grid):
+   - Replaced 2x2 grid with rounded-xl card design, each card has:
+     - Decorative gradient glow circle (absolute positioned, blurred)
+     - Larger icon container with ring-1 border accent
+     - AnimatedCounter component: uses framer-motion useMotionValue + animate to spring numbers from 0→target
+     - SparklineBar component: thin gradient progress bar showing relative proportion (rose/emerald/amber/violet colors)
+     - Better spacing (p-3, gap-3) and visual hierarchy
+   - Stats computed with max values for sparkline proportions
+
+3. **Improved card styling** (DownloadCard component):
+   - More prominent format badge: larger size (17px circle), gradient background (from fmtBadgeColor), solid color circle overlay
+   - Better visual hierarchy: manga title bold + "Ch X" in rose accent on same line, chapter title italic below
+   - Animated hover effect:
+     - Gradient reveal from format accent color (motion.div whileHover)
+     - Secondary bottom-edge gradient glow (from rose-500/20 via emerald-500/10)
+     - Thumbnail ring changes on hover (ring-rose-300/60)
+     - Thumbnail scale-105 on hover
+     - Action buttons with ring-1 borders that change on hover
+   - Per-chapter retry button for failed downloads:
+     - RotateCw icon with amber color scheme
+     - Only shown when status !== 'completed'
+     - whileHover/whileTap scale animations
+     - Opens file download link as retry action
+   - Compact mode for grouped view (smaller sizes)
+
+4. **Pagination / "Show more"**:
+   - MAX_DEFAULT = 10 items shown by default
+   - showAll state toggle
+   - "Show all X downloads" button with ChevronDown at bottom
+   - "Show first 10 only" collapse button when expanded
+   - Same pattern for grouped view (>5 groups)
+   - Smooth opacity animation on expand/collapse buttons
+
+5. **Better empty state** (EmptyLibraryState):
+   - Animated floating icons: 5 icons (FileText, FileArchive, ImageIcon, Zap, Package) floating around central icon
+   - Each icon has different delay, trajectory (x/y offsets), and color (rose/violet/emerald/amber/pink)
+   - Infinite animation loop with easeInOut
+   - Central icon: larger rounded-2xl container with gradient bg and ring
+   - Text with staggered fade-up animations
+   - Decorative blur circles (rose/emerald) in background at 3% opacity
+   - Multi-line hint text for empty state
+
+Design notes:
+- Rose/pink primary maintained, emerald/amber/violet secondary accents
+- Dark mode fully supported throughout (dark: variants on all color classes)
+- All animations use framer-motion with EASE_OUT curve from motion.ts
+- Used existing shadcn/ui components: Collapsible, Badge, Button, Input, ScrollArea, Select, Skeleton, Separator
+- Used @tanstack/react-query for data fetching (unchanged)
+- Used formatBytes, formatDuration, timeAgo from @/lib/format
+- Used fadeUp, staggerContainer, scaleIn, fadeIn, EASE_OUT from @/lib/motion
+
+Lint check: passed with no errors (fixed one initial lint error about setState in useEffect by using lazy initializer for useState)
+Dev server: compiling successfully, no errors in logs
+
+---
+Task ID: 5-b
+Agent: component-enhancer
+Task: Enhance progress-panel.tsx and footer.tsx with advanced features, better visuals, timeline view, ETA calculation, animated stats, progress rings, and improved log feed.
+
+Work Log:
+- Created /api/downloads/stats route.ts — new API endpoint returning totalDownloads, totalPages, totalSize aggregate stats from the Prisma DB for footer display
+- Rewrote progress-panel.tsx with major enhancements:
+  - Added ProgressRing SVG component showing circular progress for the active chapter (both in the overall section and inline in the chapter list)
+  - Added ETA (estimated time remaining) calculation based on average download speed and remaining images (using average page count from completed chapters as fallback for pending chapters)
+  - Stat strip now has 5 columns (Chapters, Images, Elapsed, Speed, ETA) with animated layout transitions via framer-motion
+  - Added violet accent for ETA stat tile
+  - Better visual distinction for chapter states: done rows have emerald tint, failed rows have rose tint, active rows have rose tint, pending rows are neutral
+  - Chapter title text is colored per status (emerald for done, rose for failed, etc.)
+  - Failed chapters now show a prominent "Retry" button with text label (not just icon) — always visible, scales to 100% opacity on hover
+  - Active chapters in the list show a mini progress ring (28px) instead of just the spinning Loader2 icon
+  - Added timeline view toggle button in the header — switches between list and timeline views
+  - Timeline view: vertical line with colored status dots (emerald=done, rose=failed, rose-pulse=active, gray=pending), stagger-animated entries, retry buttons inline for failed
+  - Enhanced LogFeed with:
+    - Level badges (outline badges showing "info", "warn", "error", "success") with color-coded borders
+    - Background tinting per level (amber for warn, rose for error, emerald for success)
+    - Long message collapse/expand: messages > 120 chars auto-truncate with chevron toggle to expand
+  - All animations use framer-motion with EASE_OUT transitions
+- Rewrote footer.tsx with major enhancements:
+  - Added AnimatedLogo component: BookOpenCheck icon with a rotating SVG ring behind it (20s linear infinite rotation)
+  - Added version badge (v1.0) with rose accent outline badge next to the brand name
+  - Added StatsSummary component that fetches /api/downloads/stats every 15s, showing total downloads (rose), total pages (emerald), total size (amber) as mini pill badges
+  - Stats summary uses scaleIn animation variant on mount
+  - Responsive layout: flex-col on mobile → flex-row on sm+, with center alignment on mobile
+  - Added quick links section: GitHub icon link + "back to top" arrow link with border-left separator
+  - Kept all existing tech badges (ShieldCheck, Search, Code2, Cpu, Heart) with same icon/color scheme
+  - Footer uses mt-auto for sticky bottom behavior (already existed in previous version, confirmed preserved)
+- Lint check: passes cleanly with no errors
+- Dev server: running, no errors; /api/downloads/stats returns 200 OK
+
+Files Modified:
+- src/components/manga/progress-panel.tsx (complete rewrite with all enhancements)
+- src/components/manga/footer.tsx (complete rewrite with all enhancements)
+
+Files Created:
+- src/app/api/downloads/stats/route.ts (new API endpoint for aggregate stats)
+---
+Task ID: phase-9
+Agent: main (QA assessment + bug fix + comprehensive styling & feature enhancement)
+Task: Assess current project status, perform QA, fix bugs, improve styling, and add new features.
+
+Work Log:
+- Assessed project status: app functional through Caddy gateway (port 81), downloader service running on port 3003
+- Discovered socket.io "server error" when connecting through port 3000 (Next.js intercepts socket.io requests) — resolved by using Caddy gateway port 81 where routing is correct
+- Found massive duplicate downloads in database (72 entries for 12 chapters) — cleaned to 12 unique entries
+- Cleaned 72 duplicate PDF files from download directory to 12 unique files
+- Enhanced globals.css: Added 13+ utility classes (gradient-border, shimmer-bg, hover-lift, status-pulse, progress-glow, grid-bg, live-dot, text-gradient, glass-card variants), rose-themed custom scrollbars, focus-visible rings, page transitions, micro-interactions (hover-shine, hover-expand, float animations), print overrides
+- Enhanced downloads-panel.tsx: Added flat list/grouped by manga toggle, animated counter stats dashboard with sparkline bars, pagination (show 10 with "Show all X downloads"), per-chapter retry buttons, animated floating icons empty state, enhanced card styling with hover gradient reveal
+- Enhanced progress-panel.tsx: Added per-chapter progress ring (SVG), prominent retry buttons with text + icon, ETA calculation, timeline view toggle, improved log feed with level badges and collapse/expand
+- Enhanced footer.tsx: Added v1.0 version badge, stats summary (fetching /api/downloads/stats), animated SVG logo with rotating ring, back-to-top link, responsive layout
+- Created /api/downloads/stats/route.ts: Returns totalDownloads, totalPages, totalSize from Prisma DB
+- All lint checks pass, dev server running cleanly, no page errors
+- QA verified: Online status ✓, Demo load ✓, Download workflow ✓, Dark/Light mode ✓, Grouped view ✓, Pagination ✓
+
+Stage Summary:
+- Both services running (Next.js:3000, downloader:3003)
+- App works correctly through Caddy gateway at port 81
+- 12 clean downloads in database (no duplicates)
+- Key new features: grouped library view, animated stats dashboard, progress rings, ETA, timeline view, pagination, enhanced CSS micro-interactions
+- Enhanced globals.css with ~560 lines of professional CSS utilities
+
+Unresolved issues / risks:
+- Socket.io only works through Caddy gateway (port 81), not directly via port 3000 — this is the expected architecture but needs awareness
+- No Puppeteer CF bypass module yet (python bypass pattern needs porting)
+- Database can accumulate duplicates if same chapters are downloaded multiple times without dedup logic
+
+Priority recommendations for next phase:
+- Implement Puppeteer/Playwright-based Cloudflare bypass (shared/cfBypass.ts)
+- Add download dedup logic in the downloader service
+- Add MangaDex API integration for cover art and chapter resolution
+- Add cookie jar persistence improvements (auto-save cf_clearance per site)
+- Add per-site profile management (different settings per manga site)
