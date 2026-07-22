@@ -1,0 +1,49 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// A manga entered by the user (history of recently accessed series)
+model Manga {
+  id          String   @id @default(cuid())
+  title       String
+  url         String   @unique
+  coverUrl    String?
+  site        String?
+  chapterCount Int    @default(0)
+  lastAccessed DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  downloads   Download[]
+
+  @@index([lastAccessed])
+}
+
+// A completed chapter download (PDF file on disk)
+model Download {
+  id            String   @id @default(cuid())
+  mangaId       String?
+  mangaTitle    String
+  mangaUrl      String
+  chapterTitle  String
+  chapterNumber Float
+  pdfPath       String
+  fileSizeBytes BigInt  @default(0)
+  imageCount    Int     @default(0)
+  quality       Int     @default(85)
+  durationMs    Int     @default(0)
+  status        String  @default("completed") // completed | failed
+  createdAt     DateTime @default(now())
+
+  manga         Manga?   @relation(fields: [mangaId], references: [id], onDelete: SetNull)
+
+  @@index([mangaId])
+  @@index([createdAt])
+}

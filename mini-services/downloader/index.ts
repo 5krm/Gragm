@@ -1,0 +1,433 @@
+import { createServer } from 'http'
+import { Server } from 'socket.io'
+import path from 'path'
+import fs from 'fs/promises'
+import { existsSync } from 'fs'
+import sharp from 'sharp'
+import { PDFDocument } from 'pdf-lib'
+import { PrismaClient } from '@prisma/client'
+import { getChapterImages, BROWSER_HEADERS } from '../../shared/mangaParser'
+import { getDemoChapterImages } from '../../shared/demoData'
+import type { StartDownloadPayload, DownloadEvent, BypassSession } from '../../shared/types'
+
+const PORT = 3003
+const DOWNLOAD_DIR = path.resolve(process.cwd(), 'download')
+
+const db = new PrismaClient()
+
+const httpServer = createServer()
+const io = new Server(httpServer, {
+  path: '/',
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  pingTimeout: 60000,
+  pingInterval: 25000,
+  maxHttpBufferSize: 5 * 1024 * 1024,
+})
+
+// Ensure the download directory exists.
+await fs.mkdir(DOWNLOAD_DIR, { recursive: true })
+
+interface JobState {
+  cancelled: boolean
+  active: boolean
+}
+
+const jobs = new Map<string, JobState>()
+
+function emit(event: DownloadEvent) {
+  io.emit('download:event', event)
+}
+
+function log(
+  level: 'info' | 'warn' | 'error' | 'success',
+  message: string,
+) {
+  console.log(`[${level}] ${message}`)
+  emit({ type: 'log', level, message })
+}
+
+/** Fetch raw image bytes with browser headers + chapter referer.
+ *  If a BypassSession is supplied (Cloudflare bypass), its cookies + UA are
+ *  reused so the request isn't blocked by Cloudflare again. */
+async function fetchImageBytes(
+  url: string,
+  referer: string,
+  session: BypassSession | undefined,
+  timeoutMs = 20000,
+): Promise<Buffer | null> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const headers: Record<string, string> = {
+      ...BROWSER_HEADERS,
+      Referer: referer,
+      'Sec-Fetch-Site': 'cross-site',
+    }
+    if (session) {
+      if (session.userAgent) headers['User-Agent'] = session.userAgent
+      const cookieStr = session.cookies.map((c) => `${c.name}=${c.value}`).join('; ')
+      if (cookieStr) headers['Cookie'] = cookieStr
+    }
+    const res = await fetch(url, {
+      headers,
+      redirect: 'follow',
+      signal: controller.signal,
+    })
+    if (!res.ok) return null
+    const buf = Buffer.from(await res.arrayBuffer())
+    return buf
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Download + validate a single image.
+ * Mirrors the Python filter: skip images smaller than 500px and nearly-square
+ * images (likely logos / covers).
+ * Returns a JPEG buffer suitable for pdf-lib, or null if filtered / failed.
+ */
+async function processImage(
+  url: string,
+  referer: string,
+  quality: number,
+  session: BypassSession | undefined,
+): Promise<Buffer | null> {
+  const raw = await fetchImageBytes(url, referer, session)
+  if (!raw || raw.length < 1024) return null
+  try {
+    const meta = await sharp(raw).metadata()
+    const width = meta.width || 0
+    const height = meta.height || 0
+    if (width < 500 || height < 500) return null
+    const ratio = height / width
+    if (ratio > 0.85 && ratio < 1.15) return null // nearly square => likely a logo
+
+    // Convert to JPEG (handles webp / png / gif frame) at the requested quality.
+    const jpeg = await sharp(raw, { animated: false })
+      .rotate() // honor EXIF orientation
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer()
+    if (jpeg.length < 1024) return null
+    return jpeg
+  } catch {
+    return null
+  }
+}
+
+/** Run async tasks with a concurrency cap. Returns results preserving order. */
+async function pool<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+  onProgress?: (done: number, failed: number) => void,
+): Promise<(R | null)[]> {
+  const results: (R | null)[] = new Array(items.length).fill(null)
+  let cursor = 0
+  let done = 0
+  let failed = 0
+  const n = Math.max(1, Math.min(limit, items.length))
+
+  async function run(): Promise<void> {
+    while (cursor < items.length) {
+      const i = cursor++
+      try {
+        results[i] = await worker(items[i], i)
+        if (results[i] === null || results[i] === undefined) failed++
+      } catch {
+        results[i] = null
+        failed++
+      }
+      done++
+      onProgress?.(done, failed)
+    }
+  }
+
+  await Promise.all(Array.from({ length: n }, () => run()))
+  return results
+}
+
+function safeFileName(name: string): string {
+  return name
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .replace(/\s+/g, '_')
+    .slice(0, 120)
+    .trim()
+}
+
+async function downloadChapter(
+  payload: StartDownloadPayload,
+  chapter: { url: string; title: string; number: number },
+  index: number,
+  total: number,
+  state: JobState,
+): Promise<{ ok: boolean; downloadId?: string; pdfPath?: string; imageCount?: number }> {
+  if (state.cancelled) return { ok: false }
+
+  log('info', `Chapter ${index + 1}/${total}: "${chapter.title}" — resolving pages…`)
+  let images: string[]
+  try {
+    if (payload.mangaUrl.startsWith('demo://')) {
+      // Demo mode: chapter.url already points at a placeholder image; expand to a few pages.
+      images = getDemoChapterImages(chapter.number, 6)
+    } else {
+      // Reuse the bypass session (cookies + UA) so Cloudflare doesn't block chapter pages.
+      images = await getChapterImages(chapter.url, payload.mangaUrl, payload.session)
+    }
+  } catch (e: any) {
+    log('error', `Failed to read chapter "${chapter.title}": ${e?.message || e}`)
+    emit({
+      type: 'chapter-failed',
+      index,
+      total,
+      chapterTitle: chapter.title,
+      error: e?.message || String(e),
+    })
+    return { ok: false }
+  }
+
+  if (!images.length) {
+    log('warn', `No readable images for "${chapter.title}" (Cloudflare or unsupported layout).`)
+    emit({
+      type: 'chapter-failed',
+      index,
+      total,
+      chapterTitle: chapter.title,
+      error: 'No images found',
+    })
+    return { ok: false }
+  }
+
+  emit({
+    type: 'chapter-start',
+    index,
+    total,
+    chapterTitle: chapter.title,
+    chapterNumber: chapter.number,
+    imageCount: images.length,
+  })
+  log('info', `Downloading ${images.length} pages from "${chapter.title}" (${payload.workers} workers)…`)
+
+  const startedAt = Date.now()
+  const buffers = await pool(
+    images,
+    payload.workers,
+    (url) => processImage(url, chapter.url, payload.quality, payload.session),
+    (doneN, failedN) => {
+      if (state.cancelled) return
+      emit({
+        type: 'image-progress',
+        index,
+        total: images.length,
+        downloaded: doneN,
+        failed: failedN,
+        chapterTitle: chapter.title,
+      })
+    },
+  )
+
+  if (state.cancelled) return { ok: false }
+
+  const valid = buffers.filter((b): b is Buffer => !!b && b.length > 0)
+  if (!valid.length) {
+    log('error', `All image downloads failed for "${chapter.title}".`)
+    emit({
+      type: 'chapter-failed',
+      index,
+      total,
+      chapterTitle: chapter.title,
+      error: 'All downloads failed',
+    })
+    return { ok: false }
+  }
+
+  // Build the PDF.
+  try {
+    const pdf = await PDFDocument.create()
+    pdf.setTitle(`${payload.mangaTitle} - ${chapter.title}`)
+    pdf.setAuthor(payload.mangaTitle)
+    pdf.setCreator('Hybrid Manga Downloader')
+    pdf.setCreationDate(new Date())
+
+    for (const jpeg of valid) {
+      const img = await pdf.embedJpg(jpeg)
+      const page = pdf.addPage([img.width, img.height])
+      page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height })
+    }
+
+    const bytes = await pdf.save()
+    const fileBase = `Chapter_${chapter.number}`
+    const mangaSlug = safeFileName(payload.mangaTitle)
+    const outDir = path.join(DOWNLOAD_DIR, mangaSlug)
+    await fs.mkdir(outDir, { recursive: true })
+    let pdfPath = path.join(outDir, `${fileBase}.pdf`)
+    let counter = 1
+    while (existsSync(pdfPath)) {
+      pdfPath = path.join(outDir, `${fileBase}_${counter}.pdf`)
+      counter++
+    }
+    await fs.writeFile(pdfPath, bytes)
+
+    const durationMs = Date.now() - startedAt
+    const fileSizeBytes = bytes.length
+
+    // Persist a Download record.
+    const mangaRow = await db.manga.findUnique({ where: { url: payload.mangaUrl } })
+    const row = await db.download.create({
+      data: {
+        mangaId: mangaRow?.id ?? null,
+        mangaTitle: payload.mangaTitle,
+        mangaUrl: payload.mangaUrl,
+        chapterTitle: chapter.title,
+        chapterNumber: chapter.number,
+        pdfPath,
+        fileSizeBytes: BigInt(fileSizeBytes),
+        imageCount: valid.length,
+        quality: payload.quality,
+        durationMs,
+        status: 'completed',
+      },
+    })
+
+    const sizeMb = (fileSizeBytes / (1024 * 1024)).toFixed(2)
+    const speed = (valid.length / (durationMs / 1000)).toFixed(1)
+    log('success', `✓ "${chapter.title}" → ${fileBase}.pdf (${sizeMb}MB, ${valid.length} pages, ${speed} img/s)`)
+
+    emit({
+      type: 'chapter-complete',
+      index,
+      total,
+      chapterTitle: chapter.title,
+      chapterNumber: chapter.number,
+      imageCount: valid.length,
+      fileSizeBytes,
+      durationMs,
+      pdfPath,
+      downloadId: row.id,
+    })
+    return { ok: true, downloadId: row.id, pdfPath, imageCount: valid.length }
+  } catch (e: any) {
+    log('error', `PDF creation failed for "${chapter.title}": ${e?.message || e}`)
+    emit({
+      type: 'chapter-failed',
+      index,
+      total,
+      chapterTitle: chapter.title,
+      error: e?.message || String(e),
+    })
+    return { ok: false }
+  }
+}
+
+async function runJob(jobId: string, payload: StartDownloadPayload) {
+  const state: JobState = { cancelled: false, active: true }
+  jobs.set(jobId, state)
+
+  const chapters = payload.chapters
+  const total = chapters.length
+  emit({ type: 'queue', total })
+  log('info', `🚀 Starting download: "${payload.mangaTitle}" — ${total} chapter(s), quality=${payload.quality}, workers=${payload.workers}`)
+
+  // Announce the bypass session so the user sees it in the live log.
+  if (payload.session) {
+    const cookieCount = payload.session.cookies?.length || 0
+    const hasCf = payload.session.cookies?.some((c) => c.name === 'cf_clearance')
+    if (cookieCount > 0) {
+      emit({
+        type: 'bypass',
+        stage: 'reusing',
+        message: hasCf
+          ? `Reusing Cloudflare bypass session (${cookieCount} cookies, cf_clearance ✓) — fast HTTP enabled.`
+          : `Reusing browser session (${cookieCount} cookies, UA=${payload.session.userAgent.slice(0, 40)}…).`,
+      })
+      log('info', hasCf
+        ? `🔐 Bypass session active: ${cookieCount} cookies incl. cf_clearance. Downloads will use fast HTTP.`
+        : `🔐 Bypass session active: ${cookieCount} cookies.`)
+    }
+  }
+
+  const startedAt = Date.now()
+  let success = 0
+  let failed = 0
+  let totalImages = 0
+
+  for (let i = 0; i < total; i++) {
+    if (state.cancelled) {
+      log('warn', 'Download cancelled by user.')
+      break
+    }
+    const res = await downloadChapter(payload, chapters[i], i, total, state)
+    if (res.ok) {
+      success++
+      // Track total images processed (returned from downloadChapter).
+      if (res.imageCount) totalImages += res.imageCount
+    } else {
+      failed++
+    }
+  }
+
+  const durationMs = Date.now() - startedAt
+  const avgSpeed = durationMs > 0 ? totalImages / (durationMs / 1000) : 0
+  emit({
+    type: 'complete',
+    total,
+    success,
+    failed,
+    durationMs,
+    totalImages,
+    avgSpeed,
+  })
+  log(
+    success ? 'success' : 'error',
+    `🏁 Finished: ${success} ok / ${failed} failed in ${(durationMs / 1000).toFixed(1)}s`,
+  )
+
+  state.active = false
+  jobs.delete(jobId)
+}
+
+io.on('connection', (socket) => {
+  console.log(`[downloader] client connected: ${socket.id}`)
+
+  socket.on('start-download', (payload: StartDownloadPayload) => {
+    const jobId = socket.id + ':' + Date.now()
+    if (!payload?.mangaUrl || !Array.isArray(payload.chapters) || !payload.chapters.length) {
+      emit({ type: 'log', level: 'error', message: 'Invalid download payload.' })
+      return
+    }
+    runJob(jobId, payload).catch((e) => {
+      log('error', `Job crashed: ${e?.message || e}`)
+    })
+    socket.emit('download:accepted', { jobId })
+  })
+
+  socket.on('cancel-download', () => {
+    for (const [, state] of jobs) {
+      state.cancelled = true
+    }
+    log('warn', 'Cancel requested — will stop after the current image batch.')
+  })
+
+  // Lightweight ping so the UI can confirm the service is alive.
+  socket.on('ping-service', () => {
+    socket.emit('pong-service', { ok: true, t: Date.now() })
+  })
+
+  socket.on('disconnect', () => {
+    console.log(`[downloader] client disconnected: ${socket.id}`)
+  })
+})
+
+httpServer.listen(PORT, () => {
+  console.log(`[downloader] socket.io service listening on port ${PORT}`)
+})
+
+process.on('SIGTERM', () => {
+  httpServer.close(() => process.exit(0))
+})
+process.on('SIGINT', () => {
+  httpServer.close(() => process.exit(0))
+})
