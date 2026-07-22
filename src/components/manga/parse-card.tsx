@@ -261,14 +261,16 @@ export function ParseCard() {
           onKeyDown={(e) => {
             if (e.key === 'Enter') onParse()
           }}
+          data-action="url-input"
           placeholder="https://your-manga-site.com/series/title"
-          className="h-11 flex-1 border-border/50 bg-rose-50/30 dark:bg-rose-950/30 text-sm focus-visible:ring-rose-400"
+          className="h-11 flex-1 border-border/50 bg-gradient-to-r from-rose-50/30 to-pink-50/20 dark:from-rose-950/30 dark:to-pink-950/20 text-sm focus-visible:ring-rose-400 focus-visible:bg-background transition-colors"
         />
         <MotionButton
           onClick={onParse}
           disabled={parsing || !url.trim()}
+          data-action="parse"
           {...buttonHover}
-          className="h-11 gap-2 bg-rose-600 dark:bg-rose-500 px-5 text-sm font-semibold hover:bg-rose-700 dark:hover:bg-rose-600"
+          className="h-11 gap-2 bg-gradient-to-r from-rose-600 to-pink-600 dark:from-rose-500 dark:to-pink-500 px-5 text-sm font-semibold hover:from-rose-700 hover:to-pink-700 dark:hover:from-rose-600 dark:hover:to-pink-600 shadow-sm shadow-rose-500/20 dark:shadow-rose-500/10"
         >
           {parsing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
           {parsing ? (bypassing ? 'Bypassing…' : 'Parsing…') : 'Parse'}

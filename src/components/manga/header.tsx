@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor } from 'lucide-react'
+import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
 import { useTheme } from 'next-themes'
@@ -12,6 +12,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 
 export function Header() {
   const connected = useDownloadStore((s) => s.connected)
@@ -43,35 +49,67 @@ export function Header() {
               Manga<span className="text-rose-600 dark:text-rose-400">Grabber</span>
             </h1>
             <p className="hidden text-[11px] font-medium text-muted-foreground sm:block">
-              Hybrid Fast Downloader · Cloudflare-aware · PDF export
+              Hybrid Fast Downloader · Cloudflare-aware · PDF · CBZ · ZIP
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition-colors ${
-              connected && serviceOk
-                ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-800'
-                : 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:ring-rose-800'
-            }`}
-          >
-            {connected && serviceOk ? (
-              <>
-                <motion.span
-                  aria-hidden
-                  animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
-                  transition={{ duration: 1.6, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 }}
-                  className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
-                />
-                <Wifi className="h-3.5 w-3.5" />
-              </>
-            ) : (
-              <WifiOff className="h-3.5 w-3.5" />
-            )}
-            {connected && serviceOk ? 'Downloader online' : 'Service offline'}
-          </span>
+          {/* Service status */}
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition-colors ${
+                    connected && serviceOk
+                      ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-800'
+                      : 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:ring-rose-800'
+                  }`}
+                >
+                  {connected && serviceOk ? (
+                    <>
+                      <motion.span
+                        aria-hidden
+                        animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
+                        transition={{ duration: 1.6, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 }}
+                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
+                      />
+                      <Wifi className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <WifiOff className="h-3.5 w-3.5" />
+                  )}
+                  {connected && serviceOk ? 'Online' : 'Offline'}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">
+                {connected && serviceOk
+                  ? 'Downloader service connected via WebSocket'
+                  : 'Downloader service not reachable — downloads will not work'}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
 
+          {/* Keyboard shortcuts hint */}
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="hidden inline-flex items-center gap-1 rounded-md bg-muted/50 px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+                  <Keyboard className="h-3 w-3" />
+                  Ctrl+Enter · Ctrl+D
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs max-w-[200px]">
+                <div className="space-y-1">
+                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+Enter</kbd> — Parse URL</div>
+                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+D</kbd> — Start download</div>
+                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Esc</kbd> — Clear input</div>
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
+          {/* Theme toggle */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-accent">

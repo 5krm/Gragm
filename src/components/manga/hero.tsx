@@ -1,6 +1,6 @@
 'use client'
 
-import { Zap, ShieldCheck, Layers, Gauge } from 'lucide-react'
+import { Zap, ShieldCheck, Layers, Gauge, BookOpen, Globe, FileArchive, Cpu } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { fadeUp, staggerContainer } from '@/lib/motion'
 
@@ -10,25 +10,35 @@ const FEATURES = [
     title: 'Parallel image fetching',
     desc: 'Up to 200 concurrent downloads per chapter with smart filtering.',
     color: 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-950/50',
+    accent: 'from-rose-500/20 to-rose-500/0',
   },
   {
     icon: ShieldCheck,
     title: 'Cloudflare-aware parser',
     desc: 'Detects JS-preloaded image arrays and standard reading containers.',
     color: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/50',
+    accent: 'from-emerald-500/20 to-emerald-500/0',
   },
   {
     icon: Layers,
     title: 'Batch chapter queues',
     desc: 'Pick a range or specific chapters; track each one in real time.',
     color: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/50',
+    accent: 'from-amber-500/20 to-amber-500/0',
   },
   {
     icon: Gauge,
     title: 'Quality + speed controls',
-    desc: 'Tune JPEG quality and concurrency to match the source site.',
+    desc: 'Tune JPEG quality, concurrency, and output format to match the source.',
     color: 'text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-950/50',
+    accent: 'from-violet-500/20 to-violet-500/0',
   },
+]
+
+const SUPPORTED_FORMATS = [
+  { icon: BookOpen, label: 'PDF', desc: 'Portable document' },
+  { icon: FileArchive, label: 'CBZ', desc: 'Comic book archive' },
+  { icon: Globe, label: 'ZIP', desc: 'Standard archive' },
 ]
 
 export function Hero() {
@@ -37,29 +47,14 @@ export function Hero() {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-rose-50 via-background to-pink-50 shadow-sm dark:from-background dark:via-card dark:to-card"
+      className="gradient-border relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-rose-50 via-background to-pink-50 shadow-sm dark:from-background dark:via-card dark:to-card"
     >
-      {/* Soft gradient glow border — a thin gradient ring layered above the card edge */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-rose-300/30 dark:ring-rose-500/20"
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(244,63,94,0.10), rgba(236,72,153,0.04) 45%, rgba(139,92,246,0.08))',
-          maskImage:
-            'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-          WebkitMaskImage:
-            'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
-          WebkitMaskComposite: 'xor',
-          maskComposite: 'exclude',
-          padding: '1px',
-        }}
-      />
-      {/* Decorative blurs — adapt to dark mode */}
+      {/* Decorative blurs */}
       <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-rose-200/40 blur-3xl dark:bg-rose-500/10" />
       <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-pink-200/40 blur-3xl dark:bg-pink-500/10" />
+      <div className="absolute -left-12 top-1/2 h-32 w-32 rounded-full bg-violet-200/30 blur-3xl dark:bg-violet-500/8" />
 
-      <div className="relative p-6">
+      <div className="relative p-6 sm:p-8">
         <motion.span
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -72,13 +67,14 @@ export function Hero() {
             transition={{ duration: 1.8, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.4 }}
             className="h-1.5 w-1.5 rounded-full bg-rose-500 dark:bg-rose-400"
           />
+          <Cpu className="h-3 w-3" />
           Hybrid Fast Downloader
         </motion.span>
         <motion.h2
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.05 }}
-          className="mt-3 text-2xl font-black tracking-tight text-foreground sm:text-3xl"
+          className="mt-3 text-2xl font-black tracking-tight text-foreground sm:text-3xl lg:text-4xl"
         >
           Paste a manga URL.{' '}
           <span className="bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent dark:from-rose-400 dark:to-pink-400">
@@ -89,11 +85,28 @@ export function Hero() {
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.1 }}
-          className="mt-2 max-w-2xl text-sm text-muted-foreground"
+          className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base"
         >
           A clean web UI for your hybrid downloader — parse the series page, pick chapters, and
-          watch live progress as pages are fetched, filtered and packed into downloadable PDFs.
+          watch live progress as pages are fetched, filtered and packed into downloadable files.
         </motion.p>
+
+        {/* Format pills */}
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: 0.12 }}
+          className="mt-3 flex items-center gap-2"
+        >
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">Export:</span>
+          {SUPPORTED_FORMATS.map((f) => (
+            <span key={f.label} className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-2 py-0.5 text-[11px] font-semibold text-foreground">
+              <f.icon className="h-3 w-3 text-muted-foreground" />
+              {f.label}
+              <span className="text-muted-foreground">{f.desc}</span>
+            </span>
+          ))}
+        </motion.div>
 
         <motion.div
           variants={staggerContainer(0.07, 0.12)}
@@ -108,11 +121,13 @@ export function Hero() {
               whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
               className="group rounded-xl border border-border/40 bg-card/70 p-3 backdrop-blur transition-all hover:border-border hover:bg-card hover:shadow-sm"
             >
-              <div className={`grid h-8 w-8 place-items-center rounded-lg ${f.color} transition-transform group-hover:scale-110`}>
-                <f.icon className="h-4 w-4" />
+              <div className="flex items-center gap-2">
+                <div className={`grid h-8 w-8 place-items-center rounded-lg ${f.color} transition-transform group-hover:scale-110`}>
+                  <f.icon className="h-4 w-4" />
+                </div>
+                <h3 className="text-xs font-bold text-foreground">{f.title}</h3>
               </div>
-              <h3 className="mt-2 text-xs font-bold text-foreground">{f.title}</h3>
-              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{f.desc}</p>
+              <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">{f.desc}</p>
             </motion.div>
           ))}
         </motion.div>

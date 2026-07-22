@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CheckCheck, Square, SquareDashed, ListChecks, ArrowRightLeft } from 'lucide-react'
+import { CheckCheck, Square, SquareDashed, ListChecks, ArrowRightLeft, BookOpen } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,7 +25,6 @@ export function ChapterSelector() {
   if (!manga) return null
 
   const chosen = selectedChapters(manga, selected)
-  const totalImages = chosen.length // chapter-level only here
   const applyRange = () => {
     const a = parseFloat(rangeStart)
     const b = parseFloat(rangeEnd)
@@ -60,28 +59,35 @@ export function ChapterSelector() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2 border-b border-border/50 bg-rose-50/40 dark:bg-rose-950/20 p-3">
-        <div className="flex flex-col gap-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">From</Label>
-          <Input
-            value={rangeStart}
-            onChange={(e) => setRangeStart(e.target.value)}
-            placeholder="1"
-            className="h-8 w-24 text-xs"
-          />
+      {/* Manga title + settings badges */}
+      <div className="flex flex-wrap items-end gap-2 border-b border-border/50 bg-gradient-to-r from-rose-50/40 to-pink-50/30 dark:from-rose-950/20 dark:to-pink-950/10 p-3">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-foreground min-w-0 flex-1">
+          <BookOpen className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
+          <span className="truncate">{manga.title}</span>
         </div>
-        <div className="flex flex-col gap-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">To</Label>
-          <Input
-            value={rangeEnd}
-            onChange={(e) => setRangeEnd(e.target.value)}
-            placeholder="50"
-            className="h-8 w-24 text-xs"
-          />
+        <div className="flex items-center gap-1.5">
+          <div className="flex flex-col gap-1">
+            <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">From</Label>
+            <Input
+              value={rangeStart}
+              onChange={(e) => setRangeStart(e.target.value)}
+              placeholder="1"
+              className="h-8 w-24 text-xs"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">To</Label>
+            <Input
+              value={rangeEnd}
+              onChange={(e) => setRangeEnd(e.target.value)}
+              placeholder="50"
+              className="h-8 w-24 text-xs"
+            />
+          </div>
+          <Button size="sm" className="h-8 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600" onClick={applyRange}>
+            Select range
+          </Button>
         </div>
-        <Button size="sm" className="h-8 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600" onClick={applyRange}>
-          Select range
-        </Button>
         <div className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground">
           <Badge variant="outline" className="border-rose-200 dark:border-rose-800 bg-card text-rose-700 dark:text-rose-400">
             q={settings.quality}
@@ -111,8 +117,8 @@ export function ChapterSelector() {
                     type="button"
                     onClick={() => toggle(c.number)}
                     whileTap={{ scale: 0.99 }}
-                    className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                      isSel ? 'bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-50 dark:hover:bg-rose-950/30' : 'hover:bg-accent/50'
+                    className={`group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                      isSel ? 'bg-gradient-to-r from-rose-50/70 to-pink-50/30 dark:from-rose-950/30 dark:to-pink-950/10 hover:bg-rose-50 dark:hover:bg-rose-950/30' : 'hover:bg-accent/50'
                     }`}
                   >
                     <motion.span
@@ -121,19 +127,19 @@ export function ChapterSelector() {
                       className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-all ${
                         isSel
                           ? 'border-rose-500 bg-rose-500 dark:bg-rose-600 text-white'
-                          : 'border-border bg-card text-transparent'
+                          : 'border-border bg-card text-transparent group-hover:border-rose-300 dark:group-hover:border-rose-700'
                       }`}
                     >
                       <CheckCheck className="h-3 w-3" />
                     </motion.span>
-                    <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-muted text-[11px] font-bold text-muted-foreground">
+                    <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-gradient-to-br from-muted to-muted/80 text-[11px] font-bold text-muted-foreground tabular-nums">
                       {c.number || '?'}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-foreground">
+                      <span className="block truncate text-xs font-semibold text-foreground group-hover:text-rose-700 dark:group-hover:text-rose-400 transition-colors">
                         {c.title}
                       </span>
-                      <span className="block truncate text-[10px] text-muted-foreground">{c.url}</span>
+                      <span className="block truncate text-[10px] text-muted-foreground/60">{c.url}</span>
                     </span>
                     <AnimatePresence>
                       {isSel && (
@@ -145,7 +151,7 @@ export function ChapterSelector() {
                           variants={scaleIn}
                           className="shrink-0"
                         >
-                          <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400">queued</Badge>
+                          <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800">queued</Badge>
                         </motion.span>
                       )}
                     </AnimatePresence>

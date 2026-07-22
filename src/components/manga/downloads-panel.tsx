@@ -10,6 +10,10 @@ import {
   HardDriveDownload,
   RefreshCw,
   Search,
+  BarChart3,
+  TrendingUp,
+  Clock,
+  FileCheck2,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -17,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Separator } from '@/components/ui/separator'
 import {
   Select,
   SelectContent,
@@ -26,6 +31,7 @@ import {
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
+import { fadeUp, staggerContainer } from '@/lib/motion'
 import type { DownloadItem } from '@shared/types'
 import { useMemo, useState } from 'react'
 
@@ -63,11 +69,18 @@ export function DownloadsPanel() {
 
   const items = data?.items ?? []
   const totalSize = items.reduce((s, d) => s + Number(d.fileSizeBytes || 0), 0)
+  const totalPages = items.reduce((s, d) => s + Number(d.imageCount || 0), 0)
+  const avgDuration = items.length
+    ? items.reduce((s, d) => s + Number(d.durationMs || 0), 0) / items.length
+    : 0
+  const avgSpeed = items.length
+    ? items.reduce((s, d) => s + (Number(d.imageCount || 0) / (Number(d.durationMs || 1) / 1000)), 0) / items.length
+    : 0
 
   // Unique manga titles for filter dropdown
   const mangaTitles = Array.from(new Set(items.map((d) => d.mangaTitle))).sort()
 
-  // Filtered + sorted items (computed inline)
+  // Filtered + sorted items
   let filteredItems = items
   if (search.trim()) {
     const q = search.toLowerCase()
@@ -133,6 +146,53 @@ export function DownloadsPanel() {
         </div>
       </div>
 
+      {/* Stats dashboard */}
+      {items.length > 0 && (
+        <motion.div
+          variants={staggerContainer(0.04, 0.02)}
+          initial="hidden"
+          animate="visible"
+          className="grid grid-cols-2 gap-px border-b border-border/40 bg-border/30"
+        >
+          <motion.div variants={fadeUp} className="flex items-center gap-2 bg-card p-2.5">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+              <BarChart3 className="h-3 w-3" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">Total size</div>
+              <div className="text-xs font-bold text-foreground truncate">{formatBytes(totalSize)}</div>
+            </div>
+          </motion.div>
+          <motion.div variants={fadeUp} className="flex items-center gap-2 bg-card p-2.5">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+              <FileCheck2 className="h-3 w-3" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">Pages</div>
+              <div className="text-xs font-bold text-foreground truncate">{totalPages.toLocaleString()}</div>
+            </div>
+          </motion.div>
+          <motion.div variants={fadeUp} className="flex items-center gap-2 bg-card p-2.5">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
+              <Clock className="h-3 w-3" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">Avg time</div>
+              <div className="text-xs font-bold text-foreground truncate">{formatDuration(avgDuration)}</div>
+            </div>
+          </motion.div>
+          <motion.div variants={fadeUp} className="flex items-center gap-2 bg-card p-2.5">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400">
+              <TrendingUp className="h-3 w-3" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">Avg speed</div>
+              <div className="text-xs font-bold text-foreground truncate">{avgSpeed > 0 ? `${avgSpeed.toFixed(1)} img/s` : '—'}</div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+
       {/* Search & Filter bar */}
       {items.length > 3 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-muted/30 p-3">
@@ -180,99 +240,128 @@ export function DownloadsPanel() {
               ))}
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              <FileText className="mx-auto mb-2 h-6 w-6 text-muted-foreground/30" />
-              {search ? 'No results match your search.' : 'No downloads yet. Completed chapters will land here.'}
-            </div>
+            <EmptyLibraryState hasSearch={search.trim().length > 0} />
           ) : (
             <motion.ul
               layout
               className="divide-y divide-border/10"
             >
               <AnimatePresence initial={false}>
-                {filteredItems.map((d) => {
-                  const fmt = d.format || 'pdf'
-                  const fmtIcon =
-                    fmt === 'cbz' ? (
-                      <FileArchive className="h-4 w-4" />
-                    ) : fmt === 'zip' ? (
-                      <Package className="h-4 w-4" />
-                    ) : (
-                      <FileText className="h-4 w-4" />
-                    )
-                  const fmtColor =
-                    fmt === 'cbz'
-                      ? 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400'
-                      : fmt === 'zip'
-                        ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
-                        : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
-                  const fmtBadge =
-                    fmt === 'cbz'
-                      ? 'border-violet-200 text-violet-600 dark:border-violet-800 dark:text-violet-400'
-                      : fmt === 'zip'
-                        ? 'border-amber-200 text-amber-600 dark:border-amber-800 dark:text-amber-400'
-                        : 'border-rose-200 text-rose-600 dark:border-rose-800 dark:text-rose-400'
-                  return (
-                    <motion.li
-                      key={d.id}
-                      layout
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.96 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-                      className="group flex items-center gap-3 p-3 transition-colors hover:bg-accent/50"
-                    >
-                      <div className={`grid h-10 w-9 shrink-0 place-items-center rounded-md ${fmtColor}`}>
-                        {fmtIcon}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-foreground">
-                          {d.mangaTitle}{' '}
-                          <span className="text-muted-foreground">· Ch {d.chapterNumber}</span>
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
-                          <span className="font-medium text-foreground">
-                            {formatBytes(d.fileSizeBytes)}
-                          </span>
-                          <span>· {d.imageCount} pages</span>
-                          <span>· q{d.quality}</span>
-                          <span>· {formatDuration(d.durationMs)}</span>
-                          <span>· {timeAgo(d.createdAt)}</span>
-                          <Badge variant="outline" className={`text-[9px] uppercase ${fmtBadge}`}>
-                            {fmt}
-                          </Badge>
-                          {d.status !== 'completed' && (
-                            <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600 dark:border-rose-800 dark:text-rose-400">
-                              {d.status}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <a
-                          href={`/api/downloads/${d.id}/file`}
-                          className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800"
-                          title={`Download ${fmt.toUpperCase()}`}
-                        >
-                          <DownloadIcon className="h-3.5 w-3.5" />
-                        </a>
-                        <button
-                          onClick={() => removeOne.mutate(d.id)}
-                          className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-100"
-                          title="Delete"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </motion.li>
-                  )
-                })}
+                {filteredItems.map((d) => (
+                  <DownloadCard
+                    key={d.id}
+                    d={d}
+                    onDelete={() => removeOne.mutate(d.id)}
+                  />
+                ))}
               </AnimatePresence>
             </motion.ul>
           )}
         </div>
       </ScrollArea>
+    </div>
+  )
+}
+
+function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }) {
+  const fmt = d.format || 'pdf'
+  const fmtIcon =
+    fmt === 'cbz' ? <FileArchive className="h-4 w-4" /> :
+    fmt === 'zip' ? <Package className="h-4 w-4" /> :
+    <FileText className="h-4 w-4" />
+  const fmtColor =
+    fmt === 'cbz'
+      ? 'bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400'
+      : fmt === 'zip'
+        ? 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
+        : 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
+  const fmtBadge =
+    fmt === 'cbz'
+      ? 'border-violet-200 text-violet-600 dark:border-violet-800 dark:text-violet-400'
+      : fmt === 'zip'
+        ? 'border-amber-200 text-amber-600 dark:border-amber-800 dark:text-amber-400'
+        : 'border-rose-200 text-rose-600 dark:border-rose-800 dark:text-rose-400'
+  const fmtAccent =
+    fmt === 'cbz'
+      ? 'from-violet-500/10 to-transparent'
+      : fmt === 'zip'
+        ? 'from-amber-500/10 to-transparent'
+        : 'from-rose-500/10 to-transparent'
+
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
+      className="group relative overflow-hidden"
+    >
+      {/* Subtle accent gradient on hover */}
+      <div className={`absolute inset-0 bg-gradient-to-r ${fmtAccent} opacity-0 transition-opacity group-hover:opacity-100`} />
+      <div className="relative flex items-center gap-3 p-3 transition-colors group-hover:bg-accent/30">
+        <div className={`grid h-10 w-9 shrink-0 place-items-center rounded-md ${fmtColor}`}>
+          {fmtIcon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-xs font-semibold text-foreground">
+            {d.mangaTitle}{' '}
+            <span className="text-muted-foreground">· Ch {d.chapterNumber}</span>
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {formatBytes(d.fileSizeBytes)}
+            </span>
+            <span>· {d.imageCount} pages</span>
+            <span>· q{d.quality}</span>
+            <span>· {formatDuration(d.durationMs)}</span>
+            <span>· {timeAgo(d.createdAt)}</span>
+            <Badge variant="outline" className={`text-[9px] uppercase ${fmtBadge}`}>
+              {fmt}
+            </Badge>
+            {d.status !== 'completed' && (
+              <Badge variant="outline" className="border-rose-200 text-[9px] text-rose-600 dark:border-rose-800 dark:text-rose-400">
+                {d.status}
+              </Badge>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <a
+            href={`/api/downloads/${d.id}/file`}
+            className="grid h-8 w-8 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800"
+            title={`Download ${fmt.toUpperCase()}`}
+          >
+            <DownloadIcon className="h-3.5 w-3.5" />
+          </a>
+          <button
+            onClick={onDelete}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-100"
+            title="Delete"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </motion.li>
+  )
+}
+
+function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
+  return (
+    <div className="p-8 text-center">
+      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-muted/50 text-muted-foreground/40">
+        <FileText className="h-6 w-6" />
+      </div>
+      <p className="text-xs font-medium text-muted-foreground">
+        {hasSearch ? 'No results match your search.' : 'No downloads yet'}
+      </p>
+      {!hasSearch && (
+        <p className="mt-1 text-[11px] text-muted-foreground/70">
+          Completed chapter downloads will appear here with format badges and size info.
+        </p>
+      )}
     </div>
   )
 }

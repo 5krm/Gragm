@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { History, Trash2, ExternalLink, ImageOff, Clock } from 'lucide-react'
+import { History, Trash2, ExternalLink, ImageOff, Clock, BookOpen, ArrowRight } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { useSession } from '@/lib/session'
 import { timeAgo } from '@/lib/format'
+import { fadeUp } from '@/lib/motion'
 import type { MangaHistoryItem } from '@shared/types'
 
 export function HistoryPanel() {
@@ -100,10 +101,7 @@ export function HistoryPanel() {
               ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="p-6 text-center text-xs text-muted-foreground">
-              <ImageOff className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-              No history yet. Parsed manga will appear here.
-            </div>
+            <EmptyHistoryState />
           ) : (
             <motion.ul layout className="divide-y divide-border/50">
               <AnimatePresence initial={false}>
@@ -116,62 +114,69 @@ export function HistoryPanel() {
                     exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                     whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-                    className="group flex items-start gap-3 p-3 hover:bg-accent/50"
+                    className="group relative overflow-hidden"
                   >
-                    <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
-                      {m.coverUrl ? (
-                        <img
-                          src={m.coverUrl}
-                          alt={m.title}
-                          className="h-full w-full object-cover"
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="grid h-full w-full place-items-center text-muted-foreground">
-                          <ImageOff className="h-4 w-4" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <button
-                        onClick={() => reload(m)}
-                        className="block w-full text-left text-xs font-bold text-foreground hover:text-rose-700 dark:hover:text-rose-400"
-                      >
-                        <span className="line-clamp-1">{m.title}</span>
-                      </button>
-                      <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Clock className="h-2.5 w-2.5" />
-                        {timeAgo(m.lastAccessed)}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1">
-                        <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[9px] text-rose-600 dark:text-rose-400">
-                          {m.chapterCount} ch
-                        </Badge>
-                        {m.site && (
-                          <Badge variant="outline" className="border-border text-[9px] text-muted-foreground">
-                            {m.site}
-                          </Badge>
+                    {/* Hover gradient */}
+                    <div className="absolute inset-0 bg-gradient-to-r from-rose-500/8 to-transparent opacity-0 transition-opacity group-hover:opacity-100 dark:from-rose-500/5" />
+                    <div className="relative flex items-start gap-3 p-3 hover:bg-accent/50">
+                      {/* Cover thumbnail */}
+                      <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-rose-100 to-muted dark:from-rose-950/30 dark:to-muted">
+                        {m.coverUrl ? (
+                          <img
+                            src={m.coverUrl}
+                            alt={m.title}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="grid h-full w-full place-items-center text-muted-foreground">
+                            <ImageOff className="h-4 w-4" />
+                          </div>
                         )}
                       </div>
-                    </div>
-                    <div className="flex shrink-0 flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <a
-                        href={m.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-                        title="Open source"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
-                      <button
-                        onClick={() => removeOne.mutate(m.id)}
-                        className="rounded-md p-1 text-muted-foreground hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400"
-                        title="Remove"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          onClick={() => reload(m)}
+                          className="block w-full text-left text-xs font-bold text-foreground hover:text-rose-700 dark:hover:text-rose-400 transition-colors"
+                        >
+                          <span className="line-clamp-1">{m.title}</span>
+                        </button>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                          <Clock className="h-2.5 w-2.5" />
+                          <span>{timeAgo(m.lastAccessed)}</span>
+                          {m.site && (
+                            <Badge variant="outline" className="border-border text-[9px] text-muted-foreground ml-1">
+                              {m.site}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[9px] text-rose-600 dark:text-rose-400">
+                            <BookOpen className="h-2.5 w-2.5 mr-0.5" />
+                            {m.chapterCount} ch
+                          </Badge>
+                          <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/40 transition-transform group-hover:translate-x-0.5 group-hover:text-rose-500 dark:group-hover:text-rose-400" />
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                        <a
+                          href={m.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          title="Open source"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                        <button
+                          onClick={() => removeOne.mutate(m.id)}
+                          className="rounded-md p-1 text-muted-foreground hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400"
+                          title="Remove"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </motion.li>
                 ))}
@@ -180,6 +185,20 @@ export function HistoryPanel() {
           )}
         </div>
       </ScrollArea>
+    </div>
+  )
+}
+
+function EmptyHistoryState() {
+  return (
+    <div className="p-8 text-center">
+      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-muted/50 text-muted-foreground/40">
+        <History className="h-6 w-6" />
+      </div>
+      <p className="text-xs font-medium text-muted-foreground">No history yet</p>
+      <p className="mt-1 text-[11px] text-muted-foreground/70">
+        Parsed manga will appear here with cover thumbnails and chapter counts.
+      </p>
     </div>
   )
 }

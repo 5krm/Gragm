@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useCallback } from 'react'
 import { Header } from '@/components/manga/header'
 import { Hero } from '@/components/manga/hero'
 import { ParseCard } from '@/components/manga/parse-card'
@@ -9,11 +10,64 @@ import { HistoryPanel } from '@/components/manga/history-panel'
 import { DownloadsPanel } from '@/components/manga/downloads-panel'
 import { Footer } from '@/components/manga/footer'
 import { useSession } from '@/lib/session'
+import { useDownloadStore } from '@/lib/store'
 import { motion } from 'framer-motion'
 import { staggerContainer, fadeUp } from '@/lib/motion'
+import { BookOpen, ArrowDown, Keyboard } from 'lucide-react'
 
 export default function HomePage() {
   const manga = useSession((s) => s.manga)
+  const url = useSession((s) => s.url)
+  const parsing = useSession((s) => s.parsing)
+  const selected = useSession((s) => s.selected)
+  const connected = useDownloadStore((s) => s.connected)
+  const isDownloading = useDownloadStore((s) => s.isDownloading)
+  const startDownload = useDownloadStore((s) => s.startDownload)
+  const settings = useSession((s) => s.settings)
+
+  // Keyboard shortcuts
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    // Ctrl+Enter → Parse (if URL is set)
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault()
+      // Trigger parse via the parse card's internal mechanism
+      const parseBtn = document.querySelector('[data-action="parse"]') as HTMLButtonElement
+      if (parseBtn && !parseBtn.disabled) parseBtn.click()
+    }
+    // Ctrl+D → Start download (if manga loaded and not already downloading)
+    if (e.ctrlKey && e.key === 'd') {
+      e.preventDefault()
+      if (manga && selected.size > 0 && connected && !isDownloading) {
+        const list = manga.chapters
+          .filter((c) => selected.has(c.number))
+          .sort((a, b) => a.number - b.number)
+        if (list.length) {
+          startDownload({
+            mangaUrl: manga.url,
+            mangaTitle: manga.title,
+            chapters: list.map((c) => ({ url: c.url, title: c.title, number: c.number })),
+            quality: settings.quality,
+            workers: settings.workers,
+            format: settings.format,
+            session: (manga as any).session,
+          })
+        }
+      }
+    }
+    // Escape → Clear URL input
+    if (e.key === 'Escape') {
+      const urlInput = document.querySelector('[data-action="url-input"]') as HTMLInputElement
+      if (urlInput && document.activeElement === urlInput) {
+        urlInput.value = ''
+        urlInput.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    }
+  }, [manga, selected, connected, isDownloading, startDownload, settings])
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleKeyDown])
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-background dark:to-background">
@@ -56,27 +110,32 @@ export default function HomePage() {
 
 function EmptyChapterCard() {
   return (
-    <div className="rounded-2xl border border-dashed border-border/60 bg-card/60 p-10 text-center">
-      <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50 dark:text-rose-400">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
-        </svg>
+    <div className="gradient-border rounded-2xl border border-dashed border-border/60 bg-gradient-to-br from-rose-50/30 via-card/60 to-pink-50/20 p-10 text-center dark:from-card dark:via-card dark:to-card">
+      <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50 dark:text-rose-400">
+        <BookOpen className="h-7 w-7" />
       </div>
       <h3 className="text-sm font-bold text-foreground">No manga loaded yet</h3>
-      <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
-        Paste a manga series URL on the left and hit <span className="font-semibold">Parse</span> to
-        load its chapters here.
+      <p className="mx-auto mt-1.5 max-w-sm text-xs text-muted-foreground leading-relaxed">
+        Paste a manga series URL on the left and hit{' '}
+        <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 dark:bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400">
+          Parse
+        </span>{' '}
+        or press{' '}
+        <kbd className="rounded bg-muted px-1 py-0.5 font-mono text-[10px] text-foreground">
+          Ctrl+Enter
+        </kbd>{' '}
+        to load its chapters here.
       </p>
+      <div className="mt-4 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
+        <span className="flex items-center gap-1 rounded-md bg-muted/50 px-2 py-1">
+          <Keyboard className="h-3 w-3" />
+          Keyboard shortcuts available
+        </span>
+        <span className="flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-1 text-emerald-700 dark:text-emerald-400">
+          <ArrowDown className="h-3 w-3" />
+          Ctrl+D to start download
+        </span>
+      </div>
     </div>
   )
 }

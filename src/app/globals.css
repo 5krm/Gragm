@@ -112,6 +112,33 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Custom scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.708 0 0 / 30%);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.708 0 0 / 50%);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: oklch(0.556 0 0 / 30%);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.556 0 0 / 50%);
+}
+
+/* Smooth scroll for scroll areas */
+[data-radix-scroll-area-viewport] {
+  scroll-behavior: smooth;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -119,4 +146,33 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* Utility: animated gradient border */
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.gradient-border {
+  position: relative;
+}
+.gradient-border::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, oklch(0.6 0.22 15), oklch(0.65 0.2 350), oklch(0.55 0.18 280));
+  background-size: 200% 200%;
+  animation: gradient-shift 6s ease infinite;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.dark .gradient-border::before {
+  background: linear-gradient(135deg, oklch(0.55 0.18 15), oklch(0.5 0.15 350), oklch(0.45 0.12 280));
+  background-size: 200% 200%;
 }
