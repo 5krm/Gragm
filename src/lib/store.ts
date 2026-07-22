@@ -49,6 +49,7 @@ interface DownloadState {
   disconnect: () => void
   startDownload: (payload: StartDownloadPayload) => void
   retryFailed: () => void
+  retryChapter: (chapterIndex: number) => void
   cancelDownload: () => void
   reset: () => void
   clearLog: () => void
@@ -279,6 +280,46 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           id: `${Date.now()}-${logCounter++}`,
           level: 'info' as const,
           message: `Retrying ${failedChapters.length} failed chapter(s)…`,
+          ts: Date.now(),
+        },
+        ...get().log,
+      ].slice(0, MAX_LOG),
+      lastPayload: retryPayload,
+    })
+    socket.emit('start-download', retryPayload)
+  },
+
+  retryChapter: (chapterIndex: number) => {
+    const { socket, connected, lastPayload, chapters } = get()
+    if (!socket || !connected || !lastPayload) return
+    const target = chapters[chapterIndex]
+    if (!target || target.status !== 'failed') return
+    // Find the original chapter payload by matching chapter number
+    const original = lastPayload.chapters.find((ch) => ch.number === target.chapterNumber)
+    if (!original) return
+    const retryPayload: StartDownloadPayload = {
+      ...lastPayload,
+      chapters: [original],
+    }
+    // Mark only this one chapter as pending; keep others as-is
+    const updatedChapters = chapters.slice()
+    updatedChapters[chapterIndex] = {
+      ...target,
+      status: 'pending',
+      downloaded: 0,
+      failed: 0,
+    }
+    set({
+      isDownloading: true,
+      chapters: updatedChapters,
+      summary: null,
+      startedAt: Date.now(),
+      finishedAt: null,
+      log: [
+        {
+          id: `${Date.now()}-${logCounter++}`,
+          level: 'info' as const,
+          message: `Retrying "${target.chapterTitle}"…`,
           ts: Date.now(),
         },
         ...get().log,

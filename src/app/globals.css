@@ -308,4 +308,73 @@
 .dark .hover-lift:hover {
   box-shadow: 0 8px 24px oklch(0 0 0 / 30%);
 }
+
+/* Number flip animation — for stat values that change */
+@keyframes number-flip {
+  0% { transform: translateY(6px) scale(0.96); opacity: 0; filter: blur(2px); }
+  100% { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
+}
+
+.number-flip {
+  animation: number-flip 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Slide-in from right — for toasts and side-anchored alerts */
+@keyframes slide-in-right {
+  0% { transform: translateX(20px); opacity: 0; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+.slide-in-right {
+  animation: slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Soft glow ring — pulsing ring around important CTAs */
+@keyframes glow-ring {
+  0%, 100% { box-shadow: 0 0 0 0 oklch(0.65 0.22 15 / 0%); }
+  50% { box-shadow: 0 0 0 6px oklch(0.65 0.22 15 / 18%); }
+}
+
+.glow-ring {
+  animation: glow-ring 2.4s ease-in-out infinite;
+}
+
+/* Sparkline trail — animated dash for live data lines */
+@keyframes dash-flow {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -20; }
+}
+
+.dash-flow {
+  stroke-dasharray: 4 4;
+  animation: dash-flow 1s linear infinite;
+}
+
+/* Skeleton shimmer — for loading placeholders */
+@keyframes skeleton-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg,
+    oklch(0.92 0 0 / 60%) 25%,
+    oklch(0.85 0 0 / 90%) 50%,
+    oklch(0.92 0 0 / 60%) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(90deg,
+    oklch(0.25 0 0 / 60%) 25%,
+    oklch(0.35 0 0 / 90%) 50%,
+    oklch(0.25 0 0 / 60%) 75%);
+  background-size: 200% 100%;
+}
+
+/* Hide scrollbar but keep scrollable */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 /* trigger reload */

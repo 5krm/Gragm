@@ -45,6 +45,7 @@ export function ProgressPanel() {
     clearLog,
     startDownload,
     retryFailed,
+    retryChapter,
     connected,
   } = useDownloadStore()
   const { manga, selected, settings } = useSession()
@@ -248,7 +249,7 @@ export function ProgressPanel() {
                   initial={{ opacity: 0, y: -6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex items-center gap-3 px-4 py-2.5"
+                  className="group flex items-center gap-3 px-4 py-2.5"
                 >
                   <StatusIcon status={c.status} />
                   <div className="min-w-0 flex-1">
@@ -275,6 +276,18 @@ export function ProgressPanel() {
                       {c.status === 'pending' && <span>queued</span>}
                     </div>
                   </div>
+                  {c.status === 'failed' && !isDownloading && (
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => retryChapter(c.index)}
+                      disabled={!connected}
+                      title={`Retry "${c.chapterTitle}"`}
+                      className="grid h-7 w-7 place-items-center rounded-md bg-amber-100 text-amber-700 opacity-0 transition-opacity hover:bg-amber-200 group-hover:opacity-100 dark:bg-amber-950/50 dark:text-amber-400 dark:hover:bg-amber-900/50 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <RotateCw className="h-3 w-3" />
+                    </motion.button>
+                  )}
                   {c.status === 'done' && c.downloadId && (
                     <a
                       href={`/api/downloads/${c.downloadId}/file`}

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Search } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Cookie } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
 import { useTheme } from 'next-themes'
@@ -18,6 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { CookieJarPanel } from '@/components/manga/cookie-jar-panel'
 
 export function Header() {
   const connected = useDownloadStore((s) => s.connected)
@@ -25,6 +26,7 @@ export function Header() {
   const connect = useDownloadStore((s) => s.connect)
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const { setTheme, theme } = useTheme()
+  const [cookieOpen, setCookieOpen] = useState(false)
 
   useEffect(() => {
     connect()
@@ -124,6 +126,27 @@ export function Header() {
             </Tooltip>
           </TooltipProvider>
 
+          {/* Cookie Jar — manage saved CF bypass cookies */}
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  data-action="cookie-jar"
+                  variant="ghost"
+                  size="icon"
+                  className="relative h-9 w-9 rounded-full hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors"
+                  onClick={() => setCookieOpen(true)}
+                >
+                  <Cookie className="h-4 w-4" />
+                  <span className="sr-only">Cookie Jar</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">
+                Cookie Jar — manage saved Cloudflare bypass cookies
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
           {/* Theme toggle */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -153,6 +176,7 @@ export function Header() {
           </DropdownMenu>
         </div>
       </div>
+      <CookieJarPanel open={cookieOpen} onClose={() => setCookieOpen(false)} />
     </header>
   )
 }

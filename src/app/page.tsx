@@ -10,6 +10,8 @@ import { ProgressPanel } from '@/components/manga/progress-panel'
 import { HistoryPanel } from '@/components/manga/history-panel'
 import { DownloadsPanel } from '@/components/manga/downloads-panel'
 import { Footer } from '@/components/manga/footer'
+import { GlobalProgressOverlay } from '@/components/manga/global-progress-overlay'
+import { DownloadToastWatcher } from '@/components/manga/download-toast-watcher'
 import { useSession } from '@/lib/session'
 import { useDownloadStore } from '@/lib/store'
 import { motion } from 'framer-motion'
@@ -117,6 +119,8 @@ export default function HomePage() {
       </motion.main>
 
       <Footer />
+      <GlobalProgressOverlay />
+      <DownloadToastWatcher />
     </div>
   )
 }

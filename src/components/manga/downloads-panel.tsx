@@ -17,6 +17,7 @@ import {
   Sparkles,
   PartyPopper,
   X,
+  Info as InfoIcon,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ import { fadeUp, staggerContainer, scaleIn } from '@/lib/motion'
 import type { DownloadItem } from '@shared/types'
 import { useMemo, useState } from 'react'
 import { useDownloadStore } from '@/lib/store'
+import { DownloadDetailsDialog } from '@/components/manga/download-details-dialog'
 
 export function DownloadsPanel() {
   const qc = useQueryClient()
@@ -48,6 +50,8 @@ export function DownloadsPanel() {
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState<'recent' | 'name' | 'size'>('recent')
   const [mangaFilter, setMangaFilter] = useState<string>('all')
+  const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   const { data, isLoading, refetch, isFetching } = useQuery<{ items: DownloadItem[] }>({
     queryKey: ['downloads'],
@@ -309,6 +313,10 @@ export function DownloadsPanel() {
                     key={d.id}
                     d={d}
                     onDelete={() => removeOne.mutate(d.id)}
+                    onOpenDetails={() => {
+                      setSelectedItem(d)
+                      setDetailsOpen(true)
+                    }}
                   />
                 ))}
               </AnimatePresence>
@@ -316,11 +324,17 @@ export function DownloadsPanel() {
           )}
         </div>
       </ScrollArea>
+      <DownloadDetailsDialog
+        item={selectedItem}
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        onDelete={(id) => removeOne.mutate(id)}
+      />
     </div>
   )
 }
 
-function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }) {
+function DownloadCard({ d, onDelete, onOpenDetails }: { d: DownloadItem; onDelete: () => void; onOpenDetails: () => void }) {
   const fmt = d.format || 'pdf'
   const fmtIcon =
     fmt === 'cbz' ? <FileArchive className="h-4 w-4" /> :
@@ -357,10 +371,14 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
       {/* Subtle accent gradient on hover */}
       <div className={`absolute inset-0 bg-gradient-to-r ${fmtAccent} opacity-0 transition-opacity group-hover:opacity-100`} />
       <div className="relative flex items-center gap-3 p-3 transition-colors group-hover:bg-accent/30">
-        {/* Cover thumbnail — prefers manga cover art, falls back to format icon */}
-        <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-muted to-muted/60 dark:from-muted/40 dark:to-muted/20 transition-transform group-hover:scale-105">
+        {/* Cover thumbnail — prefers manga cover art, falls back to format icon.
+            Clicking opens the details dialog. */}
+        <button
+          onClick={onOpenDetails}
+          className="relative h-12 w-9 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-muted to-muted/60 dark:from-muted/40 dark:to-muted/20 transition-transform group-hover:scale-105 cursor-pointer"
+          title="View details"
+        >
           {d.coverUrl ? (
-             
             <img
               src={d.coverUrl}
               alt={d.mangaTitle}
@@ -389,8 +407,12 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
           }`} title={fmt}>
             {fmt === 'cbz' ? 'C' : fmt === 'zip' ? 'Z' : 'P'}
           </span>
-        </div>
-        <div className="min-w-0 flex-1">
+        </button>
+        <button
+          onClick={onOpenDetails}
+          className="min-w-0 flex-1 text-left cursor-pointer"
+          title="View details"
+        >
           {/* Title with tooltip on hover — full text revealed via title attr */}
           <div className="truncate text-xs font-semibold text-foreground" title={`${d.mangaTitle} · Ch ${d.chapterNumber}`}>
             {d.mangaTitle}
@@ -423,7 +445,7 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
               </Badge>
             )}
           </div>
-        </div>
+        </button>
         <div className="flex shrink-0 items-center gap-1">
           <motion.a
             href={`/api/downloads/${d.id}/file`}
@@ -434,6 +456,13 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
           >
             <DownloadIcon className="h-3.5 w-3.5" />
           </motion.a>
+          <button
+            onClick={onOpenDetails}
+            className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-violet-50 hover:text-violet-600 group-hover:opacity-100 dark:text-violet-400 dark:hover:bg-violet-950/50"
+            title="View details"
+          >
+            <InfoIcon className="h-3.5 w-3.5" />
+          </button>
           <button
             onClick={onDelete}
             className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-100"
