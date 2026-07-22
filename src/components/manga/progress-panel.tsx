@@ -60,6 +60,7 @@ export function ProgressPanel() {
     startDownload({
       mangaUrl: manga.url,
       mangaTitle: manga.title,
+      coverUrl: manga.coverUrl,
       chapters: list.map((c) => ({ url: c.url, title: c.title, number: c.number })),
       quality: settings.quality,
       workers: settings.workers,
@@ -87,22 +88,20 @@ export function ProgressPanel() {
     <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
       <div className="flex items-center justify-between border-b border-border/50 p-4">
         <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
+          <div className={`grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 ${isDownloading ? 'status-pulse' : ''}`}>
             <Activity className="h-4 w-4" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Download Progress</h3>
             <p className="text-[11px] text-muted-foreground">
               {isDownloading ? (
-                <span className="flex items-center gap-1">
-                  <motion.span
-                    animate={{ opacity: [1, 0.4, 1] }}
-                    transition={{ duration: 1.2, ease: 'easeInOut', repeat: Infinity }}
-                    className="text-emerald-600 dark:text-emerald-400"
-                  >
-                    Live
-                  </motion.span>
-                  · streaming from downloader service
+                <span className="flex items-center gap-1.5">
+                  <span className="relative inline-flex h-2 w-2">
+                    <span className="live-dot absolute inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+                  </span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Live</span>
+                  <span className="text-muted-foreground">· streaming from downloader service</span>
                 </span>
               ) : 'Idle'}
             </p>
@@ -216,7 +215,7 @@ export function ProgressPanel() {
               </div>
               <Progress
                 value={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
-                className="mt-2 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600 [&>div]:dark:bg-rose-400"
+                className="mt-2 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600 [&>div]:dark:bg-rose-400 progress-glow"
               />
             </motion.div>
           )}

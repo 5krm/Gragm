@@ -348,6 +348,7 @@ async function downloadChapter(
         mangaId: mangaRow?.id ?? null,
         mangaTitle: payload.mangaTitle,
         mangaUrl: payload.mangaUrl,
+        coverUrl: payload.coverUrl ?? mangaRow?.coverUrl ?? null,
         chapterTitle: chapter.title,
         chapterNumber: chapter.number,
         pdfPath,
@@ -473,6 +474,7 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
           data: {
             mangaTitle: payload.mangaTitle,
             mangaUrl: payload.mangaUrl,
+            coverUrl: payload.coverUrl ?? null,
             chapterTitle: 'All chapters (batch)',
             chapterNumber: 0,
             pdfPath: batchPath,

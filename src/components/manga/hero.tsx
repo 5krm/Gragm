@@ -49,6 +49,8 @@ export function Hero() {
       transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className="gradient-border relative overflow-hidden rounded-2xl border border-border/50 bg-gradient-to-br from-rose-50 via-background to-pink-50 shadow-sm dark:from-background dark:via-card dark:to-card"
     >
+      {/* Animated grid background (very subtle) */}
+      <div className="absolute inset-0 grid-bg opacity-60" />
       {/* Decorative blurs */}
       <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-rose-200/40 blur-3xl dark:bg-rose-500/10" />
       <div className="absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-pink-200/40 blur-3xl dark:bg-pink-500/10" />

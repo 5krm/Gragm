@@ -21,6 +21,7 @@ export async function GET() {
       id: r.id,
       mangaTitle: r.mangaTitle,
       mangaUrl: r.mangaUrl,
+      coverUrl: r.coverUrl,
       chapterTitle: r.chapterTitle,
       chapterNumber: r.chapterNumber,
       fileSizeBytes: r.fileSizeBytes.toString(),

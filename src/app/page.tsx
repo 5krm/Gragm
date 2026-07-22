@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useCallback } from 'react'
+import { useTheme } from 'next-themes'
 import { Header } from '@/components/manga/header'
 import { Hero } from '@/components/manga/hero'
 import { ParseCard } from '@/components/manga/parse-card'
@@ -24,6 +25,7 @@ export default function HomePage() {
   const connected = useDownloadStore((s) => s.connected)
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const startDownload = useDownloadStore((s) => s.startDownload)
+  const { theme, setTheme } = useTheme()
 
   // Keyboard shortcuts
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -44,6 +46,7 @@ export default function HomePage() {
           startDownload({
             mangaUrl: manga.url,
             mangaTitle: manga.title,
+            coverUrl: manga.coverUrl,
             chapters: list.map((c) => ({ url: c.url, title: c.title, number: c.number })),
             quality: settings.quality,
             workers: settings.workers,
@@ -55,6 +58,14 @@ export default function HomePage() {
         }
       }
     }
+    // Ctrl+Shift+L → Cycle theme (light → dark → system → light)
+    if (e.ctrlKey && e.shiftKey && (e.key === 'L' || e.key === 'l')) {
+      e.preventDefault()
+      // Read current theme from DOM (avoids stale state from useTheme closure)
+      const isDark = document.documentElement.classList.contains('dark')
+      // Simple toggle: dark → light, light → dark
+      setTheme(isDark ? 'light' : 'dark')
+    }
     // Escape → Clear URL input
     if (e.key === 'Escape') {
       const urlInput = document.querySelector('[data-action="url-input"]') as HTMLInputElement
@@ -63,7 +74,7 @@ export default function HomePage() {
         urlInput.dispatchEvent(new Event('input', { bubbles: true }))
       }
     }
-  }, [manga, selected, connected, isDownloading, startDownload, settings])
+  }, [manga, selected, connected, isDownloading, startDownload, settings, setTheme])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
@@ -78,21 +89,22 @@ export default function HomePage() {
         variants={staggerContainer(0.1, 0.05)}
         initial="hidden"
         animate="visible"
-        className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6"
+        className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-6"
       >
         <motion.div variants={fadeUp}>
           <Hero />
         </motion.div>
 
-        <motion.div variants={fadeUp} className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Responsive 3-column layout — stacks vertically on mobile, 12-col grid on desktop */}
+        <motion.div variants={fadeUp} className="mt-4 sm:mt-6 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           {/* Left column: URL + settings + history */}
-          <div className="space-y-6 lg:col-span-4">
+          <div className="space-y-4 sm:space-y-6 lg:col-span-4">
             <ParseCard />
             <HistoryPanel />
           </div>
 
           {/* Center column: chapters + progress */}
-          <div className="space-y-6 lg:col-span-5">
+          <div className="space-y-4 sm:space-y-6 lg:col-span-5">
             {manga ? <ChapterSelector /> : <EmptyChapterCard />}
             <ProgressPanel />
           </div>

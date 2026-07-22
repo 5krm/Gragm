@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CheckCheck, Square, SquareDashed, ListChecks, ArrowRightLeft, BookOpen } from 'lucide-react'
+import { CheckCheck, Square, SquareDashed, ListChecks, ArrowRightLeft, BookOpen, Search, X, Zap, SkipForward, Rewind } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,11 +16,24 @@ export function ChapterSelector() {
     useSession()
   const [rangeStart, setRangeStart] = useState('')
   const [rangeEnd, setRangeEnd] = useState('')
+  const [filter, setFilter] = useState('')
 
   const sorted = useMemo(
     () => (manga ? [...manga.chapters].sort((a, b) => a.number - b.number) : []),
     [manga],
   )
+
+  // Apply text filter on top of sorted chapter list
+  const visible = useMemo(() => {
+    if (!filter.trim()) return sorted
+    const q = filter.toLowerCase()
+    return sorted.filter(
+      (c) =>
+        c.title.toLowerCase().includes(q) ||
+        c.url.toLowerCase().includes(q) ||
+        String(c.number).includes(q),
+    )
+  }, [sorted, filter])
 
   if (!manga) return null
 
@@ -30,6 +43,16 @@ export function ChapterSelector() {
     const b = parseFloat(rangeEnd)
     if (Number.isNaN(a) || Number.isNaN(b)) return
     selectRange(a, b)
+  }
+
+  // Quick presets: First 10 / Latest 10
+  const selectFirst10 = () => {
+    const first10 = sorted.slice(0, 10).map((c) => c.number)
+    useSession.setState({ selected: new Set(first10) })
+  }
+  const selectLatest10 = () => {
+    const latest10 = sorted.slice(-10).map((c) => c.number)
+    useSession.setState({ selected: new Set(latest10) })
   }
 
   return (
@@ -43,6 +66,7 @@ export function ChapterSelector() {
             <h3 className="text-sm font-bold text-foreground">Chapters</h3>
             <p className="text-[11px] text-muted-foreground">
               {selected.size} of {manga.chapters.length} selected
+              {filter.trim() && <span className="ml-1 text-rose-600 dark:text-rose-400">· {visible.length} match</span>}
             </p>
           </div>
         </div>
@@ -59,11 +83,11 @@ export function ChapterSelector() {
         </div>
       </div>
 
-      {/* Manga title + settings badges */}
+      {/* Manga title + settings badges + quick presets */}
       <div className="flex flex-wrap items-end gap-2 border-b border-border/50 bg-gradient-to-r from-rose-50/40 to-pink-50/30 dark:from-rose-950/20 dark:to-pink-950/10 p-3">
         <div className="flex items-center gap-1.5 text-xs font-bold text-foreground min-w-0 flex-1">
           <BookOpen className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
-          <span className="truncate">{manga.title}</span>
+          <span className="truncate" title={manga.title}>{manga.title}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <div className="flex flex-col gap-1">
@@ -88,6 +112,27 @@ export function ChapterSelector() {
             Select range
           </Button>
         </div>
+        {/* Quick presets */}
+        <div className="flex items-center gap-1.5 ml-auto">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1 px-2 text-[11px] border-border/60"
+            onClick={selectFirst10}
+            title="Select first 10 chapters"
+          >
+            <Rewind className="h-3 w-3" /> First 10
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1 px-2 text-[11px] border-border/60"
+            onClick={selectLatest10}
+            title="Select latest 10 chapters"
+          >
+            <SkipForward className="h-3 w-3" /> Latest 10
+          </Button>
+        </div>
         <div className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground">
           <Badge variant="outline" className="border-rose-200 dark:border-rose-800 bg-card text-rose-700 dark:text-rose-400">
             q={settings.quality}
@@ -101,6 +146,29 @@ export function ChapterSelector() {
         </div>
       </div>
 
+      {/* Chapter filter */}
+      {sorted.length > 8 && (
+        <div className="border-b border-border/30 bg-muted/20 p-2.5">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="Filter chapters by title, number, or URL…"
+              className="h-8 pl-8 pr-7 text-xs bg-background"
+            />
+            {filter && (
+              <button
+                onClick={() => setFilter('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <ScrollArea className="min-h-0 flex-1">
         <div className="max-h-[28rem]">
           <motion.ul
@@ -109,15 +177,15 @@ export function ChapterSelector() {
             animate="visible"
             className="divide-y divide-border/50"
           >
-            {sorted.map((c) => {
+            {visible.map((c) => {
               const isSel = selected.has(c.number)
               return (
-                <motion.li key={c.url} variants={slideInLeft}>
+                <motion.li key={c.url} variants={slideInLeft} layout>
                   <motion.button
                     type="button"
                     onClick={() => toggle(c.number)}
                     whileTap={{ scale: 0.99 }}
-                    className={`group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${
+                    className={`group flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover-lift ${
                       isSel ? 'bg-gradient-to-r from-rose-50/70 to-pink-50/30 dark:from-rose-950/30 dark:to-pink-950/10 hover:bg-rose-50 dark:hover:bg-rose-950/30' : 'hover:bg-accent/50'
                     }`}
                   >
@@ -151,7 +219,10 @@ export function ChapterSelector() {
                           variants={scaleIn}
                           className="shrink-0"
                         >
-                          <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800">queued</Badge>
+                          <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800">
+                            <Zap className="h-2.5 w-2.5 mr-0.5" />
+                            queued
+                          </Badge>
                         </motion.span>
                       )}
                     </AnimatePresence>
@@ -159,6 +230,18 @@ export function ChapterSelector() {
                 </motion.li>
               )
             })}
+            {!visible.length && sorted.length > 0 && (
+              <li className="p-8 text-center">
+                <SquareDashed className="mx-auto mb-2 h-6 w-6 text-muted-foreground/50" />
+                <p className="text-xs font-medium text-muted-foreground">No chapters match "{filter}"</p>
+                <button
+                  onClick={() => setFilter('')}
+                  className="mt-2 text-[11px] text-rose-600 hover:underline dark:text-rose-400"
+                >
+                  Clear filter
+                </button>
+              </li>
+            )}
             {!sorted.length && (
               <li className="p-8 text-center text-xs text-muted-foreground">
                 <SquareDashed className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />

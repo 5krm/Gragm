@@ -16,6 +16,7 @@ import {
   FileCheck2,
   Sparkles,
   PartyPopper,
+  X,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -241,17 +242,25 @@ export function DownloadsPanel() {
         </motion.div>
       )}
 
-      {/* Search & Filter bar */}
-      {items.length > 3 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-muted/30 p-3">
-          <div className="relative flex-1">
+      {/* Search & Filter bar — shown whenever there's at least one download */}
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-gradient-to-r from-muted/30 to-muted/10 p-3">
+          <div className="relative flex-1 min-w-[120px]">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by title, chapter…"
-              className="h-8 pl-8 text-xs bg-background"
+              className="h-8 pl-8 pr-7 text-xs bg-background"
             />
+            {search && (
+              <button
+                onClick={() => { setSearch(''); setMangaFilter('all') }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            )}
           </div>
           {mangaTitles.length > 1 && (
             <Select value={mangaFilter} onValueChange={setMangaFilter}>
@@ -343,28 +352,68 @@ function DownloadCard({ d, onDelete }: { d: DownloadItem; onDelete: () => void }
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-      className="group relative overflow-hidden"
+      className="group relative overflow-hidden hover-lift"
     >
       {/* Subtle accent gradient on hover */}
       <div className={`absolute inset-0 bg-gradient-to-r ${fmtAccent} opacity-0 transition-opacity group-hover:opacity-100`} />
       <div className="relative flex items-center gap-3 p-3 transition-colors group-hover:bg-accent/30">
-        <div className={`grid h-10 w-9 shrink-0 place-items-center rounded-md ${fmtColor} transition-transform group-hover:scale-105`}>
-          {fmtIcon}
+        {/* Cover thumbnail — prefers manga cover art, falls back to format icon */}
+        <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-muted to-muted/60 dark:from-muted/40 dark:to-muted/20 transition-transform group-hover:scale-105">
+          {d.coverUrl ? (
+             
+            <img
+              src={d.coverUrl}
+              alt={d.mangaTitle}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                (e.target as HTMLImageElement).style.display = 'none'
+                const sib = (e.target as HTMLImageElement).nextElementSibling as HTMLElement | null
+                if (sib) sib.style.display = 'grid'
+              }}
+            />
+          ) : null}
+          <div
+            className={`absolute inset-0 grid place-items-center ${fmtColor} ${d.coverUrl ? 'hidden' : ''}`}
+          >
+            {fmtIcon}
+          </div>
+          {/* Format badge overlay */}
+          <span className={`absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full text-[8px] font-black uppercase ring-1 ring-background ${
+            fmt === 'cbz'
+              ? 'bg-violet-500 text-white'
+              : fmt === 'zip'
+                ? 'bg-amber-500 text-white'
+                : 'bg-rose-500 text-white'
+          }`} title={fmt}>
+            {fmt === 'cbz' ? 'C' : fmt === 'zip' ? 'Z' : 'P'}
+          </span>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-xs font-semibold text-foreground">
-            {d.mangaTitle}{' '}
-            <span className="text-muted-foreground">· Ch {d.chapterNumber}</span>
+          {/* Title with tooltip on hover — full text revealed via title attr */}
+          <div className="truncate text-xs font-semibold text-foreground" title={`${d.mangaTitle} · Ch ${d.chapterNumber}`}>
+            {d.mangaTitle}
+            <span className="text-muted-foreground"> · Ch {d.chapterNumber}</span>
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
-            <span className="font-medium text-foreground">
+          {/* Chapter title (truncated, smaller) */}
+          {d.chapterTitle && d.chapterTitle !== `Chapter ${d.chapterNumber}` && (
+            <div className="truncate text-[10px] text-muted-foreground/80" title={d.chapterTitle}>
+              {d.chapterTitle}
+            </div>
+          )}
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground">
+            <span className="font-semibold text-foreground">
               {formatBytes(d.fileSizeBytes)}
             </span>
-            <span>· {d.imageCount} pages</span>
-            <span>· q{d.quality}</span>
-            <span>· {formatDuration(d.durationMs)}</span>
-            <span>· {timeAgo(d.createdAt)}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span>{d.imageCount}p</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span>q{d.quality}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span>{formatDuration(d.durationMs)}</span>
+            <span className="text-muted-foreground/50">·</span>
+            <span>{timeAgo(d.createdAt)}</span>
             <Badge variant="outline" className={`text-[9px] uppercase ${fmtBadge}`}>
               {fmt}
             </Badge>

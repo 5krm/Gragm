@@ -1,10 +1,12 @@
 'use client'
 
+import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { History, Trash2, ExternalLink, ImageOff, Clock, BookOpen, ArrowRight } from 'lucide-react'
+import { History, Trash2, ExternalLink, ImageOff, Clock, BookOpen, ArrowRight, Search, X } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
@@ -17,6 +19,7 @@ export function HistoryPanel() {
   const qc = useQueryClient()
   const { toast } = useToast()
   const { setUrl, setManga, setParsing } = useSession()
+  const [search, setSearch] = useState('')
 
   const { data, isLoading } = useQuery<{ items: MangaHistoryItem[] }>({
     queryKey: ['history'],
@@ -65,7 +68,19 @@ export function HistoryPanel() {
     }
   }
 
-  const items = data?.items ?? []
+  const allItems = data?.items ?? []
+
+  // Filter items by search query
+  const items = useMemo(() => {
+    if (!search.trim()) return allItems
+    const q = search.toLowerCase()
+    return allItems.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        m.url.toLowerCase().includes(q) ||
+        (m.site ?? '').toLowerCase().includes(q),
+    )
+  }, [allItems, search])
 
   return (
     <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
@@ -76,10 +91,12 @@ export function HistoryPanel() {
           </div>
           <div>
             <h3 className="text-sm font-bold text-foreground">Recent</h3>
-            <p className="text-[11px] text-muted-foreground">{items.length} manga</p>
+            <p className="text-[11px] text-muted-foreground">
+              {search.trim() ? `${items.length}/${allItems.length} matches` : `${allItems.length} manga`}
+            </p>
           </div>
         </div>
-        {items.length > 0 && (
+        {allItems.length > 0 && (
           <Button
             size="sm"
             variant="ghost"
@@ -92,6 +109,29 @@ export function HistoryPanel() {
         )}
       </div>
 
+      {/* Search bar — shown whenever there's at least one history item */}
+      {allItems.length > 0 && (
+        <div className="border-b border-border/30 bg-muted/20 p-2.5">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter history…"
+              className="h-8 pl-8 pr-7 text-xs bg-background"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-2.5 w-2.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <ScrollArea className="min-h-0 flex-1">
         <div className="max-h-[24rem]">
           {isLoading ? (
@@ -100,8 +140,21 @@ export function HistoryPanel() {
                 <Skeleton key={i} className="h-16 w-full rounded-xl" />
               ))}
             </div>
-          ) : items.length === 0 ? (
+          ) : allItems.length === 0 ? (
             <EmptyHistoryState />
+          ) : items.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl bg-muted/40 text-muted-foreground/50">
+                <Search className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-medium text-muted-foreground">No matches for "{search}"</p>
+              <button
+                onClick={() => setSearch('')}
+                className="mt-2 text-[11px] text-rose-600 hover:underline dark:text-rose-400"
+              >
+                Clear search
+              </button>
+            </div>
           ) : (
             <motion.ul layout className="divide-y divide-border/50">
               <AnimatePresence initial={false}>
@@ -113,15 +166,15 @@ export function HistoryPanel() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    whileHover={{ y: -2, transition: { duration: 0.18, ease: [0.22, 1, 0.36, 1] } }}
-                    className="group relative overflow-hidden"
+                    className="group relative overflow-hidden hover-lift"
                   >
                     {/* Hover gradient */}
                     <div className="absolute inset-0 bg-gradient-to-r from-rose-500/8 to-transparent opacity-0 transition-opacity group-hover:opacity-100 dark:from-rose-500/5" />
                     <div className="relative flex items-start gap-3 p-3 hover:bg-accent/50">
                       {/* Cover thumbnail */}
-                      <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-rose-100 to-muted dark:from-rose-950/30 dark:to-muted">
+                      <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-rose-100 to-muted dark:from-rose-950/30 dark:to-muted transition-transform group-hover:scale-105">
                         {m.coverUrl ? (
+                           
                           <img
                             src={m.coverUrl}
                             alt={m.title}
@@ -139,6 +192,7 @@ export function HistoryPanel() {
                         <button
                           onClick={() => reload(m)}
                           className="block w-full text-left text-xs font-bold text-foreground hover:text-rose-700 dark:hover:text-rose-400 transition-colors"
+                          title={m.title}
                         >
                           <span className="line-clamp-1">{m.title}</span>
                         </button>

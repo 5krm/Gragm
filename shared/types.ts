@@ -48,6 +48,7 @@ export interface DownloadItem {
   id: string
   mangaTitle: string
   mangaUrl: string
+  coverUrl: string | null
   chapterTitle: string
   chapterNumber: number
   fileSizeBytes: string
@@ -86,6 +87,8 @@ export interface PdfMetadata {
 export interface StartDownloadPayload {
   mangaUrl: string
   mangaTitle: string
+  /** Optional cover-art URL (e.g. MangaDex thumbnail) shown in the library. */
+  coverUrl?: string | null
   chapters: { url: string; title: string; number: number }[]
   quality: number // 1-100 (JPEG/PNG re-encode quality)
   workers: number // concurrency

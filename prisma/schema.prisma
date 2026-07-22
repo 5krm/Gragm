@@ -32,6 +32,7 @@ model Download {
   mangaId       String?
   mangaTitle    String
   mangaUrl      String
+  coverUrl      String?
   chapterTitle  String
   chapterNumber Float
   pdfPath       String

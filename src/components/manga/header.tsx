@@ -113,10 +113,11 @@ export function Header() {
                   Ctrl+Enter · Ctrl+D
                 </span>
               </TooltipTrigger>
-              <TooltipContent className="text-xs max-w-[200px]">
+              <TooltipContent className="text-xs max-w-[220px]">
                 <div className="space-y-1">
                   <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+Enter</kbd> — Parse URL</div>
                   <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+D</kbd> — Start download</div>
+                  <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Ctrl+Shift+L</kbd> — Toggle theme</div>
                   <div><kbd className="rounded bg-muted px-1 font-mono text-[10px]">Esc</kbd> — Clear input</div>
                 </div>
               </TooltipContent>
@@ -126,7 +127,7 @@ export function Header() {
           {/* Theme toggle */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-accent transition-colors">
+              <Button data-action="theme-toggle" variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-accent transition-colors">
                 <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
                 <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
                 <span className="sr-only">Toggle theme</span>
