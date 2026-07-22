@@ -1132,3 +1132,117 @@ Stage Summary:
 4. Add CBZ/ZIP format option in the parse card settings (currently only PDF visible by default)
 5. Add batch operations in downloads panel (delete multiple, re-download)
 6. Improve mobile responsiveness (collapsed panels, better touch targets)
+
+---
+Task ID: phase-10
+Agent: main (QA + bug fixes + page preview + mobile nav + watchdog + styling polish)
+Task: Assess project status, perform QA via agent-browser, fix bugs (duplicate downloads, batch ZIP TDZ), add new features (per-chapter page preview, mobile bottom navigation, re-parse button, downloader watchdog), and improve styling with new utility classes.
+
+Work Log:
+- Read worklog.md (1135 lines, 9 phases complete) — project was already mature with many features
+- Service check at start: Next.js (port 3000) ✓, Caddy (port 81) ✓, Downloader (port 3003) ✓ — all running
+- QA via agent-browser (desktop 1280px and mobile 390px viewports through CDP):
+  - "Online" badge confirmed
+  - Demo mode: 12 chapters loaded ✓
+  - Full download flow: 12 chapters → 12 PDFs in ~19s, 12 ok, 0 failed ✓
+  - No console errors
+
+Bug fixes:
+1. **Duplicate downloads eliminated**: Previously re-downloading a chapter created Chapter_1.pdf, Chapter_1_1.pdf, Chapter_1_2.pdf, etc. (file counter to avoid overwrites). Replaced with explicit dedup: query DB for existing (mangaUrl, chapterNumber, format), delete old file + DB record, then write the canonical filename. Logged "Replaced previous download for X (dedup)." for each replacement.
+2. **Batch ZIP `durationMs` TDZ bug fixed**: `const durationMs` was declared AFTER the batch ZIP block that referenced it — Temporal Dead Zone ReferenceError, silently caught by try/catch, so the batch_zip DB record was never created. Moved the declaration before the batch ZIP block.
+3. **Batch ZIP dedup added**: `db.download.deleteMany({ where: { mangaUrl, format: 'batch_zip' } })` before creating a new batch ZIP record, so re-downloading with batchZip doesn't pile up multiple batch archives in the library.
+
+Cleanup:
+- Deleted 50 duplicate PDF files (Chapter_N_X.pdf pattern) from `mini-services/downloader/download/Demo_Manga_—_Sample_Series/`
+- Deleted 50 corresponding DB records with counter-suffix paths
+- Rebuilt 12 DB records for the surviving canonical Chapter_N.pdf files
+- Final state: 12 unique demo PDFs + 1 Test PDF = 13 DB records, 13 files on disk
+
+New features:
+1. **Per-chapter page preview dialog** (`src/components/manga/page-preview-dialog.tsx` — new, ~490 lines):
+   - New API endpoint `GET /api/downloads/[id]/pages?page=N&size=thumb|full` that extracts pages from PDF/CBZ/ZIP files
+   - PDF: scans binary for JPEG SOI/EOI markers (FF D8 FF / FF D9) — works for downloader-generated PDFs without pulling a full PDF renderer
+   - CBZ/ZIP: uses `unzipSync` from fflate, sorts entries by filename for correct page order
+   - Thumbnails: 240px-wide JPEG quality 75 via sharp
+   - Lightbox viewer: full-size image with prev/next nav, zoom (0.5x–3x), keyboard shortcuts (←/→/+/-/Esc), download page button, styled kbd hints
+   - "Jump to page" input in header (sm+ screens)
+   - Header shows live stats: page count, total file size, avg page size, format, quality
+   - Active thumbnail has glowing rose ring (`thumb-active-ring`)
+   - Always-visible page number badge on each thumbnail
+   - Skeleton grid placeholder while loading page count
+   - Scroll shadow on the thumbnail grid container (`scroll-shadow-vertical`)
+
+2. **Mobile bottom navigation bar** (`src/components/manga/mobile-bottom-nav.tsx` — new, ~165 lines):
+   - Sticky bottom bar visible only on screens < lg (lg:hidden)
+   - 3 tabs: Parse (rose), Chapters (violet), Library (emerald) — each with icon, label, optional badge
+   - Respects iOS safe-area insets via `env(safe-area-inset-bottom)`
+   - Active tab: gradient pill background behind icon (layoutId animation), top accent line indicator, scaled-up icon
+   - Badge counts: chapters count on Chapters tab, library count on Library tab
+   - Pulsing amber dot on Chapters tab when a download is active
+   - `tab-bounce` CSS animation on tap (spring-style press feedback)
+   - `useMobileTab` hook resets to 'parse' tab when crossing lg breakpoint upward
+   - In page.tsx: only the active tab's column is shown on mobile (lg:block + conditional hidden/block)
+   - Bottom padding spacer (`h-16 lg:hidden`) prevents content being hidden behind nav
+
+3. **Re-parse button in details dialog** (`download-details-dialog.tsx`):
+   - New "Re-parse" button (RefreshCw icon, violet accent) — hidden for demo:// URLs
+   - Loads the manga URL into the session, scrolls to the URL input, focuses it
+   - Toast notification confirms the action
+   - Wrapped actions row in `flex-wrap` for better mobile layout
+
+4. **Downloader service watchdog** (`mini-services/downloader/watchdog.sh` — new, ~100 lines):
+   - 3-tier health check: (1) process exists, (2) port listening, (3) HTTP polling returns 200
+   - Three modes: `--once` (one-shot check), `--loop [interval]` (continuous), `--status` (read-only)
+   - Logs to `mini-services/downloader/watchdog.log`
+   - Started in `--loop 30` mode as background process (nohup setsid) — checks every 30s, restarts if down
+   - Tested: killed service, ran watchdog once — detected down, restarted successfully
+
+Styling improvements (`src/app/globals.css` — added 6 new utility classes):
+- `.scroll-shadow-vertical`: top/bottom shadow indicators on scrollable containers (background-attachment: local technique)
+- `.thumb-active-ring`: glowing rose ring (2px solid + 16px blur halo), dark mode variant
+- `.tab-bounce`: spring-style bounce keyframe animation for tap feedback
+- `.gradient-pill`: subtle rose→pink gradient pill background (8% opacity)
+- `.kbd-hint`: styled `<kbd>` element with rose accent border, dark mode variant
+- `.thumb-skeleton`: pulse animation for thumbnail loading placeholders
+- `.lightbox-image`: rounded corners + drop shadow for lightbox images
+- `.nav-active-pill`: gradient pill background for active mobile nav tab
+- `.input-focus-ring`: double-ring focus indicator for dialog inputs
+
+Verification results (agent-browser through Caddy gateway port 81):
+- All 3 services running: Next.js (3000) ✓, Caddy (81) ✓, Downloader (3003) ✓
+- Downloader watchdog: RUNNING (pid 23705), background watchdog loop active (pid 23776)
+- Demo mode: 12 chapters loaded, 12 PDFs downloaded in ~19s, 12 ok / 0 failed
+- Deduplication: only Chapter_1.pdf through Chapter_12.pdf on disk (NO duplicates!)
+- Dedup log: "Replaced previous download for X (dedup)." for each chapter during download
+- Page preview: dialog opens, 6 thumbnails load (240x360 JPEG), lightbox opens with zoom (125% verified), kbd hints visible (5 kbd-hint elements)
+- Mobile bottom nav: visible at 390px viewport, hidden at 1280px, tab switching shows/hides columns correctly
+- Re-parse button: hidden for demo:// URLs (correct behavior), would appear for real manga URLs
+- Lint: 0 errors, 0 warnings
+- No console errors in dev.log
+- No errors in downloader.log
+
+Stage Summary:
+- **2 critical bugs fixed**: Duplicate download accumulation (file counter → explicit dedup), Batch ZIP durationMs TDZ bug (moved declaration before batch block)
+- **1 major new feature**: Per-chapter page preview dialog with lightbox viewer, zoom, keyboard nav — works for PDF/CBZ/ZIP via direct JPEG stream extraction (no heavy PDF renderer needed)
+- **1 new mobile UX feature**: Sticky bottom navigation bar with 3 tabs, badges, pulse indicator for active downloads, safe-area-aware
+- **1 quality-of-life feature**: Re-parse button in details dialog (loads URL into parser, scrolls to input, focuses it)
+- **1 stability improvement**: Downloader service watchdog running in background (30s interval), 3-tier health check, auto-restart on failure
+- **Styling polish**: 9 new CSS utility classes, enhanced page preview dialog with scroll shadows, active thumbnail rings, skeleton placeholders, styled kbd hints; mobile nav with gradient pills, tab bounce animation, layoutId-based indicator
+- **Cleanup**: 50 duplicate PDF files removed, 50 stale DB records removed, 12 clean records rebuilt
+- **Final state**: 13 DB records (1 Test + 12 Demo), 13 unique PDF files, no duplicates, dedup logic prevents future accumulation
+
+## Unresolved issues / risks & next-phase priorities
+1. **Page preview for arbitrary PDFs**: The JPEG SOI/EOI scanning technique works for downloader-generated PDFs (which embed one full-page JPEG per page) but might miss pages in PDFs that use other encodings (FlateDecode, CCITT, JBIG2, etc.). For our use case this is fine since the downloader always embeds JPEGs.
+2. **Mobile nav state not persisted**: If the user switches to a different tab and reloads, they're back on the Parse tab. Could persist the active tab in localStorage or URL hash.
+3. **Watchdog is process-based, not systemd-based**: The watchdog loop runs as a nohup background process. If the entire machine reboots, neither the watchdog nor the downloader will auto-start. A systemd unit or cron entry would be more robust, but crontab isn't available in this sandbox.
+4. **Page preview performance**: For chapters with 100+ pages, loading 100+ thumbnails at once could be slow. The `loading="lazy"` attribute helps, but a virtualized grid (e.g. react-window) would be more efficient. Currently capped by what's reasonable in the DOM (~200 thumbs).
+5. **Re-parse only loads URL**: The Re-parse button doesn't auto-trigger parsing — user still needs to click Parse. Could auto-trigger, but that might cause UX confusion if the URL is now CF-protected. Current behavior is safer.
+6. **Suggested next features**:
+   - Drag-to-reorder download queue (pause/resume/reorder chapters mid-download)
+   - PDF metadata preview in library (show what title/author was embedded)
+   - Global search palette (Cmd+K) across library + history + MangaDex
+   - Cookie jar auto-save integration with parse flow
+   - Bookmark/favorite manga for quick access
+   - Compare two downloads side-by-side (page-by-page diff)
+   - Export library as CSV/JSON for backup
+

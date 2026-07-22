@@ -329,12 +329,34 @@ async function downloadChapter(
     const mangaSlug = safeFileName(payload.mangaTitle)
     const outDir = path.join(DOWNLOAD_DIR, mangaSlug)
     await fs.mkdir(outDir, { recursive: true })
-    let pdfPath = path.join(outDir, `${fileBase}.${ext}`)
-    let counter = 1
-    while (existsSync(pdfPath)) {
-      pdfPath = path.join(outDir, `${fileBase}_${counter}.${ext}`)
-      counter++
+    const pdfPath = path.join(outDir, `${fileBase}.${ext}`)
+
+    // Deduplication: if the same chapter was previously downloaded, delete the
+    // old file and DB record so we don't accumulate Chapter_1.pdf,
+    // Chapter_1_1.pdf, Chapter_1_2.pdf… We overwrite the canonical filename
+    // and replace the DB row, keeping the most recent download.
+    try {
+      const existing = await db.download.findFirst({
+        where: {
+          mangaUrl: payload.mangaUrl,
+          chapterNumber: chapter.number,
+          format: ext,
+        },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (existing) {
+        // Delete the previous file (if it exists on disk) and the DB row.
+        if (existing.pdfPath && existsSync(existing.pdfPath)) {
+          await fs.unlink(existing.pdfPath).catch(() => {})
+        }
+        await db.download.delete({ where: { id: existing.id } }).catch(() => {})
+        log('info', `Replaced previous download for "${chapter.title}" (dedup).`)
+      }
+    } catch (dedupErr: any) {
+      // Don't fail the whole download if dedup lookup fails — just log it.
+      log('warn', `Dedup check failed for "${chapter.title}": ${dedupErr?.message || dedupErr}`)
     }
+
     await fs.writeFile(pdfPath, bytes)
 
     const durationMs = Date.now() - startedAt
@@ -439,6 +461,12 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
     }
   }
 
+  // Compute total duration NOW so the batch ZIP block (which may run below)
+  // and the final emit() both have access to it. (Previously this was declared
+  // after the batch ZIP block, which caused a Temporal Dead Zone ReferenceError
+  // when batchZip was enabled — silently swallowed by the try/catch.)
+  const durationMs = Date.now() - startedAt
+
   // Batch ZIP: if requested, pack all completed chapter files into one archive.
   if (payload.batchZip && success > 0) {
     try {
@@ -469,6 +497,13 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
         const batchSizeMB = (batchBytes.byteLength / (1024 * 1024)).toFixed(2)
         log('success', `✓ Batch ZIP created: ${batchName} (${batchSizeMB}MB, ${Object.keys(batchFiles).length} chapters)`)
 
+        // Dedup: remove any previous batch_zip record for this manga before
+        // creating a new one (so re-downloading with batchZip doesn't pile up
+        // multiple batch archives in the library).
+        await db.download.deleteMany({
+          where: { mangaUrl: payload.mangaUrl, format: 'batch_zip' },
+        }).catch(() => {})
+
         // Create a download record for the batch ZIP
         await db.download.create({
           data: {
@@ -492,7 +527,6 @@ async function runJob(jobId: string, payload: StartDownloadPayload) {
     }
   }
 
-  const durationMs = Date.now() - startedAt
   const avgSpeed = durationMs > 0 ? totalImages / (durationMs / 1000) : 0
   emit({
     type: 'complete',

@@ -12,8 +12,10 @@ import { DownloadsPanel } from '@/components/manga/downloads-panel'
 import { Footer } from '@/components/manga/footer'
 import { GlobalProgressOverlay } from '@/components/manga/global-progress-overlay'
 import { DownloadToastWatcher } from '@/components/manga/download-toast-watcher'
+import { MobileBottomNav, useMobileTab } from '@/components/manga/mobile-bottom-nav'
 import { useSession } from '@/lib/session'
 import { useDownloadStore } from '@/lib/store'
+import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { staggerContainer, fadeUp } from '@/lib/motion'
 import { BookOpen, ArrowDown, Keyboard } from 'lucide-react'
@@ -28,6 +30,19 @@ export default function HomePage() {
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const startDownload = useDownloadStore((s) => s.startDownload)
   const { theme, setTheme } = useTheme()
+  const [mobileTab, setMobileTab] = useMobileTab()
+
+  // Library count for the bottom nav badge
+  const { data: libData } = useQuery<{ items: Array<{ id: string }> }>({
+    queryKey: ['downloads'],
+    queryFn: async () => {
+      const res = await fetch('/api/downloads')
+      if (!res.ok) return { items: [] }
+      return res.json()
+    },
+    refetchInterval: 10000,
+  })
+  const libraryCount = libData?.items?.length ?? 0
 
   // Keyboard shortcuts
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -83,6 +98,12 @@ export default function HomePage() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
+  // Helper: should this column be visible on mobile?
+  // On lg+ screens, all columns are always visible (lg:block).
+  // On mobile, only the active tab's column is shown.
+  const colClass = (tab: 'parse' | 'chapters' | 'library') =>
+    `lg:block ${mobileTab === tab ? 'block' : 'hidden'}`
+
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-card/80 dark:to-background">
       <Header />
@@ -97,22 +118,23 @@ export default function HomePage() {
           <Hero />
         </motion.div>
 
-        {/* Responsive 3-column layout — stacks vertically on mobile, 12-col grid on desktop */}
+        {/* Responsive 3-column layout — stacks vertically on mobile, 12-col grid on desktop.
+            On mobile (< lg), only the active tab column is shown, controlled by MobileBottomNav. */}
         <motion.div variants={fadeUp} className="mt-4 sm:mt-6 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           {/* Left column: URL + settings + history */}
-          <div className="space-y-4 sm:space-y-6 lg:col-span-4">
+          <div className={`space-y-4 sm:space-y-6 lg:col-span-4 ${colClass('parse')}`}>
             <ParseCard />
             <HistoryPanel />
           </div>
 
           {/* Center column: chapters + progress */}
-          <div className="space-y-4 sm:space-y-6 lg:col-span-5">
+          <div className={`space-y-4 sm:space-y-6 lg:col-span-5 ${colClass('chapters')}`}>
             {manga ? <ChapterSelector /> : <EmptyChapterCard />}
             <ProgressPanel />
           </div>
 
           {/* Right column: library */}
-          <div className="lg:col-span-3">
+          <div className={`lg:col-span-3 ${colClass('library')}`}>
             <DownloadsPanel />
           </div>
         </motion.div>
@@ -121,6 +143,15 @@ export default function HomePage() {
       <Footer />
       <GlobalProgressOverlay />
       <DownloadToastWatcher />
+      <MobileBottomNav
+        active={mobileTab}
+        onChange={setMobileTab}
+        chaptersCount={manga ? manga.chapters.length : 0}
+        libraryCount={libraryCount}
+        downloading={isDownloading}
+      />
+      {/* Bottom padding spacer so content doesn't hide behind the mobile nav */}
+      <div className="h-16 lg:hidden" aria-hidden />
     </div>
   )
 }

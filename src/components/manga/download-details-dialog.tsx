@@ -17,11 +17,15 @@ import {
   Tag,
   Link2,
   Settings2,
+  Images,
+  RefreshCw,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { useToast } from '@/hooks/use-toast'
+import { useSession } from '@/lib/session'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
 import type { DownloadItem } from '@shared/types'
 
@@ -30,11 +34,32 @@ interface Props {
   open: boolean
   onClose: () => void
   onDelete?: (id: string) => void
+  onOpenPreview?: (item: DownloadItem) => void
 }
 
 /** A modal showing the full metadata of a download: cover, file info,
  *  chapter info, source URL, and quick actions (download / delete / open source). */
-export function DownloadDetailsDialog({ item, open, onClose, onDelete }: Props) {
+export function DownloadDetailsDialog({ item, open, onClose, onDelete, onOpenPreview }: Props) {
+  const { setUrl } = useSession()
+  const { toast } = useToast()
+
+  const handleLoadInParser = () => {
+    if (!item) return
+    setUrl(item.mangaUrl)
+    toast({
+      title: 'Loaded into parser',
+      description: `URL set — click Parse to re-fetch chapters from "${item.mangaTitle}".`,
+    })
+    onClose()
+    // Scroll to the URL input on mobile (parse column)
+    setTimeout(() => {
+      const input = document.querySelector('[data-action="url-input"]') as HTMLInputElement | null
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        input.focus({ preventScroll: true })
+      }
+    }, 100)
+  }
   return (
     <AnimatePresence>
       {open && item && (
@@ -186,12 +211,12 @@ export function DownloadDetailsDialog({ item, open, onClose, onDelete }: Props) 
             <Separator />
 
             {/* Actions */}
-            <div className="flex items-center justify-between gap-2 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4">
               <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                 <Tag className="h-3 w-3" />
                 <span>ID: <span className="font-mono">{item.id.slice(0, 12)}</span></span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {onDelete && (
                   <Button
                     variant="outline"
@@ -204,6 +229,32 @@ export function DownloadDetailsDialog({ item, open, onClose, onDelete }: Props) 
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Delete
+                  </Button>
+                )}
+                {item.mangaUrl && !item.mangaUrl.startsWith('demo://') && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1 text-xs text-violet-700 hover:bg-violet-50 hover:text-violet-800 dark:text-violet-400 dark:hover:bg-violet-950/50"
+                    onClick={handleLoadInParser}
+                    title="Load this manga's URL into the parser to re-fetch chapters"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Re-parse
+                  </Button>
+                )}
+                {onOpenPreview && item.format !== 'batch_zip' && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1 text-xs text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+                    onClick={() => {
+                      onOpenPreview(item)
+                      onClose()
+                    }}
+                  >
+                    <Images className="h-3.5 w-3.5" />
+                    Preview pages
                   </Button>
                 )}
                 <Button

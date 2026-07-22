@@ -36,6 +36,7 @@ import {
   Columns3,
   Album,
   BookOpen,
+  Images,
 } from 'lucide-react'
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -60,6 +61,7 @@ import type { DownloadItem } from '@shared/types'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { useDownloadStore } from '@/lib/store'
 import { DownloadDetailsDialog } from '@/components/manga/download-details-dialog'
+import { PagePreviewDialog } from '@/components/manga/page-preview-dialog'
 
 /* ------------------------------------------------------------------ */
 /*  Animated Counter — springs a numeric value from 0 → target        */
@@ -266,6 +268,7 @@ export function DownloadsPanel() {
   const [mangaFilter, setMangaFilter] = useState<string>('all')
   const [selectedItem, setSelectedItem] = useState<DownloadItem | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'flat' | 'grouped'>('flat')
   const [showAll, setShowAll] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -777,6 +780,10 @@ export function DownloadsPanel() {
                       setSelectedItem(d)
                       setDetailsOpen(true)
                     }}
+                    onOpenPreview={() => {
+                      setSelectedItem(d)
+                      setPreviewOpen(true)
+                    }}
                     batchMode={batchMode}
                     selected={selectedIds.has(d.id)}
                     toggleSelect={toggleSelect}
@@ -828,6 +835,15 @@ export function DownloadsPanel() {
         open={detailsOpen}
         onClose={() => setDetailsOpen(false)}
         onDelete={(id) => removeOne.mutate(id)}
+        onOpenPreview={(it) => {
+          setSelectedItem(it)
+          setPreviewOpen(true)
+        }}
+      />
+      <PagePreviewDialog
+        item={selectedItem}
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
       />
     </div>
   )
@@ -996,6 +1012,10 @@ function GroupedView({
                               setSelectedItem(d)
                               setDetailsOpen(true)
                             }}
+                            onOpenPreview={() => {
+                              setSelectedItem(d)
+                              setPreviewOpen(true)
+                            }}
                             compact
                             batchMode={batchMode}
                             selected={selectedIds.has(d.id)}
@@ -1055,10 +1075,11 @@ function GroupedView({
 /* ------------------------------------------------------------------ */
 /*  Download Card — enhanced with left border, chapter badge, size bar  */
 /* ------------------------------------------------------------------ */
-function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected, toggleSelect, avgFileSize }: {
+function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batchMode, selected, toggleSelect, avgFileSize }: {
   d: DownloadItem
   onDelete: () => void
   onOpenDetails: () => void
+  onOpenPreview: () => void
   compact?: boolean
   batchMode?: boolean
   selected?: boolean
@@ -1067,6 +1088,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
 }) {
   const fmt = d.format || 'pdf'
   const isFailed = d.status !== 'completed' && d.status !== 'success'
+  const isBatchZip = fmt === 'batch_zip'
   const retryRef = useRef<HTMLButtonElement>(null)
 
   // Mini progress bar for recently completed downloads (within last 30s)
@@ -1250,6 +1272,16 @@ function DownloadCard({ d, onDelete, onOpenDetails, compact, batchMode, selected
           >
             <InfoIcon className="h-3.5 w-3.5" />
           </button>
+          {/* Preview pages button — hidden for batch_zip (no single-chapter pages) */}
+          {!isBatchZip && (
+            <button
+              onClick={onOpenPreview}
+              className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 group-hover:opacity-100 dark:text-emerald-400 dark:hover:bg-emerald-950/50 ring-1 ring-transparent hover:ring-emerald-200/60 dark:hover:ring-emerald-800/40"
+              title="Preview pages"
+            >
+              <Images className="h-3.5 w-3.5" />
+            </button>
+          )}
           {/* Delete button */}
           <button
             onClick={onDelete}
