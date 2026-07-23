@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import dynamic from 'next/dynamic'
 import {
   Search,
   Loader2,
@@ -30,6 +31,7 @@ import {
   Eye,
   Heart,
   Fingerprint,
+  Library,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -63,6 +65,12 @@ import {
   getDomain,
 } from '@/lib/cookieJar'
 import { Clock, Trash2 } from 'lucide-react'
+
+// Lazy-load the repo browser dialog (heavy: react-query + ~12KB UI)
+const RepoBrowserDialog = dynamic(
+  () => import('@/components/manga/repo-browser-dialog').then((m) => ({ default: m.RepoBrowserDialog })),
+  { ssr: false },
+)
 
 // Motion-enabled shadcn Button
 const MotionButton = motion.create(Button)
@@ -128,6 +136,9 @@ export function ParseCard() {
   const [manualCookies, setManualCookies] = useState('')
   const [manualUA, setManualUA] = useState('')
   const [savedBypasses, setSavedBypasses] = useState<Array<{ domain: string; entry: any }>>([])
+
+  // Repo browser dialog
+  const [repoOpen, setRepoOpen] = useState(false)
 
   // Error state for local rendering
   const [errorPayload, setErrorPayload] = useState<any>(null)
@@ -438,7 +449,7 @@ export function ParseCard() {
             </MotionButton>
 
             {/* Quick-try suggestions */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] text-muted-foreground">Try:</span>
               {[
                 { label: 'MangaDex', url: 'https://mangadex.org/title/' },
@@ -454,6 +465,14 @@ export function ParseCard() {
                   {s.label}
                 </motion.button>
               ))}
+              <button
+                data-action="browse-sources"
+                onClick={() => setRepoOpen(true)}
+                className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted transition-colors"
+              >
+                <Library className="h-3 w-3" />
+                Browse sources
+              </button>
             </div>
 
             {/* Manual cookie bypass — clean, simplified */}
@@ -1133,6 +1152,19 @@ export function ParseCard() {
           MangaDex URLs are automatically detected and parsed via the public API.
         </p>
       </div>
+
+      {/* Repo browser dialog — lets the user browse extension repos and pick a source */}
+      <RepoBrowserDialog
+        open={repoOpen}
+        onClose={() => setRepoOpen(false)}
+        onSelectSource={(baseUrl, sourceName) => {
+          setUrl(baseUrl)
+          toast({
+            title: `Loaded ${sourceName}`,
+            description: 'Paste a series URL from this site to parse',
+          })
+        }}
+      />
     </div>
   )
 }

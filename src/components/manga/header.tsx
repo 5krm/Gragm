@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Cookie } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Cookie, Boxes } from 'lucide-react'
 import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
 import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
@@ -20,7 +21,15 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { CookieJarPanel } from '@/components/manga/cookie-jar-panel'
+import { useToast } from '@/hooks/use-toast'
+import { useSession } from '@/lib/session'
 import { getAllSavedBypasses } from '@/lib/cookieJar'
+
+// Lazy-load the repo browser dialog (it pulls in react-query + ~12KB of UI)
+const RepoBrowserDialog = dynamic(
+  () => import('@/components/manga/repo-browser-dialog').then((m) => ({ default: m.RepoBrowserDialog })),
+  { ssr: false },
+)
 
 /** Track the number of saved bypass entries. Re-checks on focus + storage events. */
 function useCookieCount() {
@@ -49,7 +58,9 @@ export function Header() {
   const { setTheme, theme } = useTheme()
   const [cookieOpen, setCookieOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [repoOpen, setRepoOpen] = useState(false)
   const cookieCount = useCookieCount()
+  const { toast } = useToast()
 
   useEffect(() => {
     connect()
@@ -149,6 +160,27 @@ export function Header() {
             </Tooltip>
           </TooltipProvider>
 
+          {/* Sources — browse manga extension repos */}
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  data-action="repo-browser"
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 rounded-full hover:bg-muted/60 hover:text-foreground transition-colors"
+                  onClick={() => setRepoOpen(true)}
+                >
+                  <Boxes className="h-4 w-4" />
+                  <span className="sr-only">Browse manga sources</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="text-xs">
+                Browse manga sources — pick a site to parse
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+
           {/* Cookie Jar — manage saved CF bypass cookies */}
           <TooltipProvider delayDuration={300}>
             <Tooltip>
@@ -213,6 +245,17 @@ export function Header() {
       </div>
       <CookieJarPanel open={cookieOpen} onClose={() => setCookieOpen(false)} />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <RepoBrowserDialog
+        open={repoOpen}
+        onClose={() => setRepoOpen(false)}
+        onSelectSource={(baseUrl, sourceName) => {
+          useSession.getState().setUrl(baseUrl)
+          toast({
+            title: `Loaded ${sourceName}`,
+            description: 'Paste a series URL from this site to parse',
+          })
+        }}
+      />
     </header>
   )
 }

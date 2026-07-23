@@ -1320,3 +1320,68 @@ Stage Summary:
    - Add a "Test cookies" button that does a quick HEAD request to verify the cookies still work before parsing
    - Add cookie expiration warnings (toast when a saved cookie is about to expire)
    - Add a "Solve with browser" button in the Cookie Jar modal that triggers the Puppeteer bypass for a domain
+
+
+---
+Task ID: phase-12-A
+Agent: full-stack-developer (repo browser UI)
+Task: Build manga repo browser dialog and wire into header + parse-card
+
+Work Log:
+- Read worklog.md (project at phase-11, mature codebase with cookie jar + manual bypass already implemented)
+- Read existing backend: shared/repoSources.ts (types + languageName/languageFlag helpers), src/lib/repoCache.ts (5-repo in-memory cache), src/app/api/repos/route.ts + search/route.ts + refresh/route.ts — all confirmed working via curl
+- Read existing UI patterns: cookie-jar-panel.tsx (custom modal pattern), keyboard-shortcuts-dialog.tsx (simpler dialog), header.tsx (Cookie Jar button + useCookieCount hook), parse-card.tsx (URL input + "Try:" quick suggestions row)
+- Verified React Query is set up globally via src/components/providers.tsx (QueryClientProvider with 15s staleTime, 1 retry)
+
+Step 1 — Created `src/components/manga/repo-browser-dialog.tsx` (~440 lines):
+- Custom modal (no framer-motion, no gradients): fixed inset overlay with bg-black/60, centered card with max-w-3xl + max-h-[90vh], solid bg-card + border border-border
+- Header: title "Manga Sources" + subtitle "Browse 5 extension repos — pick a source to parse" + close (X) button
+- Sticky filter bar: search Input with Search icon (debounced 300ms via useEffect+setTimeout), Refresh button (rotates icon while refreshing via animate-spin), 16 language chips (All + 15 top languages) in horizontal scroll with no-scrollbar class, 5 repo filter chips with colored dots (keiyoushi=sky, yuzono=violet, mojuru=rose, kareadita=emerald, suwayomi=amber), Cursed repo shows NSFW tag, NSFW Switch (shadcn) labeled "Show NSFW" with amber warning banner when on, results count line
+- Results list (ScrollArea): each result is a card with chevron (rotates 90° on expand), clean ext name (strips "Tachiyomi: " prefix), repo badge (colored), top-3 source language badges with flags, source count, NSFW badge (Flame icon, only when NSFW toggle on), CF badge (ShieldAlert icon, amber, if any source hasCloudflare=1). Click expands to show source list — each row: flag + name + lang code (monospace) + truncated baseUrl (monospace) + Use button (outline with Check icon). Click Use → calls onSelectSource(baseUrl, sourceName) and closes dialog
+- Empty state: Inbox icon in bordered box + "No sources found. Try a different language or search term." — no animated illustration
+- Loading state: 6 skeleton cards (gray rectangles for name + badges)
+- Footer: helpful text explaining what the catalogs are + Close button
+- Performance: useQuery with placeholderData=(prev)=>prev (keepPreviousData), enabled:open, 30s staleTime; useQuery for /api/repos summaries (5min staleTime); debounce 300ms; cap results at 200 (API enforces)
+- Accessibility: role="dialog", aria-modal="true", aria-labelledby, body scroll lock, Escape key closes, search input auto-focuses 60ms after open, aria-pressed on chips, aria-expanded on cards
+
+Step 2 — Wired into `src/components/manga/header.tsx`:
+- Added dynamic import: `const RepoBrowserDialog = dynamic(() => import('@/components/manga/repo-browser-dialog').then(m => ({ default: m.RepoBrowserDialog })), { ssr: false })`
+- Added Boxes icon from lucide-react
+- Added `repoOpen` state + `useToast` hook + `useSession` import
+- Added "Sources" button (data-action="repo-browser") between Keyboard shortcuts and Cookie Jar buttons — ghost variant, Boxes icon, hover:bg-muted/60
+- Rendered dialog at bottom of header — onSelectSource calls `useSession.getState().setUrl(baseUrl)` + toast "Loaded ${sourceName}" / "Paste a series URL from this site to parse"
+
+Step 3 — Wired into `src/components/manga/parse-card.tsx`:
+- Added dynamic import (same pattern as header)
+- Added Library icon from lucide-react
+- Added `repoOpen` state
+- Added "Browse sources" button (data-action="browse-sources") at the end of the "Try:" quick-suggestions row (ml-auto pushes it right; flex-wrap on the row keeps it on its own line on narrow screens)
+- Rendered dialog at bottom of ParseCard component — onSelectSource calls `setUrl(baseUrl)` (already in scope from useSession) + same toast
+
+Design constraint adherence ("less AI on the ui design"):
+- Solid bg-card / bg-background / bg-muted — NO gradients anywhere in the dialog
+- Simple border border-border — NO gradient borders
+- Only `transition-colors` on hover for cards/chips/buttons — NO framer-motion scale/rotate animations
+- Standard shadcn components: Button, Input, Switch, Badge, ScrollArea
+- Rose accent used only for active LangChip + expanded card border (sparingly)
+- No sparkle icons, no animated illustrations, no pulsing dots, no gradient text
+- Clear typography hierarchy via font-weight (font-bold, font-semibold, font-medium) + size, not color
+- Empty state is a single bordered Inbox icon + text — no animated cookie/illustration
+- Footer feels like a settings panel footnote, not a landing page CTA
+
+Verification (agent-browser through localhost:3000):
+- Lint: 0 errors, 0 warnings
+- Dev log: no compile errors, multiple successful /api/repos + /api/repos/search calls logged (200 responses, ~6-25ms each)
+- Desktop 1280x800: Sources button (Boxes icon) opens dialog with all 5 repos loaded, search works (typed "mangadex" → 2 results, "mangaplus" → 4 results), language chip filter works (clicked English), expanding a card shows source list with Use buttons, clicking Use fills URL input (https://mangadex.org) and closes dialog, toast notification appears
+- Desktop: NSFW toggle works (off by default, on shows NSFW badges with Flame icon + amber warning banner, "manhwa" search returns NSFW-tagged results like "ArabManhwa NSFW")
+- Mobile 390x844: Dialog opens full-width, language chips scroll horizontally (no-scrollbar), repo chips wrap, footer text wraps cleanly (no overflow — verified scrollWidth === clientWidth on the footer paragraph), source cards stack vertically
+- Parse-card integration: "Browse sources" button (Library icon) appears in the Try: row, opens same dialog, selecting a source fills the URL input (tested with MANGA Plus → https://mangaplus.shueisha.co.jp) + shows toast
+- VLM ratings: cleanliness 8/10, "Excellent 'Less AI' execution — uses flat colors, subtle shadows, clean typography without any unnecessary gradients, glows, or distracting animations"; expanded source list "highly readable" with "Use buttons clearly visible"; mobile "generally usable" with "adequate padding and spacing for touch targets"
+- No body overflow introduced by the dialog itself (dialog scrollWidth === clientWidth === 390px on mobile; pre-existing body overflow from other page components is unrelated)
+
+Stage Summary:
+- 1 new feature: manga sources browser dialog with search, language filter (16 chips), repo filter (5 repos with colored badges), NSFW toggle, expandable source cards, and baseUrl selection — wired into BOTH the header (Sources button) and the parse-card (Browse sources button in the Try: row)
+- 3 files: src/components/manga/repo-browser-dialog.tsx (new, ~440 lines), src/components/manga/header.tsx (modified — added Sources button + lazy dialog + useToast/useSession imports), src/components/manga/parse-card.tsx (modified — added Browse sources button + lazy dialog + repoOpen state + Library icon)
+- Performance: dialog lazy-loaded via next/dynamic with ssr:false in both parents (keeps initial bundle small), search debounced 300ms, React Query with keepPreviousData for smooth filter transitions, results capped at 200
+- Design: strictly follows "less AI" constraint — solid colors, simple borders, transition-colors only, standard shadcn components, rose accent used sparingly for active states, no gradients/sparkles/animations
+- End-to-end verified on desktop + mobile: search → filter → expand → Use → URL filled + toast → dialog closes
