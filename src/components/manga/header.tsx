@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
-import { BookOpenCheck, Wifi, WifiOff, Zap, Sun, Moon, Monitor, Keyboard, Cookie, Boxes } from 'lucide-react'
+import { BookOpenCheck, Wifi, WifiOff, Sun, Moon, Monitor, Keyboard, Cookie, Boxes } from 'lucide-react'
 import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
-import { motion } from 'framer-motion'
 import { useDownloadStore } from '@/lib/store'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
@@ -72,33 +71,21 @@ export function Header() {
   }, [connect])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/50 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <motion.div
-            initial={{ scale: 0.9 }}
-            animate={{ scale: 1 }}
-            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="relative grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-500/25 dark:shadow-rose-500/10"
-          >
+    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+        <div className="flex items-center gap-2.5">
+          <div className="relative grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
             <BookOpenCheck className="h-5 w-5" />
-            <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-amber-400 text-[9px] font-black text-amber-950 ring-2 ring-background">
-              <Zap className="h-2.5 w-2.5" />
-            </span>
             {isDownloading && (
-              <motion.span
-                className="absolute -bottom-1 -left-1 grid h-3 w-3 place-items-center rounded-full bg-emerald-400 ring-1 ring-background"
-                animate={{ scale: [1, 1.3, 1], opacity: [1, 0.5, 1] }}
-                transition={{ duration: 1, repeat: Infinity }}
-              />
+              <span className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
             )}
-          </motion.div>
+          </div>
           <div className="leading-tight">
-            <h1 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
-              Manga<span className="text-rose-600 dark:text-rose-400">Grabber</span>
+            <h1 className="text-sm font-bold tracking-tight text-foreground">
+              MangaGrabber
             </h1>
-            <p className="hidden text-[11px] font-medium text-muted-foreground sm:block">
-              Hybrid Fast Downloader · Cloudflare-aware · PDF · CBZ · ZIP
+            <p className="hidden text-[10px] text-muted-foreground sm:block">
+              Hybrid Downloader · PDF · CBZ · ZIP
             </p>
           </div>
         </div>
@@ -108,29 +95,20 @@ export function Header() {
           <TooltipProvider delayDuration={300}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <motion.span
-                  layout
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition-colors ${
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                     connected && serviceOk
-                      ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-800'
-                      : 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-400 dark:ring-rose-800'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400'
+                      : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400'
                   }`}
                 >
                   {connected && serviceOk ? (
-                    <>
-                      <motion.span
-                        aria-hidden
-                        animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
-                        transition={{ duration: 1.6, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 }}
-                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
-                      />
-                      <Wifi className="h-3.5 w-3.5" />
-                    </>
+                    <Wifi className="h-3.5 w-3.5" />
                   ) : (
                     <WifiOff className="h-3.5 w-3.5" />
                   )}
                   {connected && serviceOk ? 'Online' : 'Offline'}
-                </motion.span>
+                </span>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
                 {connected && serviceOk
@@ -194,16 +172,12 @@ export function Header() {
                 >
                   <Cookie className="h-4 w-4" />
                   {cookieCount > 0 && (
-                    <motion.span
-                      key={cookieCount}
-                      initial={{ scale: 0.5, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-background"
+                    <span
+                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white ring-2 ring-background"
                       aria-label={`${cookieCount} saved cookie sessions`}
                     >
                       {cookieCount}
-                    </motion.span>
+                    </span>
                   )}
                   <span className="sr-only">Cookie Jar</span>
                 </Button>

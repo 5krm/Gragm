@@ -389,51 +389,16 @@ a:focus-visible,
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   Animated Gradient Border — rotating rose/emerald/violet
+   Placeholder text — ensure readable contrast (accessibility)
    ═══════════════════════════════════════════════════════════════════ */
-@keyframes gradient-shift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+input::placeholder,
+textarea::placeholder {
+  color: oklch(0.5 0.01 0 / 0.9);
+  opacity: 1;
 }
-
-.gradient-border {
-  position: relative;
-  isolation: isolate;
-}
-.gradient-border::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
-  background: linear-gradient(135deg,
-    oklch(0.6 0.22 15),
-    oklch(0.6 0.18 163),
-    oklch(0.55 0.22 290),
-    oklch(0.75 0.18 80),
-    oklch(0.6 0.22 15));
-  background-size: 300% 300%;
-  animation: gradient-shift 6s ease infinite;
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: -1;
-}
-
-.dark .gradient-border::before {
-  background: linear-gradient(135deg,
-    oklch(0.65 0.22 15),
-    oklch(0.65 0.18 163),
-    oklch(0.6 0.22 290),
-    oklch(0.78 0.16 80),
-    oklch(0.65 0.22 15));
-  background-size: 300% 300%;
-}
-
-/* Thin variant — 1px border, subtler */
-.gradient-border-thin::before {
-  padding: 1px;
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: oklch(0.6 0.01 0 / 0.9);
 }
 
 /* ═══════════════════════════════════════════════════════════════════

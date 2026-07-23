@@ -24,7 +24,6 @@ import {
   List,
   RotateCw,
   FolderDown,
-  Image as ImageIcon,
   Zap,
   Hash,
   ArrowDownFromLine,
@@ -56,7 +55,7 @@ import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@/component
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { formatBytes, formatDuration, timeAgo } from '@/lib/format'
-import { fadeUp, staggerContainer, scaleIn, fadeIn, EASE_OUT } from '@/lib/motion'
+import { EASE_OUT } from '@/lib/motion'
 import type { DownloadItem } from '@shared/types'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { useDownloadStore } from '@/lib/store'
@@ -93,18 +92,16 @@ function AnimatedCounter({ value, formatter, className }: {
 function SparklineBar({ value, max, color }: { value: number; max: number; color: 'rose' | 'emerald' | 'amber' | 'violet' }) {
   const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0
   const barColors = {
-    rose: 'from-rose-400 to-rose-500 dark:from-rose-500 dark:to-rose-600',
-    emerald: 'from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600',
-    amber: 'from-amber-400 to-amber-500 dark:from-amber-500 dark:to-amber-600',
-    violet: 'from-violet-400 to-violet-500 dark:from-violet-500 dark:to-violet-600',
+    rose: 'bg-rose-500',
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    violet: 'bg-violet-500',
   }
   return (
     <div className="h-1 w-full rounded-full bg-muted/60 overflow-hidden">
-      <motion.div
-        initial={{ width: 0 }}
-        animate={{ width: `${pct}%` }}
-        transition={{ duration: 0.5, ease: EASE_OUT }}
-        className={`h-full rounded-full bg-gradient-to-r ${barColors[color]}`}
+      <div
+        className={`h-full rounded-full ${barColors[color]}`}
+        style={{ width: `${pct}%` }}
       />
     </div>
   )
@@ -135,10 +132,10 @@ function fmtColor(fmt?: string) {
 }
 
 function fmtBadgeColor(fmt?: string) {
-  if (fmt === 'cbz') return 'ring-1 ring-amber-200/60 dark:ring-amber-800/40 text-amber-600 dark:text-amber-400 bg-gradient-to-r from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/30'
-  if (fmt === 'zip') return 'ring-1 ring-emerald-200/60 dark:ring-emerald-800/40 text-emerald-600 dark:text-emerald-400 bg-gradient-to-r from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/30'
-  if (fmt === 'batch_zip') return 'ring-1 ring-violet-200/60 dark:ring-violet-800/40 text-violet-600 dark:text-violet-400 bg-gradient-to-r from-violet-50 to-violet-100 dark:from-violet-950/50 dark:to-violet-900/30'
-  return 'ring-1 ring-rose-200/60 dark:ring-rose-800/40 text-rose-600 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-rose-100 dark:from-rose-950/50 dark:to-rose-900/30'
+  if (fmt === 'cbz') return 'border border-amber-200 dark:border-amber-800 text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40'
+  if (fmt === 'zip') return 'border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40'
+  if (fmt === 'batch_zip') return 'border border-violet-200 dark:border-violet-800 text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/40'
+  return 'border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40'
 }
 
 /** Left border color classes for format type */
@@ -149,12 +146,12 @@ function fmtBorderColor(fmt?: string) {
   return 'border-l-rose-400 dark:border-l-rose-500'
 }
 
-/** Accent gradient for hover reveal */
+/** Accent solid tint (kept for reference) */
 function fmtAccent(fmt?: string) {
-  if (fmt === 'cbz') return 'from-amber-500/10 to-transparent'
-  if (fmt === 'zip') return 'from-emerald-500/10 to-transparent'
-  if (fmt === 'batch_zip') return 'from-violet-500/10 to-transparent'
-  return 'from-rose-500/10 to-transparent'
+  if (fmt === 'cbz') return 'bg-amber-500/10'
+  if (fmt === 'zip') return 'bg-emerald-500/10'
+  if (fmt === 'batch_zip') return 'bg-violet-500/10'
+  return 'bg-rose-500/10'
 }
 
 function fmtSolid(fmt?: string) {
@@ -193,14 +190,12 @@ function fmtChapterBadgeColor(fmt?: string) {
 function FormatBadge({ fmt }: { fmt: string }) {
   const label = fmt === 'batch_zip' ? 'Batch' : fmt.toUpperCase()
   return (
-    <motion.span
-      whileHover={{ scale: 1.08, y: -1 }}
-      transition={{ duration: 0.15, ease: EASE_OUT }}
+    <span
       className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase cursor-default select-none ${fmtBadgeColor(fmt)}`}
     >
       {fmtIcon(fmt)}
       {label}
-    </motion.span>
+    </span>
   )
 }
 
@@ -223,11 +218,9 @@ function FileSizeBar({ sizeBytes, avgSize }: { sizeBytes: number; avgSize: numbe
   const fmt = 'rose' // default, we'll use the item's format in context
   return (
     <div className="h-0.5 w-16 rounded-full bg-muted/40 overflow-hidden">
-      <motion.div
-        initial={{ width: 0 }}
-        animate={{ width: `${Math.max(pct, 8)}%` }}
-        transition={{ duration: 0.4, ease: EASE_OUT }}
-        className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-500 dark:from-rose-500 dark:to-rose-600"
+      <div
+        className="h-full rounded-full bg-rose-500"
+        style={{ width: `${Math.max(pct, 8)}%` }}
       />
     </div>
   )
@@ -236,19 +229,17 @@ function FileSizeBar({ sizeBytes, avgSize }: { sizeBytes: number; avgSize: numbe
 function FileSizeBarColored({ sizeBytes, avgSize, fmt }: { sizeBytes: number; avgSize: number; fmt: string }) {
   const pct = avgSize > 0 ? Math.min((sizeBytes / avgSize) * 50, 100) : 0
   const barColors = {
-    rose: 'from-rose-400 to-rose-500 dark:from-rose-500 dark:to-rose-600',
-    amber: 'from-amber-400 to-amber-500 dark:from-amber-500 dark:to-amber-600',
-    emerald: 'from-emerald-400 to-emerald-500 dark:from-emerald-500 dark:to-emerald-600',
-    violet: 'from-violet-400 to-violet-500 dark:from-violet-500 dark:to-violet-600',
+    rose: 'bg-rose-500',
+    amber: 'bg-amber-500',
+    emerald: 'bg-emerald-500',
+    violet: 'bg-violet-500',
   }
   const colorName = fmtColorName(fmt)
   return (
     <div className="h-0.5 w-16 rounded-full bg-muted/40 overflow-hidden">
-      <motion.div
-        initial={{ width: 0 }}
-        animate={{ width: `${Math.max(pct, 8)}%` }}
-        transition={{ duration: 0.4, ease: EASE_OUT }}
-        className={`h-full rounded-full bg-gradient-to-r ${barColors[colorName]}`}
+      <div
+        className={`h-full rounded-full ${barColors[colorName]}`}
+        style={{ width: `${Math.max(pct, 8)}%` }}
       />
     </div>
   )
@@ -524,7 +515,7 @@ export function DownloadsPanel() {
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25, ease: EASE_OUT }}
-            className="border-b border-border/40 bg-gradient-to-r from-rose-50/50 to-pink-50/30 dark:from-rose-950/30 dark:to-pink-950/20 overflow-hidden"
+            className="border-b border-border/40 bg-rose-50/50 dark:bg-rose-950/30 overflow-hidden"
           >
             <div className="flex items-center gap-2 px-4 py-2.5">
               <Button
@@ -547,7 +538,7 @@ export function DownloadsPanel() {
                 <>
                   <Button
                     size="sm"
-                    className="h-7 gap-1.5 text-[11px] bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm hover:shadow-md"
+                    className="h-7 gap-1.5 text-[11px] bg-rose-500 dark:bg-rose-600 text-white hover:bg-rose-600 dark:hover:bg-rose-700"
                     onClick={() => removeSelected.mutate(Array.from(selectedIds))}
                     disabled={removeSelected.isPending}
                   >
@@ -577,27 +568,16 @@ export function DownloadsPanel() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.97 }}
             transition={{ duration: 0.5, ease: EASE_OUT }}
-            className="relative overflow-hidden border-b border-emerald-200/40 dark:border-emerald-800/40 bg-gradient-to-r from-emerald-50/60 via-rose-50/40 to-pink-50/30 dark:from-emerald-950/30 dark:via-rose-950/20 dark:to-pink-950/10 p-4"
+            className="relative overflow-hidden border-b border-emerald-200/40 dark:border-emerald-800/40 bg-emerald-50/60 dark:bg-emerald-950/30 p-4"
           >
-            {/* Shimmer overlay */}
-            <div className="absolute inset-0 shimmer-bg" />
             <div className="relative flex items-center gap-3">
-              <motion.div
-                animate={{ rotate: [0, 15, -5, 10, 0], scale: [1, 1.1, 1, 1.05, 1] }}
-                transition={{ duration: 1.5, ease: 'easeInOut' }}
-                className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-500 text-white shadow-lg shadow-emerald-500/30"
-              >
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500 text-white">
                 <PartyPopper className="h-5 w-5" />
-              </motion.div>
+              </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-foreground flex items-center gap-1.5">
                   Download complete!
-                  <motion.span
-                    animate={{ scale: [1, 1.2, 1], opacity: [1, 0.7, 1] }}
-                    transition={{ duration: 0.8, repeat: 3 }}
-                  >
-                    <Sparkles className="h-4 w-4 text-amber-500" />
-                  </motion.span>
+                  <Sparkles className="h-4 w-4 text-amber-500" />
                 </div>
                 <div className="text-[11px] text-muted-foreground">
                   {summary?.success} ok · {summary?.totalImages} images · {formatDuration(summary?.durationMs || 0)} · {summary?.avgSpeed?.toFixed(1)} img/s
@@ -610,16 +590,12 @@ export function DownloadsPanel() {
 
       {/* Enhanced Stats dashboard — 2x2 grid with colored backgrounds */}
       {items.length > 0 && (
-        <motion.div
-          variants={staggerContainer(0.06, 0.02)}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-2 gap-3 border-b border-border/40 p-4 bg-gradient-to-br from-muted/20 to-transparent"
+        <div
+          className="grid grid-cols-2 gap-3 border-b border-border/40 p-4 bg-muted/20"
         >
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-rose-50/50 to-card dark:from-rose-950/20 dark:to-card p-3 shadow-sm">
-            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-rose-500/10 blur-2xl" />
-            <div className="relative flex items-center gap-2.5">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 ring-1 ring-rose-200/60 dark:ring-rose-800/40">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400">
                 <Hash className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -631,12 +607,11 @@ export function DownloadsPanel() {
                 <SparklineBar value={items.length} max={Math.max(items.length * 2, 1)} color="rose" />
               </div>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-emerald-50/50 to-card dark:from-emerald-950/20 dark:to-card p-3 shadow-sm">
-            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-emerald-500/10 blur-2xl" />
-            <div className="relative flex items-center gap-2.5">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-200/60 dark:ring-emerald-800/40">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
                 <FileCheck2 className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -648,12 +623,11 @@ export function DownloadsPanel() {
                 <SparklineBar value={totalPages} max={maxPages * items.length} color="emerald" />
               </div>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-amber-50/50 to-card dark:from-amber-950/20 dark:to-card p-3 shadow-sm">
-            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-amber-500/10 blur-2xl" />
-            <div className="relative flex items-center gap-2.5">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 ring-1 ring-amber-200/60 dark:ring-amber-800/40">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
                 <BarChart3 className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -666,12 +640,11 @@ export function DownloadsPanel() {
                 <SparklineBar value={totalSize} max={maxFileSize * items.length} color="amber" />
               </div>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div variants={fadeUp} className="relative overflow-hidden rounded-xl border border-border/40 bg-gradient-to-br from-violet-50/50 to-card dark:from-violet-950/20 dark:to-card p-3 shadow-sm">
-            <div className="absolute -top-6 -right-6 h-16 w-16 rounded-full bg-violet-500/10 blur-2zl" />
-            <div className="relative flex items-center gap-2.5">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400 ring-1 ring-violet-200/60 dark:ring-violet-800/40">
+          <div className="rounded-xl border border-border bg-card p-3">
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-50 dark:bg-violet-950/50 text-violet-600 dark:text-violet-400">
                 <TrendingUp className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -684,13 +657,13 @@ export function DownloadsPanel() {
                 <SparklineBar value={avgSpeed} max={Math.max(avgSpeed * 2, 1)} color="violet" />
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
 
       {/* Search & Filter bar — enhanced with sort selector */}
       {items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-gradient-to-r from-muted/30 to-muted/10 p-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-muted/30 p-3">
           <div className="relative flex-1 min-w-[120px]">
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
@@ -771,37 +744,31 @@ export function DownloadsPanel() {
             />
           ) : (
             /* ---------- FLAT LIST VIEW ---------- */
-            <motion.ul layout className="divide-y divide-border/10">
-              <AnimatePresence initial={false}>
-                {displayItems.map((d) => (
-                  <DownloadCard
-                    key={d.id}
-                    d={d}
-                    onDelete={() => removeOne.mutate(d.id)}
-                    onOpenDetails={() => {
-                      setSelectedItem(d)
-                      setDetailsOpen(true)
-                    }}
-                    onOpenPreview={() => {
-                      setSelectedItem(d)
-                      setPreviewOpen(true)
-                    }}
-                    batchMode={batchMode}
-                    selected={selectedIds.has(d.id)}
-                    toggleSelect={toggleSelect}
-                    avgFileSize={avgFileSize}
-                  />
-                ))}
-              </AnimatePresence>
-            </motion.ul>
+            <ul className="divide-y divide-border/10">
+              {displayItems.map((d) => (
+                <DownloadCard
+                  key={d.id}
+                  d={d}
+                  onDelete={() => removeOne.mutate(d.id)}
+                  onOpenDetails={() => {
+                    setSelectedItem(d)
+                    setDetailsOpen(true)
+                  }}
+                  onOpenPreview={() => {
+                    setSelectedItem(d)
+                    setPreviewOpen(true)
+                  }}
+                  batchMode={batchMode}
+                  selected={selectedIds.has(d.id)}
+                  toggleSelect={toggleSelect}
+                  avgFileSize={avgFileSize}
+                />
+              ))}
+            </ul>
           )}
           {/* Show more / Show all pagination */}
           {viewMode === 'flat' && hasMore && !showAll && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex items-center justify-center p-3 border-t border-border/20"
-            >
+            <div className="flex items-center justify-center p-3 border-t border-border/20">
               <Button
                 variant="ghost"
                 size="sm"
@@ -811,14 +778,10 @@ export function DownloadsPanel() {
                 <ChevronDown className="h-3.5 w-3.5" />
                 Show all {filteredItems.length} downloads
               </Button>
-            </motion.div>
+            </div>
           )}
           {viewMode === 'flat' && showAll && hasMore && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="flex items-center justify-center p-3 border-t border-border/20"
-            >
+            <div className="flex items-center justify-center p-3 border-t border-border/20">
               <Button
                 variant="ghost"
                 size="sm"
@@ -828,7 +791,7 @@ export function DownloadsPanel() {
                 <ChevronRight className="h-3.5 w-3.5 rotate-90" />
                 Show first {MAX_DEFAULT} only
               </Button>
-            </motion.div>
+            </div>
           )}
         </div>
       </ScrollArea>
@@ -905,9 +868,8 @@ function GroupedView({
   const displayedGroupCount = showAll ? groups.length : Math.min(groups.length, 5)
 
   return (
-    <motion.div layout className="divide-y divide-border/10">
-      <AnimatePresence initial={false}>
-        {groups.slice(0, displayedGroupCount).map(([mangaTitle, groupItems]) => {
+    <div className="divide-y divide-border/10">
+      {groups.slice(0, displayedGroupCount).map(([mangaTitle, groupItems]) => {
           const isOpen = openGroups[mangaTitle] ?? false
           const totalGroupSize = groupItems.reduce((s, d) => s + Number(d.fileSizeBytes || 0), 0)
           const totalGroupPages = groupItems.reduce((s, d) => s + Number(d.imageCount || 0), 0)
@@ -921,25 +883,19 @@ function GroupedView({
 
           return (
             <Collapsible key={mangaTitle} open={isOpen} onOpenChange={() => toggleGroup(mangaTitle)}>
-              {/* Enhanced group header — bigger, bolder, with cover and count badge */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="group relative"
-              >
+              {/* Group header */}
+              <div className="group relative">
                 <CollapsibleTrigger asChild>
                   <button className="relative flex w-full items-center gap-3 p-3 transition-colors hover:bg-accent/30 text-left cursor-pointer">
-                    {/* Expand/collapse chevron with animation */}
-                    <motion.span
-                      animate={{ rotate: isOpen ? 90 : 0 }}
-                      transition={{ duration: 0.2, ease: EASE_OUT }}
-                      className="grid h-5 w-5 place-items-center rounded-md text-muted-foreground"
+                    {/* Expand/collapse chevron */}
+                    <span
+                      className={`grid h-5 w-5 place-items-center rounded-md text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
-                    </motion.span>
+                    </span>
 
-                    {/* Cover thumbnail — larger */}
-                    <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border/40 transition-all duration-200 group-hover:ring-rose-300/60 dark:group-hover:ring-rose-700/40">
+                    {/* Cover thumbnail */}
+                    <div className="relative h-12 w-9 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-border/40">
                       {coverUrl ? (
                         <img
                           src={coverUrl}
@@ -991,7 +947,7 @@ function GroupedView({
                     </Button>
                   </button>
                 </CollapsibleTrigger>
-              </motion.div>
+              </div>
 
               {/* Collapsible content: chapter cards with expand/collapse animation */}
               <CollapsibleContent forceMount>
@@ -1033,15 +989,10 @@ function GroupedView({
             </Collapsible>
           )
         })}
-      </AnimatePresence>
 
       {/* Show more groups */}
       {groups.length > 5 && !showAll && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex items-center justify-center p-3 border-t border-border/20"
-        >
+        <div className="flex items-center justify-center p-3 border-t border-border/20">
           <Button
             variant="ghost"
             size="sm"
@@ -1051,14 +1002,10 @@ function GroupedView({
             <ChevronDown className="h-3.5 w-3.5" />
             Show all {totalCount} downloads in {groups.length} groups
           </Button>
-        </motion.div>
+        </div>
       )}
       {showAll && groups.length > 5 && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex items-center justify-center p-3 border-t border-border/20"
-        >
+        <div className="flex items-center justify-center p-3 border-t border-border/20">
           <Button
             variant="ghost"
             size="sm"
@@ -1068,9 +1015,9 @@ function GroupedView({
             <ChevronRight className="h-3.5 w-3.5 rotate-90" />
             Collapse groups
           </Button>
-        </motion.div>
+        </div>
       )}
-    </motion.div>
+    </div>
   )
 }
 
@@ -1105,38 +1052,20 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
   const avgSize = avgFileSize || fileSizeNum
 
   return (
-    <motion.li
-      layout
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.22, ease: EASE_OUT }}
-      className={`group relative overflow-hidden border-l-3 ${fmtBorderColor(fmt)}`}
+    <li
+      className={`group relative overflow-hidden border-l-3 transition-colors hover:bg-muted/50 ${fmtBorderColor(fmt)}`}
     >
-      {/* Animated gradient reveal on hover */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        whileHover={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-        className={`absolute inset-0 bg-gradient-to-r ${fmtAccent(fmt)} via-transparent to-transparent pointer-events-none`}
-      />
-      {/* Hover lift shadow */}
-      <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-rose-500/0 via-emerald-500/0 to-transparent group-hover:from-rose-500/20 group-hover:via-emerald-500/10 transition-all duration-300 pointer-events-none" />
       {/* Selection highlight */}
       {batchMode && selected && (
         <div className="absolute inset-0 bg-rose-50/30 dark:bg-rose-950/20 ring-2 ring-rose-400/30 dark:ring-rose-500/30 inset-ring pointer-events-none" />
       )}
 
-      <motion.div
-        whileHover={{ y: -2, boxShadow: '0 6px 16px rgba(0,0,0,0.1)' }}
-        transition={{ duration: 0.2 }}
-        className={`relative flex items-center gap-3 transition-colors group-hover:bg-accent/30 ${compact ? 'p-2.5' : 'p-3'}`}
+      <div
+        className={`relative flex items-center gap-3 ${compact ? 'p-2.5' : 'p-3'}`}
       >
         {/* Batch select checkbox */}
         {batchMode && (
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
+          <button
             onClick={() => toggleSelect?.(d.id)}
             className="shrink-0 grid h-5 w-5 place-items-center rounded-md border border-border/50 bg-background transition-colors hover:bg-accent/30"
           >
@@ -1145,13 +1074,13 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
             ) : (
               <Square className="h-3.5 w-3.5 text-muted-foreground/40" />
             )}
-          </motion.button>
+          </button>
         )}
 
         {/* Cover thumbnail with prominent format badge */}
         <button
           onClick={onOpenDetails}
-          className="relative shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-muted to-muted/60 dark:from-muted/40 dark:to-muted/20 ring-1 ring-border/40 transition-all duration-200 group-hover:ring-rose-300/60 dark:group-hover:ring-rose-700/40 group-hover:scale-105 cursor-pointer"
+          className="relative shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-border/40 transition-colors cursor-pointer"
           style={{ height: compact ? 36 : 44, width: compact ? 28 : 34 }}
           title="View details"
         >
@@ -1216,27 +1145,24 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
             {/* Format badge with icon and hover effect */}
             <FormatBadge fmt={fmt} />
             {isFailed && (
-              <motion.span
-                whileHover={{ scale: 1.05 }}
-                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase ring-1 ring-rose-200/60 dark:ring-rose-800/40 text-rose-600 dark:text-rose-400 bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/50 dark:to-red-950/30"
+              <span
+                className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40"
               >
                 {d.status}
-              </motion.span>
+              </span>
             )}
           </div>
           {/* Mini progress bar for recently completed downloads */}
           {isRecent && !isFailed && (
             <div className="mt-1 h-1 w-full rounded-full bg-muted/40 overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: '100%' }}
-                transition={{ duration: 0.8, ease: EASE_OUT }}
+              <div
                 className={`h-full rounded-full ${
-                  fmt === 'cbz' ? 'bg-gradient-to-r from-amber-500 to-amber-400 dark:from-amber-400 dark:to-amber-300'
-                  : fmt === 'zip' ? 'bg-gradient-to-r from-emerald-500 to-emerald-400 dark:from-emerald-400 dark:to-emerald-300'
-                  : fmt === 'batch_zip' ? 'bg-gradient-to-r from-violet-500 to-violet-400 dark:from-violet-400 dark:to-violet-300'
-                  : 'bg-gradient-to-r from-rose-500 to-rose-400 dark:from-rose-400 dark:to-rose-300'
+                  fmt === 'cbz' ? 'bg-amber-500'
+                  : fmt === 'zip' ? 'bg-emerald-500'
+                  : fmt === 'batch_zip' ? 'bg-violet-500'
+                  : 'bg-rose-500'
                 }`}
+                style={{ width: '100%' }}
               />
             </div>
           )}
@@ -1245,27 +1171,23 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
         <div className="flex shrink-0 items-center gap-1">
           {/* Per-chapter retry for failed downloads */}
           {isFailed && (
-            <motion.button
+            <button
               ref={retryRef}
               onClick={handleRetry}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
               className="grid h-7 w-7 place-items-center rounded-md bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:hover:bg-amber-900/50 ring-1 ring-amber-200/60 dark:ring-amber-800/40 transition-colors"
               title="Retry this chapter"
             >
               <RotateCw className="h-3 w-3" />
-            </motion.button>
+            </button>
           )}
           {/* Download button */}
-          <motion.a
+          <a
             href={`/api/downloads/${d.id}/file`}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
             className="grid h-7 w-7 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800 ring-1 ring-rose-200/60 dark:ring-rose-800/40 transition-colors"
             title={`Download ${fmt.toUpperCase()}`}
           >
             <DownloadIcon className="h-3.5 w-3.5" />
-          </motion.a>
+          </a>
           {/* Details button */}
           <button
             onClick={onOpenDetails}
@@ -1293,22 +1215,14 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
-      </motion.div>
-    </motion.li>
+      </div>
+    </li>
   )
 }
 
 /* ------------------------------------------------------------------ */
-/*  Empty Library State — enhanced with gradient circle and CTA button  */
+/*  Empty Library State                                                */
 /* ------------------------------------------------------------------ */
-const floatingIcons = [
-  { icon: <BookOpen className="h-5 w-5" />, delay: 0, x: -30, y: 10, color: 'text-rose-400 dark:text-rose-500' },
-  { icon: <Archive className="h-4 w-4" />, delay: 0.4, x: 25, y: -15, color: 'text-amber-400 dark:text-amber-500' },
-  { icon: <ImageIcon className="h-4 w-4" />, delay: 0.8, x: -10, y: -20, color: 'text-emerald-400 dark:text-emerald-500' },
-  { icon: <Package className="h-3.5 w-3.5" />, delay: 1.2, x: 20, y: 12, color: 'text-violet-400 dark:text-violet-500' },
-  { icon: <Zap className="h-4 w-4" />, delay: 1.6, x: -20, y: -10, color: 'text-pink-400 dark:text-pink-500' },
-]
-
 function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
   // For scroll to parse section
   const scrollToParse = useCallback(() => {
@@ -1319,86 +1233,32 @@ function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
   }, [])
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5, ease: EASE_OUT }}
-      className="relative p-10 text-center"
-    >
-      {/* Central empty icon — larger, in gradient circle */}
-      <motion.div
-        initial={{ scale: 0.6, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 0.5, ease: EASE_OUT }}
-        className="relative mx-auto mb-5 grid h-20 w-20 place-items-center rounded-2xl bg-gradient-to-br from-rose-100 via-pink-50 to-rose-50 dark:from-rose-950/40 dark:via-pink-950/30 dark:to-rose-950/20 text-rose-500 dark:text-rose-400 ring-1 ring-rose-200/40 dark:ring-rose-800/30 shadow-lg shadow-rose-500/10"
-      >
+    <div className="relative p-10 text-center">
+      {/* Central empty icon */}
+      <div className="mx-auto mb-5 grid h-20 w-20 place-items-center rounded-2xl bg-muted text-rose-500 dark:text-rose-400">
         <HardDriveDownload className="h-10 w-10" />
+      </div>
 
-        {/* Floating animated icons around the central icon */}
-        {floatingIcons.map((item, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, x: 0, y: 0 }}
-            animate={{
-              opacity: [0, 0.7, 0.5, 0.7, 0.5],
-              x: [0, item.x, item.x * 0.8, item.x, item.x * 0.9],
-              y: [0, item.y, item.y * 1.2, item.y, item.y * 0.8],
-            }}
-            transition={{
-              duration: 3,
-              delay: item.delay,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-            className={`absolute ${item.color}`}
-          >
-            {item.icon}
-          </motion.div>
-        ))}
-      </motion.div>
-
-      <motion.p
-        initial={{ y: 8, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.25, duration: 0.35 }}
-        className="text-sm font-bold text-foreground"
-      >
+      <p className="text-sm font-bold text-foreground">
         {hasSearch ? 'No results match your search' : 'Your download library is empty'}
-      </motion.p>
+      </p>
       {!hasSearch && (
         <>
-          <motion.p
-            initial={{ y: 8, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.4, duration: 0.35 }}
-            className="mt-2 text-xs text-muted-foreground/70 max-w-[240px] mx-auto"
-          >
+          <p className="mt-2 text-xs text-muted-foreground/70 max-w-[240px] mx-auto">
             Completed chapter downloads appear here with format badges, file size bars, and chapter info.
-          </motion.p>
-          <motion.div
-            initial={{ y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.55, duration: 0.35 }}
-            className="mt-4"
-          >
+          </p>
+          <div className="mt-4">
             <Button
               size="sm"
-              className="gap-1.5 text-xs bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white shadow-sm hover:shadow-md"
+              className="gap-1.5 text-xs bg-rose-500 dark:bg-rose-600 text-white hover:bg-rose-600 dark:hover:bg-rose-700"
               onClick={scrollToParse}
             >
               <HardDriveDownload className="h-3.5 w-3.5" />
               Start your first download
             </Button>
-          </motion.div>
+          </div>
         </>
       )}
-
-      {/* Decorative gradient orbs */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none opacity-[0.04] dark:opacity-[0.02]">
-        <div className="absolute -left-8 -top-8 h-32 w-32 rounded-full bg-rose-500 blur-3xl" />
-        <div className="absolute -right-8 -bottom-8 h-28 w-28 rounded-full bg-emerald-500 blur-3xl" />
-        <div className="absolute left-1/2 bottom-0 h-24 w-24 rounded-full bg-amber-500 blur-3xl" />
-      </div>
-    </motion.div>
+    </div>
   )
 }

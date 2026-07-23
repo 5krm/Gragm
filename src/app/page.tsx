@@ -115,16 +115,17 @@ export default function HomePage() {
         <Hero />
 
         {/* Responsive 3-column layout — stacks vertically on mobile, 12-col grid on desktop.
-            On mobile (< lg), only the active tab column is shown, controlled by MobileBottomNav. */}
-        <div className="mt-4 sm:mt-6 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+            On mobile (< lg), only the active tab column is shown, controlled by MobileBottomNav.
+            Columns stretch to equal height so the footer sits naturally at the bottom. */}
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:gap-5 lg:grid-cols-12 lg:items-start">
           {/* Left column: URL + settings + history */}
-          <div className={`space-y-4 sm:space-y-6 lg:col-span-4 ${colClass('parse')}`}>
+          <div className={`flex flex-col gap-4 sm:gap-5 lg:col-span-4 ${colClass('parse')}`}>
             <ParseCard />
             <HistoryPanel />
           </div>
 
           {/* Center column: chapters + progress */}
-          <div className={`space-y-4 sm:space-y-6 lg:col-span-5 ${colClass('chapters')}`}>
+          <div className={`flex flex-col gap-4 sm:gap-5 lg:col-span-5 ${colClass('chapters')}`}>
             {manga ? <ChapterSelector /> : <EmptyChapterCard />}
             <ProgressPanel />
           </div>

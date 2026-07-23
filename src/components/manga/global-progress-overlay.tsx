@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
-  Download,
   Gauge,
   Clock,
   Activity,
   CheckCircle2,
   AlertCircle,
-  Rocket,
+  Loader2,
   Layers,
   Image as ImageIcon,
 } from 'lucide-react'
@@ -18,12 +17,7 @@ import { useDownloadStore } from '@/lib/store'
 import { formatDuration } from '@/lib/format'
 
 /** A floating, sticky bottom bar that shows live download progress even when
- *  the user has scrolled away from the ProgressPanel. Includes:
- *  - Overall progress ring + percentage
- *  - Current chapter title + page x/y
- *  - Live elapsed time + ETA
- *  - Mini sparkline of speed (img/s over last 30 samples)
- *  - Cancel button
+ *  the user has scrolled away from the ProgressPanel. Clean solid-color design.
  *
  *  Hidden when idle. Auto-hides 6s after completion.
  */
@@ -90,15 +84,13 @@ export function GlobalProgressOverlay() {
     <AnimatePresence>
       <motion.div
         key="global-overlay"
-        initial={{ y: 80, opacity: 0 }}
+        initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        exit={{ y: 80, opacity: 0 }}
-        transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+        exit={{ y: 40, opacity: 0 }}
+        transition={{ duration: 0.2, ease: 'easeOut' }}
         className="fixed inset-x-0 bottom-0 z-50 px-3 pb-3 sm:px-6 sm:pb-4 pointer-events-none"
       >
-        <div className="pointer-events-auto mx-auto max-w-5xl overflow-hidden rounded-2xl border border-border/60 bg-background/95 shadow-2xl shadow-rose-500/10 backdrop-blur-xl ring-1 ring-rose-500/10">
-          {/* Top accent line */}
-          <div className="h-0.5 bg-gradient-to-r from-rose-500 via-pink-500 to-violet-500" />
+        <div className="pointer-events-auto mx-auto max-w-5xl overflow-hidden rounded-lg border border-border bg-background shadow-lg">
           <div className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
             {/* Progress ring */}
             <ProgressRing pct={overallPct} isComplete={isComplete} />
@@ -113,19 +105,13 @@ export function GlobalProgressOverlay() {
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   )
                 ) : (
-                  <motion.span
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
-                    className="shrink-0"
-                  >
-                    <Rocket className="h-3.5 w-3.5 text-rose-500" />
-                  </motion.span>
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
                 )}
-                <span className="truncate text-sm font-bold text-foreground">
+                <span className="truncate text-sm font-semibold text-foreground">
                   {isComplete
                     ? summary!.failed > 0
                       ? `Completed with ${summary!.failed} failure(s)`
-                      : 'Download complete!'
+                      : 'Download complete'
                     : active
                       ? active.chapterTitle
                       : 'Preparing download…'}
@@ -133,34 +119,34 @@ export function GlobalProgressOverlay() {
               </div>
               {/* Sub-meta: pages / speed / eta */}
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1">
+                <span className="inline-flex items-center gap-1">
                   <Layers className="h-3 w-3" />
                   <span className="font-mono tabular-nums">
                     {done + failed}/{queueTotal}
                   </span>
                   chapters
                 </span>
-                <span className="flex items-center gap-1">
+                <span className="inline-flex items-center gap-1">
                   <ImageIcon className="h-3 w-3" />
                   <span className="font-mono tabular-nums">{totalImages}</span>
                   pages
                 </span>
                 {speed > 0 && (
-                  <span className="flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1">
                     <Gauge className="h-3 w-3" />
                     <span className="font-mono tabular-nums">{speed.toFixed(1)}</span>
                     img/s
                   </span>
                 )}
                 {isDownloading && elapsed > 0 && (
-                  <span className="flex items-center gap-1">
+                  <span className="inline-flex items-center gap-1">
                     <Clock className="h-3 w-3" />
                     <span className="font-mono tabular-nums">{formatDuration(elapsed)}</span>
                     elapsed
                   </span>
                 )}
                 {isDownloading && etaMs > 0 && (
-                  <span className="flex items-center gap-1 text-rose-600 dark:text-rose-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-foreground">
                     <Activity className="h-3 w-3" />
                     <span className="font-mono tabular-nums">~{formatDuration(etaMs)}</span>
                     left
@@ -168,10 +154,10 @@ export function GlobalProgressOverlay() {
                 )}
                 {isComplete && summary && (
                   <span className="text-emerald-600 dark:text-emerald-400">
-                    ✓ {summary.success} ok
+                    {summary.success} ok
                     {summary!.failed > 0 && (
                       <span className="ml-1 text-rose-600 dark:text-rose-400">
-                        · ✗ {summary.failed} failed
+                        · {summary.failed} failed
                       </span>
                     )}
                     <span className="ml-1 text-muted-foreground">
@@ -180,47 +166,34 @@ export function GlobalProgressOverlay() {
                   </span>
                 )}
               </div>
-              {/* Mini progress bar (mobile-friendly) */}
-              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-muted">
-                <motion.div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-500 to-pink-500"
-                  initial={false}
-                  animate={{ width: `${overallPct}%` }}
-                  transition={{ duration: 0.4, ease: 'easeOut' }}
+              {/* Mini progress bar */}
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                  style={{ width: `${overallPct}%` }}
                 />
               </div>
             </div>
 
-            {/* Sparkline (desktop only) */}
-            {!isComplete && (
-              <div className="hidden shrink-0 sm:block">
-                <SpeedSparkline active={!!active} />
-              </div>
-            )}
-
             {/* Action buttons */}
             <div className="flex shrink-0 items-center gap-2">
               {isDownloading ? (
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
+                <button
                   onClick={cancelDownload}
-                  className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-rose-500/30 hover:bg-rose-700 dark:bg-rose-500 dark:hover:bg-rose-600"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
                   title="Cancel download"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Cancel</span>
-                </motion.button>
+                </button>
               ) : (
-                <motion.button
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
+                <button
                   onClick={() => setHidden(true)}
-                  className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   title="Dismiss"
                 >
                   <X className="h-4 w-4" />
-                </motion.button>
+                </button>
               )}
             </div>
           </div>
@@ -237,8 +210,9 @@ function ProgressRing({ pct, isComplete }: { pct: number; isComplete: boolean })
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
   const offset = c - (pct / 100) * c
+  const ringColor = isComplete ? '#10b981' : 'currentColor'
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
+    <div className="relative shrink-0 text-primary" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
         <circle
           cx={size / 2}
@@ -247,119 +221,24 @@ function ProgressRing({ pct, isComplete }: { pct: number; isComplete: boolean })
           fill="none"
           stroke="currentColor"
           strokeWidth={stroke}
-          className="text-muted/40"
+          className="text-muted"
         />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={isComplete ? '#10b981' : 'url(#ring-gradient)'}
+          stroke={ringColor}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
           initial={false}
           animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
+          transition={{ duration: 0.3, ease: 'easeOut' }}
         />
-        <defs>
-          <linearGradient id="ring-gradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#f43f5e" />
-            <stop offset="100%" stopColor="#ec4899" />
-          </linearGradient>
-        </defs>
       </svg>
       <div className="absolute inset-0 grid place-items-center">
         <span className="text-[11px] font-bold tabular-nums text-foreground">{pct}%</span>
-      </div>
-    </div>
-  )
-}
-
-/** Mini sparkline showing recent image-download speed.
- *  Tracks (downloaded, ts) deltas and renders a tiny SVG polyline. */
-function SpeedSparkline({ active }: { active: boolean }) {
-  const [samples, setSamples] = useState<{ ts: number; total: number }[]>([])
-  const [, force] = useState(0)
-
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => {
-      const total = useDownloadStore
-        .getState()
-        .chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
-      const now = Date.now()
-      setSamples((prev) => {
-        const lastSample = prev[prev.length - 1]
-        if (!lastSample || now - lastSample.ts >= 500) {
-          const next = [...prev, { ts: now, total }]
-          if (next.length > 30) next.shift()
-          return next
-        }
-        return prev
-      })
-      force((n) => n + 1)
-    }, 250)
-    return () => {
-      clearInterval(id)
-      // Clear samples on cleanup (when active goes false)
-      setSamples([])
-    }
-  }, [active])
-
-  if (samples.length < 2) {
-    return (
-      <div className="grid h-11 w-20 place-items-center rounded-lg bg-muted/30 text-[9px] text-muted-foreground">
-        <Gauge className="h-3 w-3 opacity-50" />
-      </div>
-    )
-  }
-
-  // Compute speed (img/s) for each consecutive sample
-  const speeds: number[] = []
-  for (let i = 1; i < samples.length; i++) {
-    const dt = (samples[i].ts - samples[i - 1].ts) / 1000
-    const dn = samples[i].total - samples[i - 1].total
-    if (dt > 0) speeds.push(dn / dt)
-  }
-  const maxSpeed = Math.max(...speeds, 1)
-  const w = 80
-  const h = 44
-  const stepX = w / Math.max(speeds.length - 1, 1)
-  const points = speeds
-    .map((s, i) => `${i * stepX},${h - (s / maxSpeed) * (h - 4) - 2}`)
-    .join(' ')
-
-  return (
-    <div className="rounded-lg bg-muted/20 p-1.5" title="Recent download speed (img/s)">
-      <svg width={w} height={h} className="overflow-visible">
-        <defs>
-          <linearGradient id="sparkline-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points={`0,${h} ${points} ${w},${h}`} fill="url(#sparkline-fill)" />
-        <polyline
-          points={points}
-          fill="none"
-          stroke="#f43f5e"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Last point marker */}
-        {speeds.length > 0 && (
-          <circle
-            cx={(speeds.length - 1) * stepX}
-            cy={h - (speeds[speeds.length - 1] / maxSpeed) * (h - 4) - 2}
-            r="2"
-            fill="#ec4899"
-          />
-        )}
-      </svg>
-      <div className="mt-0.5 text-center text-[8px] font-mono tabular-nums text-muted-foreground">
-        {speeds[speeds.length - 1]?.toFixed(1)} img/s
       </div>
     </div>
   )
