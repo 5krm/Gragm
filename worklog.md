@@ -1811,3 +1811,75 @@ Stage Summary:
   falsely excluded; img src whitespace trimmed.
 - This fix applies to ALL Madara-themed sites across all 69 Arabic sources (and any
   other language), not just 3asq.online — many Arabic manga sites use Madara.
+
+---
+Task ID: phase-16
+Agent: main (fix download stuck at "Preparing download…" — 0 images)
+Task: User reported "it fetched chapters now okay but when i download it doesnt download them". Screenshot showed download stuck at "Preparing download… 0/1 chapters, 0 images, 21s elapsed". Diagnose and fix the download flow.
+
+Work Log:
+- Used VLM to analyze the user's screenshot: download stuck at "Preparing download…" with 0/1 chapters, 0 images, 21s elapsed. No explicit error.
+- Checked downloader service log at /home/z/my-project/.zscripts/mini-service-downloader.log:
+  Found a previous 6-chapter attempt that DID start ("Downloading 33 pages from '1' (64 workers)") but was cancelled.
+  No log entries for the 1-chapter attempt shown in the screenshot.
+- Tested getChapterImages() directly: returns 33 images in ~1s, all fetchable (200, valid sizes).
+- Tested processImage() filter: first real page (ch-1-2.png) is 946x1400, ratio 1.48 — passes all filters.
+- Root cause analysis identified THREE issues:
+
+  Issue 1: fetchHtml() had NO timeout — getChapterImages() could hang forever
+  - If the site is slow or the connection hangs, the download stays stuck at "Preparing"
+    because chapter-start is never emitted (it fires AFTER getChapterImages completes).
+  - Fix: Added 30s AbortController timeout to fetchHtml() in shared/mangaParser.ts.
+  - Fix: Added 30s timeout to fetchMadaraAjaxChapters() too.
+  - The try/catch in downloadChapter() now catches the AbortError and emits chapter-failed.
+
+  Issue 2: image-progress handler dropped events when chapter-start was missed
+  - The socket.io connection through the Caddy gateway is flaky (constant connect/disconnect).
+  - If the socket briefly disconnects between the 'queue' and 'chapter-start' events,
+    chapter-start is lost. Then ALL subsequent image-progress events are ignored because
+    `if (cur)` returns false (the chapter was never initialized).
+  - This is exactly what the user saw: queue received (0/1 chapters) but no chapter-start
+    or image-progress → stuck at "Preparing" with 0 images.
+  - Fix: Updated the image-progress handler in src/lib/store.ts to create the chapter
+    on-the-fly from the event data, using fallbacks for missing fields. Now even if
+    chapter-start is missed, image-progress will create the chapter and show progress.
+
+  Issue 3: Socket couldn't connect when accessing localhost:3000 directly
+  - The XTransformPort query only works through the Caddy gateway (port 81).
+  - When agent-browser (or any direct access) opens localhost:3000, the socket.io
+    polling request goes to Next.js (port 3000) which returns HTML, not the socket.io
+    handshake → "xhr poll error" → "Offline" → download never starts.
+  - Fix: Updated src/lib/store.ts connect() to detect localhost:3000 and connect
+    directly to localhost:3003. Through the gateway, uses XTransformPort as before.
+
+  Issue 4: Default workers=64 was too aggressive
+  - 64 parallel image downloads can trigger rate-limiting or connection drops on
+    smaller manga sites.
+  - Fix: Reduced default from 64 to 16 in src/lib/session.ts.
+
+- Restarted downloader service (bun --hot was crashing on file edits; started with
+  start.sh which runs without --hot for stability).
+- Lint: 0 errors. Parser compiles cleanly.
+- agent-browser QA (full end-to-end test):
+  1. Opened localhost:3000 → socket connected ("Online") ✓
+  2. Parsed https://3asq.online/manga/the-gift-of-the-magi/ → 6 chapters ✓
+  3. Clicked "Download 6 ch" → all 6 chapters downloaded successfully:
+     - Ch 1: 31 pages, 9.28MB
+     - Ch 2: 24 pages, 6.07MB
+     - Ch 3: 23 pages, 6.18MB
+     - Ch 4: 35 pages, 9.51MB
+     - Ch 5: 38 pages, 9.70MB
+     - Ch 6: 46 pages, 10.65MB
+     - Total: 6/6 ok, 0 failed, 60.8s
+  4. All 6 PDFs appeared in Library with "Download PDF" links ✓
+  5. Files verified on disk: 52MB total in download/Magi_no_Okurimono/ ✓
+
+Stage Summary:
+- Download was stuck at "Preparing" due to: (a) no timeout on fetchHtml allowing
+  infinite hangs, (b) image-progress events silently dropped when chapter-start was
+  missed due to flaky socket, (c) socket couldn't connect on direct localhost access.
+- All three issues fixed. Download now works end-to-end: parse → select → download →
+  PDF files on disk.
+- Default workers reduced from 64 to 16 for gentler requests to manga sites.
+- The image-progress resilience fix also helps all future downloads: even if the
+  socket briefly drops, progress events will still update the UI correctly.

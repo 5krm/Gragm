@@ -109,6 +109,7 @@ async function fetchHtml(
   url: string,
   referer?: string,
   session?: BypassSession,
+  timeoutMs = 30000,
 ): Promise<{ html: string; finalUrl: string; status: number; headers: Headers }> {
   const headers: Record<string, string> = { ...BROWSER_HEADERS }
   if (referer) headers['Referer'] = referer
@@ -117,12 +118,19 @@ async function fetchHtml(
     const cookieStr = session.cookies.map((c) => `${c.name}=${c.value}`).join('; ')
     if (cookieStr) headers['Cookie'] = cookieStr
   }
-  const res = await fetch(url, {
-    headers,
-    redirect: 'follow',
-  })
-  const html = await res.text()
-  return { html, finalUrl: res.url || url, status: res.status, headers: res.headers }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const res = await fetch(url, {
+      headers,
+      redirect: 'follow',
+      signal: controller.signal,
+    })
+    const html = await res.text()
+    return { html, finalUrl: res.url || url, status: res.status, headers: res.headers }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -344,11 +352,19 @@ export async function fetchMadaraAjaxChapters(
       const cookieStr = session.cookies.map((c) => `${c.name}=${c.value}`).join('; ')
       if (cookieStr) headers['Cookie'] = cookieStr
     }
-    const res = await fetch(ajaxUrl, {
-      method: 'POST',
-      headers,
-      redirect: 'follow',
-    })
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 30000)
+    let res: Response
+    try {
+      res = await fetch(ajaxUrl, {
+        method: 'POST',
+        headers,
+        redirect: 'follow',
+        signal: controller.signal,
+      })
+    } finally {
+      clearTimeout(timer)
+    }
     if (!res.ok) return null
     const html = await res.text()
     // Sanity check: must look like a Madara chapter list.

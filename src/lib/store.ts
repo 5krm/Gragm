@@ -75,21 +75,44 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
 
   connect: () => {
     if (get().socket) return
-    // Connect through the Caddy gateway: every polling/websocket request
-    // includes ?XTransformPort=3003 so Caddy routes it to the downloader
-    // service on port 3003. The downloader's socket.io server is configured
-    // with path: '/' (not the default /socket.io), so we set path: '/' here.
-    const socket = io({
-      path: '/',
-      query: { XTransformPort: 3003 },
-      transports: ['polling', 'websocket'],
-      upgrade: true,
-      forceNew: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1500,
-      timeout: 10000,
-    })
+    // Connect to the downloader socket.io service on port 3003.
+    //
+    // Two access modes:
+    //   1. Through the Caddy gateway (production): the page is served from the
+    //      gateway origin, and every socket request includes ?XTransformPort=3003
+    //      so Caddy routes it to port 3003. The downloader's socket.io server
+    //      uses path: '/' (not the default /socket.io).
+    //   2. Direct localhost access (development/testing): when the page is
+    //      loaded from localhost:3000 (Next.js dev server directly, no gateway),
+    //      the XTransformPort query is ignored by Next.js. In this case, connect
+    //      directly to localhost:3003.
+    const isLocalhostDirect =
+      typeof window !== 'undefined' &&
+      window.location.hostname === 'localhost' &&
+      window.location.port === '3000'
+
+    const socket = isLocalhostDirect
+      ? io('http://localhost:3003', {
+          path: '/',
+          transports: ['polling', 'websocket'],
+          upgrade: true,
+          forceNew: true,
+          reconnection: true,
+          reconnectionAttempts: Infinity,
+          reconnectionDelay: 1500,
+          timeout: 10000,
+        })
+      : io({
+          path: '/',
+          query: { XTransformPort: 3003 },
+          transports: ['polling', 'websocket'],
+          upgrade: true,
+          forceNew: true,
+          reconnection: true,
+          reconnectionAttempts: Infinity,
+          reconnectionDelay: 1500,
+          timeout: 10000,
+        })
 
     // Debug instrumentation (readable via agent-browser eval).
     ;(globalThis as any).__socket = socket
@@ -132,16 +155,19 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         case 'image-progress': {
           const chapters = get().chapters.slice()
           const cur = chapters[e.index]
-          if (cur) {
-            chapters[e.index] = {
-              ...cur,
-              downloaded: e.downloaded,
-              failed: e.failed,
-              imageCount: e.total,
-              status: 'active',
-            }
-            set({ chapters })
+          // Resilient to missed chapter-start events (brief socket disconnects):
+          // if the chapter wasn't initialized, create it now from the progress data.
+          chapters[e.index] = {
+            index: e.index,
+            total: e.total,
+            chapterTitle: cur?.chapterTitle || e.chapterTitle,
+            chapterNumber: cur?.chapterNumber ?? e.index + 1,
+            imageCount: e.total,
+            downloaded: e.downloaded,
+            failed: e.failed,
+            status: 'active',
           }
+          set({ chapters })
           break
         }
         case 'chapter-complete': {

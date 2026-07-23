@@ -51,7 +51,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
   settings: {
     quality: 80,
-    workers: 64,
+    workers: 16,
     format: 'pdf',
     pdfMetadata: { title: '', author: '', subject: '', creator: 'MangaGrabber' },
     batchZip: false,
