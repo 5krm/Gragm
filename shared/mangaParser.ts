@@ -174,6 +174,21 @@ export async function parseManga(mangaUrl: string): Promise<ParseOutcome> {
 
   const info = extractMangaFromHtml(html, finalUrl)
 
+  // Madara AJAX fallback: many Madara themes (e.g. 3asq.online) leave the
+  // chapter list as an empty #manga-chapters-holder placeholder and load the
+  // real list via POST {mangaUrl}ajax/chapters/?t=1 after page render.
+  // A plain scrape of the initial HTML returns 0 chapters — fetch the AJAX
+  // endpoint and merge the result.
+  if (!info.chapters.length && hasMadaraAjaxPlaceholder(html)) {
+    const ajaxHtml = await fetchMadaraAjaxChapters(finalUrl)
+    if (ajaxHtml) {
+      const ajaxChapters = extractChaptersFromHtml(ajaxHtml, finalUrl)
+      if (ajaxChapters.length) {
+        return { kind: 'ok', info: { ...info, chapters: ajaxChapters } }
+      }
+    }
+  }
+
   if (!info.chapters.length) {
     return { kind: 'no_chapters', info }
   }
@@ -215,30 +230,42 @@ export function extractMangaFromHtml(html: string, finalUrl: string): MangaInfo 
     }
   }
 
-  // Chapters — broad selector set covering WP Manga + Madara + custom themes.
-  const selectors = [
-    'li.wp-manga-chapter a',
-    '.chapter-link a',
-    'ul.main li a',
-    '.listing-chapters_wrap a',
-    '.version-chap a',
-    '.lchx a',
-    '.eplister li a',
-    'ul.chapter-list li a',
-    '.manga-chapters a',
-    '.chapters-list a',
-    '#chapterlist a',
-    '.chapter-listing a',
-    'a[href*="/chapter-"]',
-    'a[href*="-chapter-"]',
-    'a[href*="/chapter/"]',
-    'a[href*="/chapters/"]',
-  ]
+  const chapters = extractChaptersFromCheerio($, finalUrl)
+  return { title, url: finalUrl, site, coverUrl, chapters }
+}
 
+/**
+ * Chapter selectors covering WP Manga + Madara + custom themes.
+ * Order matters: the most specific (li.wp-manga-chapter a) is tried first.
+ */
+const CHAPTER_SELECTORS = [
+  'li.wp-manga-chapter a',
+  '.chapter-link a',
+  'ul.main li a',
+  '.listing-chapters_wrap a',
+  '.version-chap a',
+  '.lchx a',
+  '.eplister li a',
+  'ul.chapter-list li a',
+  '.manga-chapters a',
+  '.chapters-list a',
+  '#chapterlist a',
+  '.chapter-listing a',
+  'a[href*="/chapter-"]',
+  'a[href*="-chapter-"]',
+  'a[href*="/chapter/"]',
+  'a[href*="/chapters/"]',
+]
+
+/** Extract chapters from a loaded cheerio instance. */
+function extractChaptersFromCheerio(
+  $: cheerio.CheerioAPI,
+  finalUrl: string,
+): Chapter[] {
   const seen = new Set<string>()
   const chapters: Chapter[] = []
 
-  for (const selector of selectors) {
+  for (const selector of CHAPTER_SELECTORS) {
     const links = $(selector)
     if (!links.length) continue
     links.each((_, el) => {
@@ -248,8 +275,17 @@ export function extractMangaFromHtml(html: string, finalUrl: string): MangaInfo 
       if (!href || !t) return
       href = resolveUrl(href, finalUrl)
       if (seen.has(href)) return
-      if (/\/(manga|novel|author|genre|tag|page|category|comment|user|login|register)\b/i.test(href)) return
-      if (t.length < 2) return
+      // Exclude taxonomy/listing/nav URLs — but NOT chapter URLs that live
+      // under a /manga/{slug}/ or /novel/{slug}/ base path (e.g.
+      // https://3asq.online/manga/the-gift-of-the-magi/6/). Only exclude
+      // /manga-{taxonomy}/, /novel-{taxonomy}/, and standalone /genre/, /author/,
+      // /tag/, /page/, /category/, /comment/, /user/, /login/, /register/ segments.
+      if (
+        /\/(manga|novel)-(genre|author|tag|category|artist)|\/(genre|author|tag|category|artist|page|comment|user|login|register)\b/i.test(
+          href,
+        )
+      )
+        return
       seen.add(href)
       chapters.push({ url: href, title: t, number: chapterNumberFromTitle(t) })
     })
@@ -260,9 +296,73 @@ export function extractMangaFromHtml(html: string, finalUrl: string): MangaInfo 
   for (const ch of chapters) {
     if (!byNum.has(ch.number)) byNum.set(ch.number, ch)
   }
-  const sorted = Array.from(byNum.values()).sort((a, b) => a.number - b.number)
+  return Array.from(byNum.values()).sort((a, b) => a.number - b.number)
+}
 
-  return { title, url: finalUrl, site, coverUrl, chapters: sorted }
+/**
+ * Madara themes (e.g. 3asq.online) load the chapter list into
+ * `#manga-chapters-holder` via a POST to `{mangaUrl}ajax/chapters/?t=1` AFTER
+ * the initial page render. The initial HTML contains only an empty placeholder,
+ * so a plain scrape returns 0 chapters.
+ *
+ * Detect the placeholder so callers know to fetch the AJAX endpoint.
+ */
+export function hasMadaraAjaxPlaceholder(html: string): boolean {
+  return html.includes('manga-chapters-holder')
+}
+
+/**
+ * Fetch the Madara AJAX chapter list HTML.
+ * Returns null on any failure (network, non-200, no wp-manga-chapter in response).
+ *
+ * If a `session` (browser-bypass cookies + UA) is supplied, it is reused so the
+ * request succeeds on Cloudflare-protected Madara sites.
+ */
+export async function fetchMadaraAjaxChapters(
+  mangaUrl: string,
+  session?: BypassSession,
+): Promise<string | null> {
+  try {
+    const base = mangaUrl.endsWith('/') ? mangaUrl : mangaUrl + '/'
+    const ajaxUrl = `${base}ajax/chapters/?t=1`
+    const headers: Record<string, string> = {
+      ...BROWSER_HEADERS,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Requested-With': 'XMLHttpRequest',
+      Referer: mangaUrl,
+      Origin: (() => {
+        try {
+          const u = new NodeURL(mangaUrl)
+          return `${u.protocol}//${u.host}`
+        } catch {
+          return ''
+        }
+      })(),
+    }
+    if (session) {
+      if (session.userAgent) headers['User-Agent'] = session.userAgent
+      const cookieStr = session.cookies.map((c) => `${c.name}=${c.value}`).join('; ')
+      if (cookieStr) headers['Cookie'] = cookieStr
+    }
+    const res = await fetch(ajaxUrl, {
+      method: 'POST',
+      headers,
+      redirect: 'follow',
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+    // Sanity check: must look like a Madara chapter list.
+    if (!html.includes('wp-manga-chapter')) return null
+    return html
+  } catch {
+    return null
+  }
+}
+
+/** Extract chapters from an HTML fragment (used for AJAX-loaded chapter lists). */
+export function extractChaptersFromHtml(html: string, finalUrl: string): Chapter[] {
+  const $ = cheerio.load(html)
+  return extractChaptersFromCheerio($, finalUrl)
 }
 
 /**
@@ -355,11 +455,13 @@ export function extractChapterImages(html: string, finalUrl: string): string[] {
     for (const selector of containerSelectors) {
       $(selector).each((_, el) => {
         const img = $(el)
-        const src =
+        const src = (
           img.attr('data-src') ||
           img.attr('data-lazy-src') ||
           img.attr('data-cfsrc') ||
-          img.attr('src')
+          img.attr('src') ||
+          ''
+        ).trim()
         if (!src) return
         const abs = resolveUrl(src, finalUrl)
         if (isValidChapterImage(abs)) images.push(abs)

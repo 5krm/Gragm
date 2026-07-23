@@ -7,6 +7,9 @@ import {
   isMangaDexUrl,
   parseMangaDex,
   MangaDexError,
+  hasMadaraAjaxPlaceholder,
+  fetchMadaraAjaxChapters,
+  extractChaptersFromHtml,
 } from '@shared/mangaParser'
 import {
   bypassCloudflare,
@@ -190,6 +193,18 @@ export async function POST(req: Request) {
       userAgent: bypass.userAgent,
       capturedAt: new Date().toISOString(),
     }
+    // Madara AJAX fallback: the headless browser may have captured the page
+    // before the AJAX chapter list finished loading. If the placeholder is
+    // still empty, fetch the AJAX endpoint with the bypass session.
+    if (!info.chapters.length && hasMadaraAjaxPlaceholder(bypass.html)) {
+      const ajaxHtml = await fetchMadaraAjaxChapters(bypass.finalUrl, session)
+      if (ajaxHtml) {
+        const ajaxChapters = extractChaptersFromHtml(ajaxHtml, bypass.finalUrl)
+        if (ajaxChapters.length) {
+          info.chapters = ajaxChapters
+        }
+      }
+    }
     const manga = await upsertManga(info)
     if (!info.chapters.length) {
       return NextResponse.json(
@@ -249,7 +264,20 @@ async function parseWithSession(url: string, session: BypassSession): Promise<Ma
     ) {
       return null
     }
-    return extractMangaFromHtml(html, res.url || url)
+    const finalUrl = res.url || url
+    const info = extractMangaFromHtml(html, finalUrl)
+
+    // Madara AJAX fallback (same as the plain-HTTP path).
+    if (!info.chapters.length && hasMadaraAjaxPlaceholder(html)) {
+      const ajaxHtml = await fetchMadaraAjaxChapters(finalUrl, session)
+      if (ajaxHtml) {
+        const ajaxChapters = extractChaptersFromHtml(ajaxHtml, finalUrl)
+        if (ajaxChapters.length) {
+          return { ...info, chapters: ajaxChapters }
+        }
+      }
+    }
+    return info
   } catch {
     return null
   }

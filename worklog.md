@@ -1754,3 +1754,60 @@ Stage Summary:
 - All 69 Arabic sources from the 5 repos remain available, with live health checks (Live/CF/Dead badges)
 - End-to-end flow verified working in browser: open → pick Arabic site → search → select → URL filled
 - The dialog is simpler and faster — users go straight to picking a working Arabic manga site
+
+---
+Task ID: phase-15
+Agent: main (fix Madara AJAX-loaded chapters — 0 chapters bug)
+Task: User reported "https://3asq.online/manga/the-gift-of-the-magi/ Loaded — Magi no Okurimono — 0 chapters". Fix the parser to extract chapters from Madara-themed Arabic sites that load chapter lists via AJAX.
+
+Work Log:
+- Fetched the problematic page (https://3asq.online/manga/the-gift-of-the-magi/) with curl
+- Found the chapter list is NOT in the initial HTML — only an empty placeholder:
+    <div id="manga-chapters-holder" data-id="4974"><i class="fas fa-spinner fa-spin"></i></div>
+- Searched the site's JS files for the chapter-loading logic; found it in
+  /wp-content/litespeed/js/58f1c9c4c9c60e2ef4885d8bd404d92e.js:
+    var wp_manga_load_chapters=(page,callback)=>{
+      $.ajax({url:manga.base_url+'ajax/chapters/?t='+page, type:'POST',
+        success:function(data){$('#manga-chapters-holder').html(data); ...}})
+    }
+  → Endpoint: POST {mangaUrl}ajax/chapters/?t=1
+- Tested the endpoint with curl → returns 6 <li class="wp-manga-chapter"><a>...</a></li> items
+- Refactored shared/mangaParser.ts:
+  1. Extracted chapter-scraping loop into reusable extractChaptersFromCheerio($, finalUrl)
+  2. Exported extractChaptersFromHtml(html, finalUrl) for AJAX fragments
+  3. Added hasMadaraAjaxPlaceholder(html) detector (checks for 'manga-chapters-holder')
+  4. Added fetchMadaraAjaxChapters(mangaUrl, session?) — POSTs to {url}ajax/chapters/?t=1
+     with X-Requested-With: XMLHttpRequest, Referer, Origin, and optional bypass session
+  5. In parseManga(): if extractMangaFromHtml returns 0 chapters AND the HTML has the
+     Madara placeholder, fetch the AJAX endpoint and merge the chapters
+- Updated src/app/api/manga/parse/route.ts:
+  - parseWithSession() (manual cookie path): same Madara AJAX fallback using the session
+  - forceBrowser path (headless browser bypass): same fallback, in case the browser
+    captured the page before the AJAX chapter list finished loading
+- Fixed TWO additional bugs discovered during debugging:
+  A) Title-length filter `if (t.length < 2) return` rejected single-character chapter
+     titles like "6". Changed to `if (!t) return` (non-empty only). This site uses
+     bare chapter numbers as link text.
+  B) URL exclusion regex `/\/(manga|novel|author|genre|tag|...)\b/i` was rejecting ALL
+     chapter URLs because they contain /manga/ in the base path
+     (https://3asq.online/manga/{slug}/{ch}/). Refined to only exclude true taxonomy
+     segments: /manga-{taxonomy}/, /novel-{taxonomy}/, and standalone /genre/, /author/,
+     /tag/, /page/, /category/, /comment/, /user/, /login/, /register/ — but NOT /manga/
+     or /novel/ as base paths.
+  C) Chapter page <img> src attributes on this site have leading whitespace
+     (src=" https://..."). Added .trim() in extractChapterImages() when reading the src.
+- Lint: 0 errors
+- Direct API test: POST /api/manga/parse with the URL → returns 6 chapters (1–6)
+- agent-browser QA: opened app, filled URL, clicked Parse → UI shows
+  "Loaded — Magi no Okurimono — 6 chapters" with all 6 chapter rows (queued)
+
+Stage Summary:
+- Root cause: 3asq.online (Madara theme) loads chapters via POST AJAX after page render,
+  leaving the initial HTML with an empty #manga-chapters-holder placeholder.
+- Fix: parser now detects the placeholder and fetches {mangaUrl}ajax/chapters/?t=1 to
+  populate the chapter list. Works on all 3 parse paths (fast HTTP, manual cookies,
+  browser bypass).
+- Bonus fixes: single-char chapter titles now accepted; /manga/ base path no longer
+  falsely excluded; img src whitespace trimmed.
+- This fix applies to ALL Madara-themed sites across all 69 Arabic sources (and any
+  other language), not just 3asq.online — many Arabic manga sites use Madara.
