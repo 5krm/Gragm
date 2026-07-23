@@ -1,16 +1,18 @@
 'use client'
 
 /**
- * Manga Sources browser dialog.
+ * Manga Sources browser dialog — language-first flow.
  *
- * Lets the user browse the 5 Tachiyomi/Mihon-style extension repos, filter by
- * language / repo / NSFW, search by name/baseUrl, and pick a source. Picking a
- * source calls `onSelectSource(baseUrl, sourceName)` so the parent can fill the
- * URL input.
+ * 3-step wizard:
+ *   1. Pick a language (Arabic recommended/highlighted by default)
+ *   2. Pick a working manga site for that language (with live health status)
+ *   3. Search the site for a manga title → pick a result
  *
- * Design intent: clean, practical, minimal — solid colors, simple borders, no
- * gradients, no sparkles, no animated illustrations. Feels like a settings
- * panel, not a landing page.
+ * Picking a manga calls `onSelectSource(mangaSeriesUrl, mangaTitle)` so the
+ * parent fills its URL input with the exact series page URL — ready to parse.
+ *
+ * Design: clean, practical, minimal — solid colors, simple borders, no
+ * gradients, no sparkles, no animations beyond transition-colors.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -19,565 +21,682 @@ import {
   Search,
   X,
   Inbox,
-  RefreshCw,
-  ChevronDown,
   ChevronRight,
-  ShieldAlert,
-  Flame,
+  ChevronLeft,
   Globe,
-  Check,
+  Loader2,
+  ExternalLink,
+  ShieldCheck,
+  ShieldAlert,
+  WifiOff,
+  BookOpen,
+  ArrowRight,
 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { languageName, languageFlag } from '@shared/repoSources'
-import type { RepoCatalogEntry, RepoSummary } from '@shared/repoSources'
+import type { RepoSummary } from '@shared/repoSources'
 
 interface Props {
   open: boolean
   onClose: () => void
-  onSelectSource: (baseUrl: string, sourceName: string) => void
+  onSelectSource: (url: string, name: string) => void
 }
 
-/** Top ~12 languages offered as quick filter chips. */
+/* ─── Types ─── */
+interface SiteEntry {
+  name: string
+  baseUrl: string
+  lang: string
+  repo: string
+  nsfw: boolean
+  hasCloudflare: boolean
+  health?: 'ok' | 'cloudflare' | 'dead' | 'unknown'
+}
+
+interface MangaHit {
+  title: string
+  url: string
+}
+
+/* ─── Curated language list — Arabic first (user-requested default) ─── */
+const FEATURED_LANGS = ['ar']
 const TOP_LANGS = [
-  'en', 'ja', 'ko', 'zh', 'es', 'pt-BR', 'fr', 'de', 'it', 'ru', 'id', 'ar', 'tr', 'vi', 'th',
+  'en', 'ja', 'ko', 'zh', 'es', 'pt-BR', 'fr', 'de', 'it', 'ru',
+  'id', 'tr', 'vi', 'th', 'pl', 'nl', 'hu', 'cs', 'sv', 'uk',
+  'he', 'fa', 'hi', 'ms', 'tl', 'ceb', 'jv', 'my', 'km', 'lo',
+  'bn', 'ta', 'te', 'ml', 'mr', 'ur', 'ca', 'eu', 'gl', 'fi',
 ]
 
-/** Repo display config: name, accent color (tailwind classes). */
-const REPO_META: Record<string, { label: string; short: string; accent: string; dot: string }> = {
-  keiyoushi:  { label: 'Keiyoushi',          short: 'Kei',  accent: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-300',         dot: 'bg-sky-500' },
-  yuzono:     { label: 'Yuzono',             short: 'Yuz',  accent: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300', dot: 'bg-violet-500' },
-  mojuru:     { label: 'Cursed (NSFW)',      short: 'Cur',  accent: 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300',         dot: 'bg-rose-500' },
-  kareadita:  { label: 'Kareadita',          short: 'Kar',  accent: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300', dot: 'bg-emerald-500' },
-  suwayomi:   { label: 'Suwayomi',           short: 'Suw',  accent: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',     dot: 'bg-amber-500' },
-}
-
-const REPO_ORDER = ['keiyoushi', 'yuzono', 'mojuru', 'kareadita', 'suwayomi']
-
-/** Strip the common "Tachiyomi: " / "TachiyomiSY: " prefixes for cleaner display. */
-function cleanExtName(name: string): string {
-  return name.replace(/^(Tachiyomi(SY|AZ)?:\s*)/i, '').trim() || name
-}
-
-/** Truncate a URL to its origin + first path segment, for display. */
-function truncateUrl(url: string, max = 48): string {
-  if (!url) return ''
-  if (url.length <= max) return url
-  return url.slice(0, max - 1) + '…'
-}
-
-interface SearchResponse {
-  count: number
-  results: RepoCatalogEntry[]
-}
-interface ReposResponse {
-  repos: { id: string; name: string; indexUrl: string; apkBaseUrl: string }[]
-  summaries: RepoSummary[]
+/* ─── Repo accent colors (small dot per site) ─── */
+const REPO_DOT: Record<string, string> = {
+  keiyoushi: 'bg-sky-500',
+  yuzono: 'bg-violet-500',
+  mojuru: 'bg-rose-500',
+  kareadita: 'bg-emerald-500',
+  suwayomi: 'bg-amber-500',
 }
 
 export function RepoBrowserDialog({ open, onClose, onSelectSource }: Props) {
-  // ── Filter state ──────────────────────────────────────────────────────
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [lang, setLang] = useState<string>('all')
-  const [enabledRepos, setEnabledRepos] = useState<Set<string>>(new Set(REPO_ORDER))
-  const [showNsfw, setShowNsfw] = useState(false)
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [refreshing, setRefreshing] = useState(false)
+  // The inner component only mounts when `open` becomes true, so its useState
+  // initializers (step=1, site=null) run fresh on each open — no effect needed.
+  if (!open) return null
+  return (
+    <DialogInner
+      onClose={onClose}
+      onSelectSource={onSelectSource}
+    />
+  )
+}
 
-  const qc = useQueryClient()
-  const searchInputRef = useRef<HTMLInputElement>(null)
+function DialogInner({
+  onClose,
+  onSelectSource,
+}: {
+  onClose: () => void
+  onSelectSource: (url: string, name: string) => void
+}) {
+  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [lang, setLang] = useState<string>('ar')
+  const [site, setSite] = useState<SiteEntry | null>(null)
 
-  // ── Debounce the search input 300ms ───────────────────────────────────
+  // Body scroll lock + Escape to close
   useEffect(() => {
-    const id = setTimeout(() => setDebouncedQuery(query.trim()), 300)
-    return () => clearTimeout(id)
-  }, [query])
-
-  // ── Body scroll lock + escape handling ────────────────────────────────
-  useEffect(() => {
-    if (!open) return
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (step === 3) setStep(2)
+        else if (step === 2) setStep(1)
+        else onClose()
+      }
+    }
     window.addEventListener('keydown', onKey)
-    // Focus the search input shortly after opening
-    const t = setTimeout(() => searchInputRef.current?.focus(), 60)
     return () => {
       document.body.style.overflow = prev
       window.removeEventListener('keydown', onKey)
-      clearTimeout(t)
     }
-  }, [open, onClose])
-
-  // Reset expand state when filters change (so we don't keep stale expansion)
-  useEffect(() => { setExpandedId(null) }, [debouncedQuery, lang, enabledRepos, showNsfw])
-
-  // ── Build the search API URL ──────────────────────────────────────────
-  const searchUrl = useMemo(() => {
-    const sp = new URLSearchParams()
-    if (debouncedQuery) sp.set('q', debouncedQuery)
-    if (lang && lang !== 'all') sp.set('lang', lang)
-    if (enabledRepos.size > 0 && enabledRepos.size < REPO_ORDER.length) {
-      sp.set('repos', Array.from(enabledRepos).join(','))
-    }
-    if (showNsfw) sp.set('nsfw', '1')
-    sp.set('limit', '200')
-    return `/api/repos/search?${sp.toString()}`
-  }, [debouncedQuery, lang, enabledRepos, showNsfw])
-
-  // ── React Query: search ───────────────────────────────────────────────
-  const { data, isLoading, isFetching, isError } = useQuery<SearchResponse>({
-    queryKey: ['repo-search', searchUrl],
-    queryFn: async () => {
-      const res = await fetch(searchUrl)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      return res.json() as Promise<SearchResponse>
-    },
-    enabled: open,
-    placeholderData: (prev) => prev, // keepPreviousData
-    staleTime: 30_000,
-  })
-
-  // ── React Query: repo summaries (for the footer stat line) ────────────
-  const { data: reposData } = useQuery<ReposResponse>({
-    queryKey: ['repos'],
-    queryFn: async () => {
-      const res = await fetch('/api/repos')
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      return res.json() as Promise<ReposResponse>
-    },
-    enabled: open,
-    staleTime: 5 * 60_000,
-  })
-
-  const results = data?.results ?? []
-  const totalCount = data?.count ?? 0
-
-  // ── Refresh handler ───────────────────────────────────────────────────
-  const handleRefresh = async () => {
-    setRefreshing(true)
-    try {
-      await fetch('/api/repos/refresh', { method: 'POST' })
-      await qc.invalidateQueries({ queryKey: ['repo-search'] })
-      await qc.invalidateQueries({ queryKey: ['repos'] })
-    } catch {
-      // swallow — not critical
-    } finally {
-      setTimeout(() => setRefreshing(false), 400)
-    }
-  }
-
-  // ── Source selection ──────────────────────────────────────────────────
-  const handleSelect = (baseUrl: string, sourceName: string) => {
-    onSelectSource(baseUrl, sourceName)
-    onClose()
-  }
-
-  const toggleRepo = (id: string) => {
-    setEnabledRepos((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) {
-        // Don't allow disabling the last one
-        if (next.size === 1) return prev
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
-      return next
-    })
-  }
-
-  if (!open) return null
-
-  const totalSources = reposData?.summaries.reduce((s, r) => s + r.sourceCount, 0) ?? 0
+  }, [step, onClose])
 
   return (
     <div
-      className="fixed inset-0 z-[100] grid place-items-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="repo-browser-title"
+      aria-labelledby="repo-dialog-title"
       onClick={onClose}
     >
       <div
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
       >
-        {/* ── Header ──────────────────────────────────────────────────── */}
-        <div className="flex items-start justify-between gap-3 border-b border-border bg-background px-5 py-4">
+        {/* Header with breadcrumb */}
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="min-w-0">
-            <h2 id="repo-browser-title" className="text-base font-bold text-foreground">
+            <h2 id="repo-dialog-title" className="text-sm font-semibold text-foreground">
               Manga Sources
             </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              Browse 5 extension repos — pick a source to parse
-            </p>
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+              <button
+                onClick={() => setStep(1)}
+                className={`transition-colors hover:text-foreground ${step === 1 ? 'font-medium text-foreground' : ''}`}
+              >
+                Language
+              </button>
+              <ChevronRight className="h-3 w-3" />
+              <button
+                onClick={() => step >= 2 && setStep(2)}
+                disabled={step < 2}
+                className={`transition-colors ${step === 2 ? 'font-medium text-foreground' : ''} ${step < 2 ? 'cursor-default' : 'hover:text-foreground'}`}
+              >
+                {lang !== 'ar' && step < 2 ? 'Site' : `${languageFlag(lang)} ${languageName(lang)}`}
+              </button>
+              {step === 3 && (
+                <>
+                  <ChevronRight className="h-3 w-3" />
+                  <span className="truncate font-medium text-foreground">
+                    {site?.name}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
           <button
             onClick={onClose}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label="Close"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* ── Filter bar (sticky) ─────────────────────────────────────── */}
-        <div className="sticky top-0 z-10 space-y-3 border-b border-border bg-card px-5 py-3">
-          {/* Search + refresh */}
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={searchInputRef}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, source, or URL…"
-                className="h-9 pl-9 pr-3 text-sm"
-              />
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="h-9 shrink-0 gap-1.5"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </Button>
-          </div>
-
-          {/* Language chips — horizontal scroll */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            <LangChip
-              active={lang === 'all'}
-              onClick={() => setLang('all')}
-              flag="🌐"
-              label="All"
+        {/* Step body */}
+        <div className="min-h-0 flex-1">
+          {step === 1 && (
+            <StepLanguage
+              current={lang}
+              onPick={(l) => {
+                setLang(l)
+                setSite(null)
+                setStep(2)
+              }}
             />
-            {TOP_LANGS.map((code) => (
-              <LangChip
-                key={code}
-                active={lang === code}
-                onClick={() => setLang(code)}
-                flag={languageFlag(code)}
-                label={languageName(code)}
-              />
-            ))}
-          </div>
-
-          {/* Repo filter + NSFW toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium text-muted-foreground">Repos:</span>
-            {REPO_ORDER.map((id) => {
-              const meta = REPO_META[id]
-              const active = enabledRepos.has(id)
-              const isCursed = id === 'mojuru'
-              return (
-                <button
-                  key={id}
-                  onClick={() => toggleRepo(id)}
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                    active
-                      ? meta.accent
-                      : 'border-border bg-background text-muted-foreground hover:bg-muted'
-                  }`}
-                  aria-pressed={active}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-                  {meta.label.replace(' (NSFW)', '')}
-                  {isCursed && (
-                    <span className="rounded bg-rose-100 px-1 text-[9px] font-bold uppercase text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                      NSFW
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-
-            <div className="ml-auto flex items-center gap-2">
-              <label htmlFor="nsfw-toggle" className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-                <Switch
-                  id="nsfw-toggle"
-                  checked={showNsfw}
-                  onCheckedChange={setShowNsfw}
-                />
-                Show NSFW
-              </label>
-            </div>
-          </div>
-
-          {showNsfw && (
-            <div className="flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-              <span>NSFW sources are now visible. Some may require Cloudflare bypass cookies.</span>
-            </div>
           )}
-
-          {/* Results count */}
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>
-              {isLoading || isFetching
-                ? 'Searching…'
-                : `${totalCount} extension${totalCount === 1 ? '' : 's'} found`}
-            </span>
-            {totalSources > 0 && (
-              <span className="hidden sm:inline">
-                {reposData?.summaries.length ?? 0} repos · {totalSources.toLocaleString()} total sources
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* ── Results list ────────────────────────────────────────────── */}
-        <ScrollArea className="flex-1 min-h-0">
-          <div className="p-3">
-            {isLoading && results.length === 0 ? (
-              <ResultsSkeleton />
-            ) : isError ? (
-              <EmptyState message="Failed to load sources. Try refreshing." />
-            ) : results.length === 0 ? (
-              <EmptyState message="No sources found. Try a different language or search term." />
-            ) : (
-              <div className="space-y-1.5">
-                {results.map((entry) => (
-                  <ResultCard
-                    key={`${entry.repoId}:${entry.ext.pkg}`}
-                    entry={entry}
-                    expanded={expandedId === `${entry.repoId}:${entry.ext.pkg}`}
-                    onToggle={() =>
-                      setExpandedId((prev) =>
-                        prev === `${entry.repoId}:${entry.ext.pkg}`
-                          ? null
-                          : `${entry.repoId}:${entry.ext.pkg}`,
-                      )
-                    }
-                    onSelect={handleSelect}
-                    showNsfw={showNsfw}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </ScrollArea>
-
-        {/* ── Footer ──────────────────────────────────────────────────── */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-5 py-3">
-          <p className="max-w-xl text-[11px] leading-relaxed text-muted-foreground">
-            These are Tachiyomi/Mihon extension catalogs. Clicking a source fills the URL input
-            with its <span className="font-mono">baseUrl</span> so you can parse a specific series page.
-          </p>
-          <Button variant="outline" size="sm" onClick={onClose} className="h-8 shrink-0">
-            Close
-          </Button>
+          {step === 2 && (
+            <StepSite
+              lang={lang}
+              onBack={() => setStep(1)}
+              onPick={(s) => {
+                setSite(s)
+                setStep(3)
+              }}
+            />
+          )}
+          {step === 3 && site && (
+            <StepSearch
+              site={site}
+              onBack={() => setStep(2)}
+              onSelect={(hit) => {
+                onSelectSource(hit.url, hit.title)
+                onClose()
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
   )
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Sub-components
-// ─────────────────────────────────────────────────────────────────────────
-
-function LangChip({
-  active,
-  onClick,
-  flag,
-  label,
+/* ═══════════════════════════════════════════════════════════════════
+   Step 1 — Pick a language
+   ═══════════════════════════════════════════════════════════════════ */
+function StepLanguage({
+  current,
+  onPick,
 }: {
-  active: boolean
-  onClick: () => void
-  flag: string
-  label: string
+  current: string
+  onPick: (lang: string) => void
 }) {
+  // Load repo summaries to compute per-language site counts
+  const { data: summaries } = useQuery<RepoSummary[]>({
+    queryKey: ['repo-summaries'],
+    queryFn: async () => {
+      const res = await fetch('/api/repos')
+      if (!res.ok) return []
+      const d = await res.json()
+      return d.summaries ?? []
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+  // Aggregate site counts per language across all repos
+  const langCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const s of summaries ?? []) {
+      for (const l of s.languages ?? []) {
+        counts.set(l, (counts.get(l) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [summaries])
+
+  // Build the display list: featured (Arabic) first, then top langs, then rest
+  const allLangs = useMemo(() => {
+    const set = new Set<string>([...FEATURED_LANGS, ...TOP_LANGS])
+    for (const l of langCounts.keys()) if (!set.has(l)) set.add(l)
+    return Array.from(set)
+  }, [langCounts])
+
+  const featured = FEATURED_LANGS
+  const top = TOP_LANGS.filter((l) => langCounts.has(l) || allLangs.includes(l))
+  const rest = allLangs.filter((l) => !FEATURED_LANGS.includes(l) && !TOP_LANGS.includes(l))
+
+  const renderChip = (l: string) => {
+    const count = langCounts.get(l) ?? 0
+    const isCurrent = current === l
+    return (
+      <button
+        key={l}
+        onClick={() => onPick(l)}
+        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+          isCurrent
+            ? 'border-foreground/30 bg-muted'
+            : 'border-border bg-background hover:bg-muted/50'
+        }`}
+      >
+        <span className="text-lg leading-none">{languageFlag(l)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-medium text-foreground">
+            {languageName(l)}
+          </span>
+          <span className="text-[10px] text-muted-foreground">
+            {count > 0 ? `${count} repos` : l}
+          </span>
+        </span>
+      </button>
+    )
+  }
+
   return (
-    <button
-      onClick={onClick}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-        active
-          ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
-          : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
-      }`}
-      aria-pressed={active}
-    >
-      <span className="text-xs leading-none">{flag}</span>
-      {label}
-    </button>
+    <ScrollArea className="max-h-[70vh]">
+      <div className="p-4">
+        {/* Featured: Arabic (user's starting point) */}
+        <div className="mb-4">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Recommended
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {featured.map(renderChip)}
+          </div>
+        </div>
+
+        {/* Top languages */}
+        <div className="mb-4">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Popular languages
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {top.map(renderChip)}
+          </div>
+        </div>
+
+        {/* All others */}
+        {rest.length > 0 && (
+          <div>
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              All languages ({rest.length})
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {rest.map(renderChip)}
+            </div>
+          </div>
+        )}
+
+        {!summaries && (
+          <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading languages…
+          </div>
+        )}
+      </div>
+    </ScrollArea>
   )
 }
 
-function ResultCard({
-  entry,
-  expanded,
-  onToggle,
-  onSelect,
-  showNsfw,
+/* ═══════════════════════════════════════════════════════════════════
+   Step 2 — Pick a working site for the language
+   ═══════════════════════════════════════════════════════════════════ */
+function StepSite({
+  lang,
+  onBack,
+  onPick,
 }: {
-  entry: RepoCatalogEntry
-  expanded: boolean
-  onToggle: () => void
-  onSelect: (baseUrl: string, sourceName: string) => void
-  showNsfw: boolean
+  lang: string
+  onBack: () => void
+  onPick: (site: SiteEntry) => void
 }) {
-  const { ext, repoId, repoName } = entry
-  const meta = REPO_META[repoId] ?? { label: repoName, accent: 'border-border bg-muted text-foreground', dot: 'bg-muted-foreground' }
-  const sources = ext.sources ?? []
-  const sourceCount = sources.length
+  const [filter, setFilter] = useState('')
+  const [showAll, setShowAll] = useState(false)
 
-  // Top 3 source languages for the language badges
-  const topLangs = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const s of sources) {
-      if (!s.lang) continue
-      counts.set(s.lang, (counts.get(s.lang) ?? 0) + 1)
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([code]) => code)
-  }, [sources])
+  const { data, isLoading, error } = useQuery<{
+    sites: SiteEntry[]
+    langName: string
+  }>({
+    queryKey: ['repo-sites', lang],
+    queryFn: async () => {
+      const res = await fetch(`/api/repos/sites?lang=${encodeURIComponent(lang)}&health=1`)
+      if (!res.ok) throw new Error('Failed to load sites')
+      return res.json()
+    },
+    staleTime: 10 * 60 * 1000,
+  })
 
-  const hasCloudflare = sources.some((s) => s.hasCloudflare === 1)
-  const displayName = cleanExtName(ext.name)
-  const cardId = `${repoId}:${ext.pkg}`
+  const sites = data?.sites ?? []
+  const working = sites.filter((s) => s.health === 'ok')
+  const cloudflare = sites.filter((s) => s.health === 'cloudflare')
+  const dead = sites.filter((s) => s.health === 'dead' || s.health === 'unknown')
+
+  const list = useMemo(() => {
+    const pool = showAll ? sites : working
+    if (!filter.trim()) return pool
+    const q = filter.toLowerCase()
+    return pool.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.baseUrl.toLowerCase().includes(q),
+    )
+  }, [sites, working, showAll, filter])
 
   return (
-    <div
-      className={`overflow-hidden rounded-lg border bg-card transition-colors ${
-        expanded ? 'border-rose-200 dark:border-rose-900' : 'border-border'
-      }`}
-    >
-      {/* Card header — clickable */}
-      <button
-        onClick={onToggle}
-        className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50 transition-colors"
-        aria-expanded={expanded}
-      >
-        <ChevronRight
-          className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${
-            expanded ? 'rotate-90' : ''
-          }`}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold text-foreground">{displayName}</span>
-            {showNsfw && ext.nsfw === 1 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-rose-100 px-1 py-0.5 text-[9px] font-bold uppercase text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                <Flame className="h-2.5 w-2.5" />
-                NSFW
-              </span>
-            )}
-            {hasCloudflare && (
-              <span
-                className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                title="Some sources sit behind Cloudflare"
-              >
-                <ShieldAlert className="h-2.5 w-2.5" />
-                CF
-              </span>
-            )}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${meta.accent}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-              {meta.label.replace(' (NSFW)', '')}
-            </span>
-            {topLangs.map((code) => (
-              <span
-                key={code}
-                className="inline-flex items-center gap-0.5 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground"
-              >
-                <span className="text-[10px] leading-none">{languageFlag(code)}</span>
-                {languageName(code)}
-              </span>
-            ))}
-            <span className="text-[10px] text-muted-foreground">
-              · {sourceCount} source{sourceCount === 1 ? '' : 's'}
-            </span>
-          </div>
+    <div className="flex h-full flex-col">
+      {/* Top bar: back + filter + count */}
+      <div className="flex items-center gap-2 border-b border-border p-3">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          Back
+        </button>
+        <div className="relative flex-1">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={`Filter ${languageName(lang)} sites…`}
+            className="h-8 pl-8 pr-3 text-xs"
+          />
         </div>
-      </button>
+        <span className="shrink-0 text-[11px] text-muted-foreground">
+          {working.length} working
+          {cloudflare.length > 0 && ` · ${cloudflare.length} CF`}
+        </span>
+      </div>
 
-      {/* Expanded source list */}
-      {expanded && (
-        <div className="border-t border-border bg-muted/30">
-          {sourceCount === 0 ? (
-            <div className="px-3 py-3 text-xs text-muted-foreground">No sources listed.</div>
-          ) : (
-            <div className="max-h-72 overflow-y-auto custom-scrollbar">
-              {sources.map((src, idx) => (
-                <div
-                  key={`${src.id}-${idx}`}
-                  className="flex items-center gap-2 border-b border-border/40 px-3 py-2 last:border-b-0 hover:bg-background/60 transition-colors"
-                >
-                  <span className="text-sm leading-none">{languageFlag(src.lang)}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-xs font-medium text-foreground">{src.name}</span>
-                      <span className="shrink-0 rounded bg-muted px-1 py-0.5 font-mono text-[9px] uppercase text-muted-foreground">
-                        {src.lang}
-                      </span>
-                      {src.hasCloudflare === 1 && (
-                        <ShieldAlert className="h-3 w-3 shrink-0 text-amber-500" />
-                      )}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
-                      <Globe className="h-2.5 w-2.5 shrink-0" />
-                      <code className="truncate font-mono">{truncateUrl(src.baseUrl, 56)}</code>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 shrink-0 gap-1 text-[11px]"
-                    onClick={() => onSelect(src.baseUrl, src.name)}
-                  >
-                    <Check className="h-3 w-3" />
-                    Use
-                  </Button>
-                </div>
+      {/* List */}
+      <ScrollArea className="max-h-[60vh]">
+        <div className="p-2">
+          {isLoading ? (
+            <div className="space-y-2 p-2">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-14 animate-pulse rounded-md bg-muted" />
               ))}
             </div>
+          ) : error ? (
+            <div className="p-6 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+                <Inbox className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-medium text-foreground">Failed to load sites</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {(error as Error).message}
+              </p>
+            </div>
+          ) : list.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+                <Inbox className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-medium text-foreground">
+                {filter ? 'No sites match your filter' : 'No working sites found'}
+              </p>
+              {!filter && !showAll && sites.length > 0 && (
+                <button
+                  onClick={() => setShowAll(true)}
+                  className="mt-2 text-[11px] text-foreground underline underline-offset-2 hover:text-foreground/80"
+                >
+                  Show all {sites.length} sites (including blocked)
+                </button>
+              )}
+            </div>
+          ) : (
+            <ul className="space-y-1">
+              {list.map((s) => (
+                <li key={s.baseUrl}>
+                  <button
+                    onClick={() => onPick(s)}
+                    className="group flex w-full items-center gap-3 rounded-md border border-border bg-background p-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted">
+                      <Globe className="h-4 w-4 text-foreground" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-semibold text-foreground">
+                          {s.name}
+                        </span>
+                        {s.nsfw && (
+                          <Badge variant="outline" className="h-4 px-1 text-[9px] border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400">
+                            NSFW
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="block truncate text-[10px] text-muted-foreground">
+                        {s.baseUrl}
+                      </span>
+                    </div>
+                    <HealthBadge health={s.health} />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${REPO_DOT[s.repo] ?? 'bg-muted-foreground'}`} title={s.repo} />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Show-all toggle at bottom */}
+          {!isLoading && !showAll && working.length > 0 && working.length < sites.length && list.length > 0 && (
+            <div className="mt-2 border-t border-border pt-2 text-center">
+              <button
+                onClick={() => setShowAll(true)}
+                className="text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Show all {sites.length} sites (including {cloudflare.length} Cloudflare-blocked)
+              </button>
+            </div>
           )}
         </div>
-      )}
+      </ScrollArea>
     </div>
   )
 }
 
-function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-      <div className="grid h-10 w-10 place-items-center rounded-lg border border-border bg-muted text-muted-foreground">
-        <Inbox className="h-5 w-5" />
-      </div>
-      <p className="max-w-xs text-xs text-muted-foreground">{message}</p>
-    </div>
-  )
+function HealthBadge({ health }: { health?: string }) {
+  if (health === 'ok') {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400">
+        <ShieldCheck className="h-2.5 w-2.5" />
+        Live
+      </span>
+    )
+  }
+  if (health === 'cloudflare') {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
+        <ShieldAlert className="h-2.5 w-2.5" />
+        CF
+      </span>
+    )
+  }
+  if (health === 'dead') {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400">
+        <WifiOff className="h-2.5 w-2.5" />
+        Dead
+      </span>
+    )
+  }
+  return null
 }
 
-function ResultsSkeleton() {
+/* ═══════════════════════════════════════════════════════════════════
+   Step 3 — Search the picked site for a manga title
+   ═══════════════════════════════════════════════════════════════════ */
+function StepSearch({
+  site,
+  onBack,
+  onSelect,
+}: {
+  site: SiteEntry
+  onBack: () => void
+  onSelect: (hit: MangaHit) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [debounced, setDebounced] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const qc = useQueryClient()
+
+  // Focus the search input on mount
+  useEffect(() => {
+    const t = setTimeout(() => inputRef.current?.focus(), 60)
+    return () => clearTimeout(t)
+  }, [])
+
+  // Debounce the query (300ms)
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  const { data, isLoading, error } = useQuery<{
+    results: MangaHit[]
+    method: string
+  }>({
+    queryKey: ['site-search', site.baseUrl, debounced],
+    queryFn: async () => {
+      const res = await fetch('/api/repos/search-site', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseUrl: site.baseUrl, query: debounced }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d?.error || `HTTP ${res.status}`)
+      }
+      return res.json()
+    },
+    enabled: debounced.length >= 2,
+    staleTime: 60 * 1000,
+  })
+
+  const results = data?.results ?? []
+
   return (
-    <div className="space-y-1.5">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="rounded-lg border border-border bg-card p-3">
-          <div className="flex items-center gap-2">
-            <div className="h-3.5 w-3.5 rounded bg-muted" />
-            <div className="h-3.5 w-40 rounded bg-muted" />
-          </div>
-          <div className="mt-2 flex gap-1.5">
-            <div className="h-4 w-16 rounded bg-muted" />
-            <div className="h-4 w-12 rounded bg-muted" />
-            <div className="h-4 w-14 rounded bg-muted" />
+    <div className="flex h-full flex-col">
+      {/* Top: back + site info + search input */}
+      <div className="border-b border-border p-3">
+        <div className="mb-2 flex items-center gap-2">
+          <button
+            onClick={onBack}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            Back
+          </button>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted">
+              <Globe className="h-3.5 w-3.5 text-foreground" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-foreground">{site.name}</p>
+              <p className="truncate text-[10px] text-muted-foreground">{site.baseUrl}</p>
+            </div>
           </div>
         </div>
-      ))}
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={`Search for a manga title on ${site.name}…`}
+            className="h-9 pl-8 pr-3 text-sm"
+          />
+        </div>
+        {debounced.length >= 2 && !isLoading && (
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            {results.length > 0
+              ? `${results.length} result${results.length === 1 ? '' : 's'} for “${debounced}”`
+              : `No results for “${debounced}”`}
+            {data?.method === 'madara-ajax' && ' · via search API'}
+            {data?.method === 'html-scrape' && ' · via page scrape'}
+          </p>
+        )}
+      </div>
+
+      {/* Results */}
+      <ScrollArea className="max-h-[55vh]">
+        <div className="p-2">
+          {debounced.length < 2 ? (
+            <div className="p-8 text-center">
+              <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-md bg-muted text-muted-foreground">
+                <Search className="h-6 w-6" />
+              </div>
+              <p className="text-xs font-medium text-foreground">
+                Type a manga title to search
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Search runs on <span className="font-medium text-foreground">{site.name}</span> directly.
+                Pick a result to load its chapters.
+              </p>
+            </div>
+          ) : isLoading ? (
+            <div className="space-y-2 p-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-12 animate-pulse rounded-md bg-muted" />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="p-6 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-medium text-foreground">Search failed</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {(error as Error).message}
+              </p>
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                This site may not support search. Try another site from the list.
+              </p>
+            </div>
+          ) : results.length === 0 ? (
+            <div className="p-6 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+                <Inbox className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-medium text-foreground">No manga found</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Try a different title or another site.
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-1">
+              {results.map((hit, i) => (
+                <li key={`${hit.url}-${i}`}>
+                  <button
+                    onClick={() => onSelect(hit)}
+                    className="group flex w-full items-center gap-3 rounded-md border border-border bg-background p-2.5 text-left transition-colors hover:bg-muted/50"
+                  >
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted">
+                      <BookOpen className="h-4 w-4 text-foreground" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-foreground">
+                        {hit.title}
+                      </p>
+                      <p className="truncate text-[10px] text-muted-foreground">
+                        {hit.url}
+                      </p>
+                    </div>
+                    <span className="hidden shrink-0 items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground sm:inline-flex">
+                      Load
+                      <ArrowRight className="h-3 w-3" />
+                    </span>
+                    <a
+                      href={hit.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      title="Open in new tab"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </ScrollArea>
+
+      {/* Footer hint */}
+      <div className="border-t border-border px-3 py-2 text-center text-[10px] text-muted-foreground">
+        Picking a manga loads its series URL into the parser — then hit{' '}
+        <span className="font-medium text-foreground">Parse</span> to see chapters.
+      </div>
     </div>
   )
 }

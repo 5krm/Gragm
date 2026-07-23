@@ -1642,3 +1642,80 @@ Stage Summary:
 4. Could further simplify the cookie-jar-panel.tsx (from phase-11) which may still have some animated cookie illustration — not touched in this pass
 5. The chapter-selector.tsx was not audited in this pass — may have remaining gradients/motion
 6. Suggested next: audit chapter-selector.tsx + cookie-jar-panel.tsx for any remaining AI excess; add a subtle "popular sources" quick-access row to the repo browser
+
+---
+Task ID: phase-14
+Agent: main (language-first manga source flow with per-site search)
+Task: Redesign the repo browser as a 3-step wizard: Language → Site → Search. User picks a language (Arabic first), sees working manga sites for that language, picks a site, searches for a manga title on that site, and picks a result to load into the parser. Verified Arabic sites work end-to-end.
+
+Work Log:
+- User request: "instead of the repos, let user first choose the language of manga he wants, then filter the sites of that language, then give him the result and he chooses where to download. Start with Arabic — search for Arabic manga websites, make sure they work, then user searches for manga and chooses where to download."
+
+Arabic site discovery & health check:
+- Queried /api/repos/search?lang=ar&limit=500 → 98 results (with duplicates across repos), 49 unique Arabic sources by baseUrl
+- Wrote /tmp/check_arabic.mjs to HTTP-check each site: 13 of 33 reachable (200 OK), 20 returned 403 (Cloudflare)
+- Verified Madara AJAX search endpoint (POST /wp-admin/admin-ajax.php with action=wp-manga-search-manga&title=...) returns clean JSON {success, data:[{title,url,type}]} on 3asq.online and mangalik.net
+- Full health check via /api/repos/sites?lang=ar&health=1 → 70 total Arabic sources across repos, 31 working ("ok"), rest Cloudflare-blocked or dead
+
+Backend built (3 new files):
+1. **src/lib/siteSearch.ts** (~220 lines):
+   - `SiteEntry` interface: {name, baseUrl, lang, repo, nsfw, hasCloudflare, health?}
+   - `getSitesForLanguage(lang)` — pulls sources from repoCache, dedupes by baseUrl, sorts by name (Arabic-aware locale)
+   - `checkSiteHealth(baseUrl)` — HTTP GET with browser UA, classifies as ok/cloudflare/dead, caches 1h, dedupes concurrent checks for same URL
+   - `batchHealth(sites)` — concurrent health checks (6 workers) to avoid hammering
+   - `searchMangaOnSite(baseUrl, query)` — tries Madara AJAX POST first (returns JSON {title,url}), falls back to HTML scrape of /?s=query&post_type=wp-manga with 4 regex patterns (Madara h3.h4>a, post-title>a, generic /manga/<slug>/, AriaToon /series/manga/<uuid>), resolves relative URLs, dedupes, caps at 30 results
+   - Helpers: normUrl, stripTags, resolveUrl
+
+2. **src/app/api/repos/sites/route.ts**:
+   - GET /api/repos/sites?lang=ar&health=1 → {lang, langName, count, sites:[{name,baseUrl,lang,repo,nsfw,hasCloudflare,health}]}
+   - health=1 triggers batchHealth (1h cached); without health just lists all sites
+   - dynamic=force-dynamic, revalidate=3600
+
+3. **src/app/api/repos/search-site/route.ts**:
+   - POST /api/repos/search-site {baseUrl, query} → {baseUrl, query, method, count, results:[{title,url}]}
+   - Validates baseUrl starts with http(s)://, query <= 120 chars
+   - Returns method ("madara-ajax" | "html-scrape" | "no-results" | "error:...") for UI transparency
+
+Frontend rewritten (1 file):
+4. **src/components/manga/repo-browser-dialog.tsx** (full rewrite, ~600 lines):
+   - Same Props interface {open, onClose, onSelectSource(url,name)} — parent wiring in header.tsx + parse-card.tsx unchanged
+   - Split into RepoBrowserDialog (wrapper, returns null when !open) + DialogInner (mounts fresh each open, holds step state — avoids setState-in-effect lint)
+   - **Step 1 (Language)**: "Recommended" section with Arabic featured at top (FEATURED_LANGS=['ar']), "Popular languages" grid (30 top langs), "All languages" grid (rest). Each chip: flag emoji + language name + "{count} repos" (count from repo summaries). Fetches /api/repos for per-language counts (5min staleTime).
+   - **Step 2 (Site)**: Fetches /api/repos/sites?lang=X&health=1. Filter input + list of site cards. Each card: Globe icon, site name, NSFW badge, baseUrl, HealthBadge (Live=emerald ShieldCheck, CF=amber ShieldAlert, Dead=rose WifiOff), repo color dot, chevron. "Show all" toggle reveals Cloudflare-blocked sites. Count summary "X working · Y CF" in top bar.
+   - **Step 3 (Search)**: Back button + site info header + search input (auto-focuses 60ms after mount). Debounced 300ms. Fetches /api/repos/search-site. Results list: each row has BookOpen icon, title, full URL, "Load" button (hidden on mobile, visible sm+), ExternalLink button (opens manga in new tab). Clicking a row calls onSelectSource(mangaUrl, mangaTitle) → fills URL input with the exact manga series URL → dialog closes → user hits Parse.
+   - Breadcrumb header: Language > [flag] LanguageName > SiteName, clickable to navigate back
+   - Escape key: step 3→2→1→close (context-aware)
+   - Body scroll lock while open
+   - Design: solid colors, border-border, bg-card/bg-background/bg-muted, transition-colors only, no gradients, no motion animations, no sparkles — matches phase-13 "less AI" constraint
+
+Verification (agent-browser end-to-end):
+- Lint: 0 errors, 0 warnings ✅
+- Dev log: no compile/runtime errors, all API routes 200 ✅
+- Backend API tests:
+  - GET /api/repos/sites?lang=ar&health=1 → 70 sites, 31 "ok" (Live), rest cloudflare/dead ✅
+  - POST /api/repos/search-site {baseUrl:"https://3asq.online", query:"one piece"} → method:"madara-ajax", 6 results with {title, url} ✅
+- Frontend flow (agent-browser):
+  1. Click Sources (Boxes icon) → dialog opens at Step 1 (Language), Arabic shown in "Recommended" section ✅
+  2. Click Arabic → Step 2 loads, shows 31 working Arabic sites with "Live" badges (مانجا العاشق, مانجا ليك, ArabManhwa, ArbxComix, AriaToon, Comic Verse, Despair Manga, ...) ✅
+  3. Click مانجا العاشق (3asq.online) → Step 3 loads with search input auto-focused ✅
+  4. Type "one piece" → 4 results appear (One Piece, One Piece (French), One Piece Colored, One Piece Special: Boichi Crossover) with titles + URLs + Load buttons ✅
+  5. Click "One Piece" → dialog closes, URL input filled with https://3asq.online/manga/one-piece/ ✅
+- VLM ratings: Step 1 9/10, Step 2 9/10, Step 3 9/10 — "exceptionally clean and functional", "excellent information hierarchy", "seeing the URL immediately prevents confusion"
+
+Stage Summary:
+- New language-first manga discovery flow: Language → Site → Search → Load
+- 3 new backend files: src/lib/siteSearch.ts, src/app/api/repos/sites/route.ts, src/app/api/repos/search-site/route.ts
+- 1 rewritten frontend file: src/components/manga/repo-browser-dialog.tsx (3-step wizard)
+- Arabic verified end-to-end: 70 sources catalogued, 31 working, Madara AJAX search returns clean JSON, One Piece found and loaded into parser
+- Per-site manga search works via Madara AJAX (POST /wp-admin/admin-ajax.php) with HTML-scrape fallback (4 regex patterns for different site themes)
+- Site health checks cached 1h server-side, batched 6-concurrent, classify as ok/cloudflare/dead
+- Zero changes to parent components (header.tsx, parse-card.tsx) — same onSelectSource(url, name) interface
+- Design consistent with phase-13 "less AI" constraint: solid colors, simple borders, transition-colors only
+
+## Unresolved issues / risks & next-phase priorities
+1. The site search HTML-scrape fallback may not work on all site themes (Manga Ball, MangaCloud, Manga Tales returned no title-pattern matches in testing) — the Madara AJAX method covers most Arabic sites; sites without it show "No manga found" with a helpful "try another site" message
+2. The site count in step 1 shows "{count} repos" (number of repos that have the language) not actual site count — accurate but could fetch real per-language site counts from /api/repos/sites for a more useful number
+3. Cloudflare-blocked sites (20 of 33 tested Arabic sites) are hidden by default in step 2 but can be revealed with "Show all" — picking one will likely fail at parse time unless the user has saved bypass cookies; could add a warning when picking a CF-blocked site
+4. The parse step after loading a manga URL still depends on the existing /api/manga/parse — if the site is Cloudflare-protected and the user hasn't set up bypass cookies, parse will fail; the error UI already guides the user to the Cookie Jar
+5. Could add a "popular manga" quick-pick on step 3 (pre-populated trending titles) so users can discover without typing
+6. Could remember the user's last-selected language+site in localStorage so reopening the dialog jumps straight to step 3
