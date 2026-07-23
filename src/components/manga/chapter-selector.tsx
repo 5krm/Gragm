@@ -35,10 +35,12 @@ import {
 } from '@/components/ui/tooltip'
 import { useSession, selectedChapters } from '@/lib/session'
 import { staggerContainer, slideInLeft, EASE_OUT } from '@/lib/motion'
+import { useI18n } from '@/lib/i18n'
 
 export function ChapterSelector() {
   const { manga, selected, toggle, selectAll, selectNone, selectRange, invert, settings } =
     useSession()
+  const { t } = useI18n()
   const [rangeStart, setRangeStart] = useState('')
   const [rangeEnd, setRangeEnd] = useState('')
   const [filter, setFilter] = useState('')
@@ -111,14 +113,11 @@ export function ChapterSelector() {
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wide text-rose-500 dark:text-rose-400">3</span>
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">· Select chapters</span>
+              <span className="text-[10px] font-bold uppercase tracking-wide text-rose-500 dark:text-rose-400">{t('chapters.step')}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{t('chapters.step.label')}</span>
             </div>
             <h3 className="text-sm font-bold text-foreground">
-              {selectedCount > 0 ? (
-                <span className="text-rose-600 dark:text-rose-400">{selectedCount}</span>
-              ) : null}{' '}
-              of {totalChapters} selected
+              {t('chapters.selected', { count: selectedCount, total: totalChapters })}
             </h3>
           </div>
         </div>
@@ -131,7 +130,7 @@ export function ChapterSelector() {
                   <CheckCheck className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">Select all</TooltipContent>
+              <TooltipContent side="bottom" className="text-xs">{t('chapters.selectAll')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
           <TooltipProvider delayDuration={300}>
@@ -141,7 +140,7 @@ export function ChapterSelector() {
                   <Square className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">Select none</TooltipContent>
+              <TooltipContent side="bottom" className="text-xs">{t('chapters.selectNone')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
           <TooltipProvider delayDuration={300}>
@@ -151,7 +150,7 @@ export function ChapterSelector() {
                   <ArrowRightLeft className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="text-xs">Invert</TooltipContent>
+              <TooltipContent side="bottom" className="text-xs">{t('chapters.invert')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
           <div className="mx-1 h-5 w-px bg-border/50" />
@@ -168,7 +167,7 @@ export function ChapterSelector() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                {sortAsc ? 'Newest first' : 'Oldest first'}
+                {sortAsc ? t('chapters.newestFirst') : t('chapters.oldestFirst')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -190,7 +189,7 @@ export function ChapterSelector() {
       <div className="border-b border-border/40 bg-muted/10 p-3 space-y-2.5">
         <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
           <Zap className="h-3 w-3 text-amber-500" />
-          Quick select
+          {t('chapters.quickSelect')}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <motion.button
@@ -200,7 +199,7 @@ export function ChapterSelector() {
             className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-background px-2 py-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-rose-300 hover:bg-rose-50/40 dark:hover:border-rose-700 dark:hover:bg-rose-950/20"
           >
             <CheckCheck className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
-            All
+            {t('chapters.all')}
             <span className="text-[9px] text-muted-foreground">({totalChapters})</span>
           </motion.button>
           <motion.button
@@ -210,7 +209,7 @@ export function ChapterSelector() {
             className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-background px-2 py-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-rose-300 hover:bg-rose-50/40 dark:hover:border-rose-700 dark:hover:bg-rose-950/20"
           >
             <Rewind className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
-            First 10
+            {t('chapters.first10')}
           </motion.button>
           <motion.button
             whileHover={{ y: -1, transition: { duration: 0.12 } }}
@@ -219,7 +218,7 @@ export function ChapterSelector() {
             className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-background px-2 py-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-rose-300 hover:bg-rose-50/40 dark:hover:border-rose-700 dark:hover:bg-rose-950/20"
           >
             <SkipForward className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
-            Latest 10
+            {t('chapters.latest10')}
           </motion.button>
           <motion.button
             whileHover={{ y: -1, transition: { duration: 0.12 } }}
@@ -228,18 +227,18 @@ export function ChapterSelector() {
             className="flex items-center justify-center gap-1.5 rounded-lg border border-border/60 bg-background px-2 py-2.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-border hover:bg-muted/40"
           >
             <X className="h-3.5 w-3.5" />
-            Clear
+            {t('chapters.clear')}
           </motion.button>
         </div>
 
         {/* Inline range selector — single clean row */}
         <div className="flex items-center gap-1.5 rounded-lg border border-border/50 bg-background/60 p-1.5">
-          <Layers className="h-3.5 w-3.5 ml-1 text-muted-foreground shrink-0" />
-          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">Range</span>
+          <Layers className="h-3.5 w-3.5 ms-1 text-muted-foreground shrink-0" />
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground shrink-0">{t('chapters.range')}</span>
           <Input
             value={rangeStart}
             onChange={(e) => setRangeStart(e.target.value)}
-            placeholder="from"
+            placeholder={t('chapters.rangeFrom')}
             className="h-7 w-full text-xs bg-background"
             inputMode="decimal"
           />
@@ -247,7 +246,7 @@ export function ChapterSelector() {
           <Input
             value={rangeEnd}
             onChange={(e) => setRangeEnd(e.target.value)}
-            placeholder="to"
+            placeholder={t('chapters.rangeTo')}
             className="h-7 w-full text-xs bg-background"
             inputMode="decimal"
           />
@@ -257,7 +256,7 @@ export function ChapterSelector() {
             onClick={applyRange}
             disabled={!rangeStart || !rangeEnd}
           >
-            Apply
+            {t('chapters.apply')}
           </Button>
         </div>
       </div>
@@ -270,7 +269,7 @@ export function ChapterSelector() {
             <Input
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Filter chapters by title, number, or URL…"
+              placeholder={t('chapters.filterPlaceholder')}
               className="h-8 pl-8 pr-7 text-xs bg-background"
             />
             {filter && (
@@ -356,8 +355,8 @@ export function ChapterSelector() {
                           className="shrink-0"
                         >
                           <Badge className="bg-rose-100 dark:bg-rose-950/50 text-[10px] text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800">
-                            <Zap className="h-2.5 w-2.5 mr-0.5" />
-                            queued
+                            <Zap className="h-2.5 w-2.5 me-0.5" />
+                            {t('chapters.queued')}
                           </Badge>
                         </motion.span>
                       )}
@@ -374,13 +373,13 @@ export function ChapterSelector() {
                     <SquareDashed className="h-6 w-6 text-muted-foreground/50" />
                   </div>
                   <div className="text-xs font-medium text-muted-foreground">
-                    No chapters match <span className="font-semibold text-foreground">&quot;{filter}&quot;</span>
+                    {t('chapters.noMatch', { filter })}
                   </div>
                   <button
                     onClick={() => setFilter('')}
                     className="mt-2 rounded-md bg-rose-50 dark:bg-rose-950/30 px-3 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors ring-1 ring-rose-200/30 dark:ring-rose-800/20"
                   >
-                    Clear filter
+                    {t('chapters.clearFilter')}
                   </button>
                 </div>
               </li>
@@ -392,10 +391,10 @@ export function ChapterSelector() {
                     <Sparkles className="h-6 w-6 text-muted-foreground/50" />
                   </div>
                   <div className="text-xs font-medium text-muted-foreground">
-                    No chapters detected
+                    {t('chapters.noneDetected')}
                   </div>
                   <div className="text-[10px] text-muted-foreground/60">
-                    Search for a manga to load chapters
+                    {t('chapters.searchToLoad')}
                   </div>
                 </div>
               </li>
@@ -428,7 +427,7 @@ export function ChapterSelector() {
                 ~{formatEstSize(estimatedSizeMB)}
               </span>
               <span className="ml-auto text-[10px] text-muted-foreground hidden md:inline">
-                Shift+Click for range
+                {t('chapters.shiftRange')}
               </span>
             </div>
           </motion.div>

@@ -39,17 +39,18 @@ import { useSession } from '@/lib/session'
 import { formatBytes, formatDuration } from '@/lib/format'
 import { useTheme } from 'next-themes'
 import { EASE_OUT } from '@/lib/motion'
+import { useI18n } from '@/lib/i18n'
 
 /** Relative time formatter for log timestamps */
-function relativeTime(ts: number): string {
+function relativeTime(ts: number, t: (k: string, p?: Record<string, string | number>) => string): string {
   const diff = Math.max(0, Date.now() - ts)
   const s = Math.floor(diff / 1000)
-  if (s < 5) return 'now'
-  if (s < 60) return `${s}s ago`
+  if (s < 5) return t('progress.now')
+  if (s < 60) return t('progress.secondsAgo', { n: s })
   const m = Math.floor(s / 60)
-  if (m < 60) return `${m}m ago`
+  if (m < 60) return t('progress.minutesAgo', { n: m })
   const h = Math.floor(m / 60)
-  return `${h}h ago`
+  return t('progress.hoursAgo', { n: h })
 }
 
 /** Circular progress ring SVG */
@@ -119,6 +120,7 @@ export function ProgressPanel() {
   } = useDownloadStore()
   const { manga, selected, settings } = useSession()
   const { resolvedTheme } = useTheme()
+  const { t } = useI18n()
 
   const elapsed = useElapsed(startedAt, isDownloading)
 
@@ -189,7 +191,7 @@ export function ProgressPanel() {
             <Activity className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">Download Progress</h3>
+            <h3 className="text-sm font-bold text-foreground">{t('progress.title')}</h3>
             <p className="text-[11px] text-muted-foreground">
               {isDownloading ? (
                 <span className="flex items-center gap-1.5">
@@ -197,10 +199,10 @@ export function ProgressPanel() {
                     <span className="live-dot absolute inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
                   </span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Live</span>
-                  <span className="text-muted-foreground">· streaming from downloader service</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{t('progress.live')}</span>
+                  <span className="text-muted-foreground">{t('progress.streamingFrom')}</span>
                 </span>
-              ) : 'Idle'}
+              ) : t('progress.idleShort')}
             </p>
           </div>
         </div>
@@ -220,7 +222,7 @@ export function ProgressPanel() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  {viewMode === 'list' ? 'Switch to timeline view' : 'Switch to list view'}
+                  {viewMode === 'list' ? t('progress.switchTimeline') : t('progress.switchList')}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -239,7 +241,7 @@ export function ProgressPanel() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="text-xs">
-                {logVisible ? 'Hide log panel' : 'Show log panel'}
+                {logVisible ? t('progress.hideLog') : t('progress.showLog')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -250,7 +252,7 @@ export function ProgressPanel() {
               className="h-8 gap-1 text-xs"
               onClick={cancelDownload}
             >
-              <X className="h-3.5 w-3.5" /> Cancel
+              <X className="h-3.5 w-3.5" /> {t('common.cancel')}
             </Button>
           ) : (
             <>
@@ -260,10 +262,10 @@ export function ProgressPanel() {
                   className="h-8 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-xs transition-colors"
                   onClick={onRetry}
                   disabled={!connected}
-                  title={`Retry ${failed} failed chapter(s)`}
+                  title={t('progress.retryFailedTitle', { count: failed })}
                 >
                   <RotateCw className="h-3.5 w-3.5 animate-spin" />
-                  Retry {failed} failed
+                  {t('progress.retryFailed', { count: failed })}
                 </Button>
               )}
               <Button
@@ -273,7 +275,7 @@ export function ProgressPanel() {
                 onClick={onStart}
               >
                 <Download className="h-3.5 w-3.5" />
-                Download{selected.size > 0 ? ` ${selected.size} ch` : ''}
+                {selected.size > 0 ? t('progress.downloadChapters', { count: selected.size }) : t('common.download')}
               </Button>
             </>
           )}
@@ -297,21 +299,21 @@ export function ProgressPanel() {
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-foreground">
-                  Download complete!
+                  {t('progress.completed')}
                 </div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
-                  {summary?.success} ok · {summary?.totalImages} images · {formatDuration(summary?.durationMs || 0)} · {summary?.avgSpeed?.toFixed(1)} img/s
+                  {t('progress.summary', { ok: summary?.success ?? 0, images: summary?.totalImages ?? 0, duration: formatDuration(summary?.durationMs || 0), speed: summary?.avgSpeed?.toFixed(1) ?? '0' })}
                 </div>
               </div>
               {canRetry && (
                 <Button
                   size="sm"
-                  className="ml-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
+                  className="ms-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
                   onClick={onRetry}
                   disabled={!connected}
                 >
                   <RotateCw className="h-3 w-3 animate-spin" />
-                  Retry {failed} failed
+                  {t('progress.retryFailed', { count: failed })}
                 </Button>
               )}
             </div>
@@ -321,10 +323,10 @@ export function ProgressPanel() {
 
       {/* Stat strip */}
       <div className="grid grid-cols-2 gap-px border-b border-border/50 bg-border/50 sm:grid-cols-5">
-        <Stat label="Chapters" value={`${done + failed}/${queueTotal || selected.size}`} icon={<Download className="h-3 w-3" />} accent="rose" />
-        <Stat label="Images" value={`${totalImages}`} icon={<ImageIcon className="h-3 w-3" />} accent="amber" />
+        <Stat label={t('progress.stat.chapters')} value={`${done + failed}/${queueTotal || selected.size}`} icon={<Download className="h-3 w-3" />} accent="rose" />
+        <Stat label={t('progress.stat.images')} value={`${totalImages}`} icon={<ImageIcon className="h-3 w-3" />} accent="amber" />
         <Stat
-          label="Elapsed"
+          label={t('progress.stat.elapsed')}
           value={formatDuration(elapsed)}
           icon={<Clock className="h-3 w-3" />}
           accent="slate"
@@ -337,10 +339,10 @@ export function ProgressPanel() {
             </span>
             <div className="min-w-0">
               <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Speed
+                {t('progress.stat.speed')}
               </div>
               <div className="truncate text-sm font-bold tabular-nums text-foreground">
-                {estimatedSpeed > 0 ? `${estimatedSpeed.toFixed(1)} img/s` : '—'}
+                {estimatedSpeed > 0 ? t('progress.imgSpeed', { value: estimatedSpeed.toFixed(1) }) : '—'}
               </div>
             </div>
             {/* Inline sparkline next to speed stat */}
@@ -352,7 +354,7 @@ export function ProgressPanel() {
           </div>
         </div>
         <Stat
-          label="ETA"
+          label={t('progress.stat.eta')}
           value={eta || '—'}
           icon={<Timer className="h-3 w-3" />}
           accent={eta ? 'violet' : 'slate'}
@@ -368,17 +370,17 @@ export function ProgressPanel() {
             ) : (
               <CircleDot className="h-3.5 w-3.5 text-muted-foreground" />
             )}
-            Overall
+            {t('progress.overall')}
           </span>
           <span className="text-muted-foreground tabular-nums font-mono">{overallPct}%</span>
         </div>
         <Progress value={overallPct} className="h-2.5 bg-rose-100 dark:bg-rose-950/50 [&>div]:bg-rose-500 [&>div]:transition-all [&>div]:duration-300" />
         {done + failed > 0 && (
           <div className="mt-1.5 flex items-center gap-3 text-[10px] text-muted-foreground">
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ {done} ok</span>
-            {failed > 0 && <span className="text-rose-600 dark:text-rose-400 font-medium">✗ {failed} failed</span>}
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium">{t('progress.ok', { count: done })}</span>
+            {failed > 0 && <span className="text-rose-600 dark:text-rose-400 font-medium">{t('progress.failedCount', { count: failed })}</span>}
             {queueTotal - done - failed > 0 && isDownloading && (
-              <span className="text-muted-foreground font-medium">{queueTotal - done - failed} remaining</span>
+              <span className="text-muted-foreground font-medium">{t('progress.remaining', { count: queueTotal - done - failed })}</span>
             )}
           </div>
         )}
@@ -411,7 +413,7 @@ export function ProgressPanel() {
                   <span className="font-mono text-rose-600 dark:text-rose-400 tabular-nums shrink-0">
                     {active.downloaded}/{active.imageCount}
                     {active.failed > 0 && (
-                      <span className="ml-1 text-rose-400">· {active.failed} fail</span>
+                      <span className="ms-1 text-rose-400">{t('progress.fail', { count: active.failed })}</span>
                     )}
                   </span>
                 </div>
@@ -430,7 +432,7 @@ export function ProgressPanel() {
         <div className={`border-b border-border/50 ${logVisible ? 'lg:border-b-0 lg:border-r' : ''}`}>
           <div className="flex items-center justify-between px-4 py-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-              {viewMode === 'timeline' ? 'Timeline' : 'Chapters'}
+              {viewMode === 'timeline' ? t('progress.timeline') : t('progress.chaptersTitle')}
             </span>
             <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[10px] text-rose-700 dark:text-rose-400">
               {chapters.length}
@@ -450,7 +452,7 @@ export function ProgressPanel() {
                 {chapters.length === 0 && (
                   <li className="px-4 py-8 text-center text-xs text-muted-foreground">
                     <Activity className="mx-auto mb-2 h-5 w-5 text-muted-foreground/30" />
-                    No download activity yet.
+                    {t('progress.noActivity')}
                   </li>
                 )}
                 {chapters.map((c) => (
@@ -473,8 +475,8 @@ export function ProgressPanel() {
             <div className="flex items-center justify-between px-4 py-2 bg-gray-950 dark:bg-gray-900 border-b border-gray-800 dark:border-gray-700/50">
               <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-400">
                 <Terminal className="h-3 w-3 text-emerald-400" />
-                <span className="text-emerald-400">Log</span>
-                <span className="text-gray-500 font-mono text-[10px] normal-case tracking-normal">{log.length} entries</span>
+                <span className="text-emerald-400">{t('progress.log')}</span>
+                <span className="text-gray-500 font-mono text-[10px] normal-case tracking-normal">{t('progress.logEntries', { count: log.length })}</span>
               </span>
               <div className="flex items-center gap-1">
                 <Button
@@ -483,7 +485,7 @@ export function ProgressPanel() {
                   className="h-6 gap-1 px-2 text-[10px] text-gray-500 hover:text-gray-300 hover:bg-gray-800/50"
                   onClick={copyLog}
                 >
-                  <Copy className="h-3 w-3" /> Copy
+                  <Copy className="h-3 w-3" /> {t('common.copy')}
                 </Button>
                 <Button
                   size="sm"
@@ -491,7 +493,7 @@ export function ProgressPanel() {
                   className="h-6 gap-1 px-2 text-[10px] text-gray-500 hover:text-rose-400 hover:bg-gray-800/50"
                   onClick={clearLog}
                 >
-                  <Trash2 className="h-3 w-3" /> Clear
+                  <Trash2 className="h-3 w-3" /> {t('common.clear')}
                 </Button>
               </div>
             </div>
@@ -504,24 +506,24 @@ export function ProgressPanel() {
       {summary && (
         <div className="border-t border-border/50 bg-muted/30 p-3 text-xs">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="font-bold text-foreground">Summary</span>
-            <span className="text-emerald-700 dark:text-emerald-400">✓ {summary.success} ok</span>
-            {summary.failed > 0 && <span className="text-rose-600 dark:text-rose-400">✗ {summary.failed} failed</span>}
+            <span className="font-bold text-foreground">{t('progress.summaryLabel')}</span>
+            <span className="text-emerald-700 dark:text-emerald-400">{t('progress.ok', { count: summary.success })}</span>
+            {summary.failed > 0 && <span className="text-rose-600 dark:text-rose-400">{t('progress.failedCount', { count: summary.failed })}</span>}
             <span className="text-muted-foreground">
-              {formatDuration(summary.durationMs)} · {summary.totalImages} images
+              {t('progress.durationImages', { duration: formatDuration(summary.durationMs), images: summary.totalImages })}
             </span>
             {summary.avgSpeed > 0 && (
-              <span className="text-muted-foreground">{summary.avgSpeed.toFixed(1)} img/s avg</span>
+              <span className="text-muted-foreground">{t('progress.imgSpeedAvg', { value: summary.avgSpeed.toFixed(1) })}</span>
             )}
             {canRetry && (
               <Button
                 size="sm"
-                className="ml-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
+                className="ms-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
                 onClick={onRetry}
                 disabled={!connected}
               >
                 <RotateCw className="h-3 w-3 animate-spin" />
-                Retry {failed} failed
+                {t('progress.retryFailed', { count: failed })}
               </Button>
             )}
           </div>
@@ -597,6 +599,7 @@ function ChapterRow({
   connected: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
+  const { t } = useI18n()
 
   // State-specific left accent border (solid color, plain bg-card)
   const borderColor =
@@ -648,20 +651,20 @@ function ChapterRow({
             {c.status === 'active' && (
               <>
                 <span className="tabular-nums font-mono">
-                  {c.downloaded}/{c.imageCount} pages
+                  {t('progress.pagesDone', { done: c.downloaded, total: c.imageCount })}
                 </span>
-                {c.failed > 0 && <span className="text-rose-400">{c.failed} failed</span>}
+                {c.failed > 0 && <span className="text-rose-400">{t('progress.failedCount', { count: c.failed })}</span>}
               </>
             )}
             {c.status === 'done' && c.fileSizeBytes && (
               <>
                 <span className="text-emerald-600 dark:text-emerald-400">{formatBytes(c.fileSizeBytes)}</span>
-                <span>· {c.imageCount} pages</span>
+                <span>· {t('progress.pages', { count: c.imageCount })}</span>
                 {c.durationMs && <span>· {formatDuration(c.durationMs)}</span>}
               </>
             )}
-            {c.status === 'failed' && <span className="text-rose-500 dark:text-rose-400">failed</span>}
-            {c.status === 'pending' && <span>queued</span>}
+            {c.status === 'failed' && <span className="text-rose-500 dark:text-rose-400">{t('progress.failedStatus')}</span>}
+            {c.status === 'pending' && <span>{t('progress.queuedTitle')}</span>}
           </div>
           {/* Mini progress bar */}
           {(c.status === 'active' || (c.status === 'done' && progressPct > 0)) && (
@@ -684,7 +687,7 @@ function ChapterRow({
           <button
             onClick={() => setExpanded(!expanded)}
             className="shrink-0 grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-colors"
-            title={expanded ? 'Collapse details' : 'Expand details'}
+            title={expanded ? t('progress.collapseDetails') : t('progress.expandDetails')}
           >
             {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
@@ -695,11 +698,11 @@ function ChapterRow({
           <button
             onClick={() => retryChapter(c.index)}
             disabled={!connected}
-            title={`Retry "${c.chapterTitle}"`}
+            title={t('progress.retryChapterTitle', { chapter: c.chapterTitle })}
             className="flex h-7 items-center gap-1 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2 text-amber-700 dark:text-amber-400 opacity-80 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/40 hover:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
           >
             <RotateCw className="h-3 w-3" />
-            <span className="text-[10px] font-bold">Retry</span>
+            <span className="text-[10px] font-bold">{t('progress.retry')}</span>
           </button>
         )}
         {c.status === 'done' && c.downloadId && (
@@ -725,7 +728,7 @@ function ChapterRow({
             <div className="px-4 pb-2.5 pt-1 border-t border-border/30 bg-rose-50/10 dark:bg-rose-950/10">
               <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
                 <Images className="h-3 w-3 text-rose-500 dark:text-rose-400" />
-                <span className="font-semibold">Image Progress</span>
+                <span className="font-semibold">{t('progress.imageProgress')}</span>
               </div>
               {/* Visual progress indicator: individual page dots */}
               <div className="flex flex-wrap gap-1">
@@ -743,9 +746,9 @@ function ChapterRow({
                 ))}
               </div>
               <div className="mt-1 flex items-center gap-2 text-[9px] text-muted-foreground font-mono tabular-nums">
-                <span className="text-emerald-600 dark:text-emerald-400">{c.downloaded} done</span>
-                {c.failed > 0 && <span className="text-rose-500 dark:text-rose-400">{c.failed} fail</span>}
-                <span>{c.imageCount - c.downloaded - c.failed} remaining</span>
+                <span className="text-emerald-600 dark:text-emerald-400">{t('progress.doneCount', { count: c.downloaded })}</span>
+                {c.failed > 0 && <span className="text-rose-500 dark:text-rose-400">{t('progress.fail', { count: c.failed })}</span>}
+                <span>{t('progress.remainingCount', { count: c.imageCount - c.downloaded - c.failed })}</span>
                 <span className="text-rose-600 dark:text-rose-400">{progressPct.toFixed(1)}%</span>
               </div>
             </div>
@@ -769,12 +772,13 @@ function TimelineView({
   retryChapter: (idx: number) => void
   connected: boolean
 }) {
+  const { t } = useI18n()
   return (
     <ScrollArea className="h-72 lg:h-[calc(100%-2rem)]">
       {chapters.length === 0 && (
         <div className="px-4 py-8 text-center text-xs text-muted-foreground">
           <Activity className="mx-auto mb-2 h-5 w-5 text-muted-foreground/30" />
-          No download activity yet.
+          {t('progress.noActivity')}
         </div>
       )}
       <div className="relative px-6 py-4">
@@ -824,19 +828,19 @@ function TimelineView({
                     )}
                     {c.status === 'failed' && (
                       <>
-                        <span className="text-rose-500 dark:text-rose-400">Error</span>
+                        <span className="text-rose-500 dark:text-rose-400">{t('progress.error')}</span>
                         {!isDownloading && (
                           <button
                             onClick={() => retryChapter(c.index)}
                             disabled={!connected}
                             className="flex items-center gap-0.5 rounded border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-400 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/40"
                           >
-                            <RotateCw className="h-2 w-2" /> Retry
+                            <RotateCw className="h-2 w-2" /> {t('progress.retry')}
                           </button>
                         )}
                       </>
                     )}
-                    {c.status === 'pending' && <span>Queued</span>}
+                    {c.status === 'pending' && <span>{t('progress.queuedTitle')}</span>}
                   </div>
                   {/* Mini progress bar in timeline view for active chapters */}
                   {c.status === 'active' && (
@@ -887,6 +891,7 @@ function TerminalLogFeed() {
   const log = useDownloadStore((s) => s.log)
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
   const scrollRef = useRef<HTMLDivElement>(null)
+  const { t } = useI18n()
 
   // Auto-scroll to bottom on new entries
   useEffect(() => {
@@ -949,14 +954,14 @@ function TerminalLogFeed() {
             <span className="text-emerald-400">$</span>
             <span className="text-gray-400">manga-grabber --stream</span>
             <span className="text-gray-600">·</span>
-            <span className="text-gray-500">{log.length} log entries</span>
+            <span className="text-gray-500">{t('progress.logEntriesCount', { count: log.length })}</span>
           </div>
         )}
         {log.length === 0 ? (
           <div className="py-6 text-center">
             <Terminal className="mx-auto mb-2 h-5 w-5 text-gray-600" />
-            <p className="text-xs text-gray-500">Logs will stream here during download.</p>
-            <p className="text-[10px] text-gray-600 mt-1">$ waiting for input...</p>
+            <p className="text-xs text-gray-500">{t('progress.logsWillStream')}</p>
+            <p className="text-[10px] text-gray-600 mt-1">{t('progress.waitingForInput')}</p>
           </div>
         ) : (
           <div>
@@ -971,7 +976,7 @@ function TerminalLogFeed() {
                 >
                   {/* Relative timestamp */}
                   <span className="shrink-0 text-gray-500 tabular-nums text-[10px]" key={tick}>
-                    {relativeTime(e.ts)}
+                    {relativeTime(e.ts, t)}
                   </span>
                   {/* Level prefix badge */}
                   <span className={`shrink-0 rounded px-1 text-[9px] font-bold ${terminalPrefixColor[e.level] || terminalPrefixColor.info}`}>
@@ -1106,6 +1111,7 @@ function SpeedSparkline({
   isActive: boolean
   isDark: boolean
 }) {
+  const { t } = useI18n()
   if (data.length < 2) return null
 
   const w = 80
@@ -1148,7 +1154,7 @@ function SpeedSparkline({
           </motion.div>
         </TooltipTrigger>
         <TooltipContent side="top" className="text-xs">
-          {data.length > 0 && `Speed trend: ${data[data.length - 1].toFixed(1)} img/s`}
+          {data.length > 0 && t('progress.speedTrend', { speed: data[data.length - 1].toFixed(1) })}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

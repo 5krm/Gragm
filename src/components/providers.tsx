@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { useSiteConfigBoot } from '@/lib/admin/use-site-config'
 import { SiteScriptInjector } from '@/components/site/site-script-injector'
+import { I18nBoot } from '@/lib/i18n'
 
 /** Triggers the initial /api/site-config fetch on app mount. */
 function SiteConfigBoot() {
@@ -32,6 +33,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <MotionConfig reducedMotion="user">
         <QueryClientProvider client={client}>
           <SiteConfigBoot />
+          <I18nBoot />
           <SiteScriptInjector />
           {children}
         </QueryClientProvider>

@@ -20,10 +20,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { CookieJarPanel } from '@/components/manga/cookie-jar-panel'
+import { LanguageSwitcher } from '@/components/manga/language-switcher'
 import { useToast } from '@/hooks/use-toast'
 import { useSession } from '@/lib/session'
 import { getAllSavedBypasses } from '@/lib/cookieJar'
 import { useSiteConfig } from '@/lib/admin/use-site-config'
+import { useI18n } from '@/lib/i18n'
 
 // Lazy-load the repo browser dialog (it pulls in react-query + ~12KB of UI)
 const RepoBrowserDialog = dynamic(
@@ -62,8 +64,9 @@ export function Header() {
   const cookieCount = useCookieCount()
   const { toast } = useToast()
   const siteConfig = useSiteConfig((s) => s.config)
+  const { t } = useI18n()
   const siteName = siteConfig?.siteName || 'MangaGrabber'
-  const siteTagline = siteConfig?.siteTagline || 'Hybrid Downloader · PDF · CBZ · ZIP'
+  const siteTagline = siteConfig?.siteTagline || t('header.tagline')
   const logoUrl = siteConfig?.logoUrl
   const iconUrl = siteConfig?.iconUrl
 
@@ -121,13 +124,13 @@ export function Header() {
                   ) : (
                     <WifiOff className="h-3.5 w-3.5" />
                   )}
-                  {connected && serviceOk ? 'Online' : 'Offline'}
+                  {connected && serviceOk ? t('common.online') : t('common.offline')}
                 </span>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
                 {connected && serviceOk
-                  ? 'Downloader service connected via WebSocket'
-                  : 'Downloader service not reachable — downloads will not work'}
+                  ? t('header.online.tooltip')
+                  : t('header.offline.tooltip')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -143,11 +146,11 @@ export function Header() {
                   onClick={() => setShortcutsOpen(true)}
                 >
                   <Keyboard className="h-4 w-4" />
-                  <span className="sr-only">Keyboard shortcuts</span>
+                  <span className="sr-only">{t('header.shortcuts')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
-                View keyboard shortcuts
+                {t('header.shortcuts.tooltip')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -164,11 +167,11 @@ export function Header() {
                   onClick={() => setRepoOpen(true)}
                 >
                   <Boxes className="h-4 w-4" />
-                  <span className="sr-only">Browse Arabic manga sites</span>
+                  <span className="sr-only">{t('header.sources')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
-                Browse Arabic manga sites — pick a site to parse
+                {t('header.sources.tooltip')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -188,19 +191,24 @@ export function Header() {
                   {cookieCount > 0 && (
                     <span
                       className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white ring-2 ring-background"
-                      aria-label={`${cookieCount} saved cookie sessions`}
+                      aria-label={t('header.cookieJar.count', { count: cookieCount })}
                     >
                       {cookieCount}
                     </span>
                   )}
-                  <span className="sr-only">Cookie Jar</span>
+                  <span className="sr-only">{t('header.cookieJar')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
-                Cookie Jar{cookieCount > 0 ? ` · ${cookieCount} saved` : ' — manage saved Cloudflare bypass cookies'}
+                {cookieCount > 0
+                  ? t('header.cookieJar.saved', { count: cookieCount })
+                  : t('header.cookieJar.tooltip')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
+
+          {/* Language switcher */}
+          <LanguageSwitcher />
 
           {/* Theme toggle */}
           <DropdownMenu>
@@ -208,24 +216,24 @@ export function Header() {
               <Button data-action="theme-toggle" variant="ghost" size="icon" className="h-9 w-9 rounded-full hover:bg-accent transition-colors">
                 <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
                 <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-                <span className="sr-only">Toggle theme</span>
+                <span className="sr-only">{t('header.theme')}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[120px]">
               <DropdownMenuItem onClick={() => setTheme('light')} className="gap-2">
                 <Sun className="h-4 w-4" />
-                Light
-                {theme === 'light' && <span className="ml-auto text-xs">✓</span>}
+                {t('header.theme.light')}
+                {theme === 'light' && <span className="ms-auto text-xs">✓</span>}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setTheme('dark')} className="gap-2">
                 <Moon className="h-4 w-4" />
-                Dark
-                {theme === 'dark' && <span className="ml-auto text-xs">✓</span>}
+                {t('header.theme.dark')}
+                {theme === 'dark' && <span className="ms-auto text-xs">✓</span>}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setTheme('system')} className="gap-2">
                 <Monitor className="h-4 w-4" />
-                System
-                {theme === 'system' && <span className="ml-auto text-xs">✓</span>}
+                {t('header.theme.system')}
+                {theme === 'system' && <span className="ms-auto text-xs">✓</span>}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -239,8 +247,8 @@ export function Header() {
         onSelectSource={(baseUrl, sourceName) => {
           useSession.getState().setUrl(baseUrl)
           toast({
-            title: `Loaded ${sourceName}`,
-            description: 'Paste a series URL from this site to parse',
+            title: t('parse.loadedFromSource', { source: sourceName }),
+            description: t('parse.pasteUrlHint'),
           })
         }}
       />

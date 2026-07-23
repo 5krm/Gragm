@@ -59,6 +59,7 @@ import { EASE_OUT } from '@/lib/motion'
 import type { DownloadItem } from '@shared/types'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { useDownloadStore } from '@/lib/store'
+import { useI18n } from '@/lib/i18n'
 import { DownloadDetailsDialog } from '@/components/manga/download-details-dialog'
 import { PagePreviewDialog } from '@/components/manga/page-preview-dialog'
 
@@ -188,7 +189,8 @@ function fmtChapterBadgeColor(fmt?: string) {
 /*  FormatBadge — color-coded badge with icon and hover effect         */
 /* ------------------------------------------------------------------ */
 function FormatBadge({ fmt }: { fmt: string }) {
-  const label = fmt === 'batch_zip' ? 'Batch' : fmt.toUpperCase()
+  const { t } = useI18n()
+  const label = fmt === 'batch_zip' ? t('library.batch') : fmt.toUpperCase()
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase cursor-default select-none ${fmtBadgeColor(fmt)}`}
@@ -203,9 +205,10 @@ function FormatBadge({ fmt }: { fmt: string }) {
 /*  ChapterBadge — prominent colored circle with chapter number        */
 /* ------------------------------------------------------------------ */
 function ChapterBadge({ chapterNumber, fmt }: { chapterNumber: number; fmt: string }) {
+  const { t } = useI18n()
   return (
     <span className={`inline-flex items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ring-1 ${fmtChapterBadgeColor(fmt)}`}>
-      Ch {chapterNumber}
+      {t('library.chapterBadge', { n: chapterNumber })}
     </span>
   )
 }
@@ -251,6 +254,7 @@ function FileSizeBarColored({ sizeBytes, avgSize, fmt }: { sizeBytes: number; av
 export function DownloadsPanel() {
   const qc = useQueryClient()
   const { toast } = useToast()
+  const { t } = useI18n()
   const summary = useDownloadStore((s) => s.summary)
   const finishedAt = useDownloadStore((s) => s.finishedAt)
 
@@ -281,7 +285,7 @@ export function DownloadsPanel() {
     onSuccess: async (r) => {
       const j = await r.json().catch(() => ({}))
       qc.invalidateQueries({ queryKey: ['downloads'] })
-      toast({ title: `Cleared ${j.deleted ?? 0} download(s)` })
+      toast({ title: t('library.cleared', { count: j.deleted ?? 0 }) })
     },
   })
 
@@ -300,7 +304,7 @@ export function DownloadsPanel() {
       qc.invalidateQueries({ queryKey: ['downloads'] })
       setSelectedIds(new Set())
       setBatchMode(false)
-      toast({ title: `Deleted ${selectedIds.size} downloads` })
+      toast({ title: t('library.deletedCount', { count: selectedIds.size }) })
     },
   })
 
@@ -390,8 +394,8 @@ export function DownloadsPanel() {
     for (const d of filteredItems) {
       window.open(`/api/downloads/${d.id}/file`, '_blank')
     }
-    toast({ title: `Downloading ${filteredItems.length} files` })
-  }, [filteredItems, toast])
+    toast({ title: t('library.downloadingFiles', { count: filteredItems.length }) })
+  }, [filteredItems, toast, t])
 
   // Toggle batch selection
   const toggleSelect = useCallback((id: string) => {
@@ -412,13 +416,13 @@ export function DownloadsPanel() {
   }, [displayItems, selectedIds])
 
   // Sort option metadata for better UI
-  const sortOptions: { value: string; label: string; icon: React.ReactNode }[] = [
-    { value: 'recent', label: 'Recent', icon: <Clock className="h-3 w-3" /> },
-    { value: 'size', label: 'Size ↓', icon: <BarChart3 className="h-3 w-3" /> },
-    { value: 'chapters', label: 'Chapters ↓', icon: <Hash className="h-3 w-3" /> },
-    { value: 'name', label: 'Name', icon: <List className="h-3 w-3" /> },
-    { value: 'oldest', label: 'Oldest', icon: <ArrowDownFromLine className="h-3 w-3" /> },
-    { value: 'fastest', label: 'Fastest', icon: <Zap className="h-3 w-3" /> },
+  const sortOptions: { value: string; labelKey: string; icon: React.ReactNode }[] = [
+    { value: 'recent', labelKey: 'library.sort.recent', icon: <Clock className="h-3 w-3" /> },
+    { value: 'size', labelKey: 'library.sort.sizeDesc', icon: <BarChart3 className="h-3 w-3" /> },
+    { value: 'chapters', labelKey: 'library.sort.chaptersDesc', icon: <Hash className="h-3 w-3" /> },
+    { value: 'name', labelKey: 'library.sort.name', icon: <List className="h-3 w-3" /> },
+    { value: 'oldest', labelKey: 'library.sort.oldest', icon: <ArrowDownFromLine className="h-3 w-3" /> },
+    { value: 'fastest', labelKey: 'library.sort.fastest', icon: <Zap className="h-3 w-3" /> },
   ]
 
   return (
@@ -430,9 +434,9 @@ export function DownloadsPanel() {
             <HardDriveDownload className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">Library</h3>
+            <h3 className="text-sm font-bold text-foreground">{t('library.title')}</h3>
             <p className="text-[11px] text-muted-foreground">
-              {filteredItems.length} file(s) · {formatBytes(totalSize)}
+              {t('library.fileCount', { count: filteredItems.length, size: formatBytes(totalSize) })}
             </p>
           </div>
         </div>
@@ -452,7 +456,7 @@ export function DownloadsPanel() {
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="bottom" className="text-xs">
-                  {batchMode ? 'Exit batch mode' : 'Batch select'}
+                  {batchMode ? t('library.batch.exit') : t('library.batch.select')}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -467,7 +471,7 @@ export function DownloadsPanel() {
                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-400'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
-                title="Flat list"
+                title={t('library.flatList')}
               >
                 <List className="h-3 w-3" />
               </button>
@@ -478,7 +482,7 @@ export function DownloadsPanel() {
                     ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-400'
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
-                title="Grouped by manga"
+                title={t('library.groupedByManga')}
               >
                 <Layers className="h-3 w-3" />
               </button>
@@ -489,7 +493,7 @@ export function DownloadsPanel() {
             variant="ghost"
             className="h-8 w-8 p-0 text-muted-foreground"
             onClick={() => refetch()}
-            title="Refresh"
+            title={t('library.refresh')}
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
           </Button>
@@ -501,7 +505,7 @@ export function DownloadsPanel() {
               onClick={() => clearAll.mutate()}
               disabled={clearAll.isPending}
             >
-              <Trash2 className="h-3.5 w-3.5" /> Clear
+              <Trash2 className="h-3.5 w-3.5" /> {t('common.clear')}
             </Button>
           )}
         </div>
@@ -529,10 +533,10 @@ export function DownloadsPanel() {
                 ) : (
                   <Square className="h-3 w-3" />
                 )}
-                {selectedIds.size === displayItems.length ? 'Deselect all' : 'Select all'}
+                {selectedIds.size === displayItems.length ? t('library.deselectAll') : t('library.selectAll')}
               </Button>
               <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
-                {selectedIds.size} selected
+                {t('library.selectedCount', { count: selectedIds.size })}
               </span>
               {selectedIds.size > 0 && (
                 <>
@@ -542,7 +546,7 @@ export function DownloadsPanel() {
                     onClick={() => removeSelected.mutate(Array.from(selectedIds))}
                     disabled={removeSelected.isPending}
                   >
-                    <Trash2 className="h-3 w-3" /> Delete selected
+                    <Trash2 className="h-3 w-3" /> {t('library.deleteSelected')}
                   </Button>
                   <Button
                     size="sm"
@@ -550,7 +554,7 @@ export function DownloadsPanel() {
                     className="h-7 gap-1.5 text-[11px] border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/40"
                     onClick={downloadAllAsZip}
                   >
-                    <Archive className="h-3 w-3" /> Download all as ZIP
+                    <Archive className="h-3 w-3" /> {t('library.downloadAllZip')}
                   </Button>
                 </>
               )}
@@ -576,11 +580,11 @@ export function DownloadsPanel() {
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                  Download complete!
+                  {t('progress.completed')}
                   <Sparkles className="h-4 w-4 text-amber-500" />
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  {summary?.success} ok · {summary?.totalImages} images · {formatDuration(summary?.durationMs || 0)} · {summary?.avgSpeed?.toFixed(1)} img/s
+                  {t('library.summary', { ok: summary?.success ?? 0, images: summary?.totalImages ?? 0, duration: formatDuration(summary?.durationMs || 0), speed: summary?.avgSpeed?.toFixed(1) ?? '0' })}
                 </div>
               </div>
             </div>
@@ -599,7 +603,7 @@ export function DownloadsPanel() {
                 <Hash className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Downloads</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{t('library.stats.downloads')}</div>
                 <AnimatedCounter
                   value={items.length}
                   className="text-sm font-bold text-foreground"
@@ -615,7 +619,7 @@ export function DownloadsPanel() {
                 <FileCheck2 className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Pages</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{t('common.pages')}</div>
                 <AnimatedCounter
                   value={totalPages}
                   className="text-sm font-bold text-foreground"
@@ -631,7 +635,7 @@ export function DownloadsPanel() {
                 <BarChart3 className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Total size</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{t('library.stats.totalSize')}</div>
                 <AnimatedCounter
                   value={totalSize}
                   formatter={(v) => formatBytes(v)}
@@ -648,10 +652,10 @@ export function DownloadsPanel() {
                 <TrendingUp className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">Avg speed</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">{t('library.stats.avgSpeed')}</div>
                 <AnimatedCounter
                   value={avgSpeed}
-                  formatter={(v) => v > 0 ? `${v.toFixed(1)} img/s` : '—'}
+                  formatter={(v) => v > 0 ? t('library.imgSpeed', { value: v.toFixed(1) }) : '—'}
                   className="text-sm font-bold text-foreground"
                 />
                 <SparklineBar value={avgSpeed} max={Math.max(avgSpeed * 2, 1)} color="violet" />
@@ -665,17 +669,17 @@ export function DownloadsPanel() {
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-border/30 bg-muted/30 p-3">
           <div className="relative flex-1 min-w-[120px]">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by title, chapter…"
-              className="h-8 pl-8 pr-7 text-xs bg-background"
+              placeholder={t('library.searchByTitle')}
+              className="h-8 ps-8 pe-7 text-xs bg-background"
             />
             {search && (
               <button
                 onClick={() => { setSearch(''); setMangaFilter('all') }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="absolute end-2 top-1/2 -translate-y-1/2 grid h-4 w-4 place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <X className="h-2.5 w-2.5" />
               </button>
@@ -684,12 +688,12 @@ export function DownloadsPanel() {
           {mangaTitles.length > 1 && (
             <Select value={mangaFilter} onValueChange={setMangaFilter}>
               <SelectTrigger className="h-8 w-[140px] text-xs">
-                <SelectValue placeholder="All manga" />
+                <SelectValue placeholder={t('library.allManga')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All manga</SelectItem>
-                {mangaTitles.map((t) => (
-                  <SelectItem key={t} value={t}>{t}</SelectItem>
+                <SelectItem value="all">{t('library.allManga')}</SelectItem>
+                {mangaTitles.map((title) => (
+                  <SelectItem key={title} value={title}>{title}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -707,7 +711,7 @@ export function DownloadsPanel() {
                 <SelectItem key={opt.value} value={opt.value}>
                   <span className="flex items-center gap-1.5">
                     {opt.icon}
-                    {opt.label}
+                    {t(opt.labelKey)}
                   </span>
                 </SelectItem>
               ))}
@@ -776,7 +780,7 @@ export function DownloadsPanel() {
                 onClick={() => setShowAll(true)}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
-                Show all {filteredItems.length} downloads
+                {t('library.showAll', { count: filteredItems.length })}
               </Button>
             </div>
           )}
@@ -789,7 +793,7 @@ export function DownloadsPanel() {
                 onClick={() => setShowAll(false)}
               >
                 <ChevronRight className="h-3.5 w-3.5 rotate-90" />
-                Show first {MAX_DEFAULT} only
+                {t('library.showFirst', { count: MAX_DEFAULT })}
               </Button>
             </div>
           )}
@@ -852,6 +856,7 @@ function GroupedView({
     return {}
   })
   const { toast } = useToast()
+  const { t } = useI18n()
 
   const toggleGroup = (title: string) => {
     setOpenGroups((prev) => ({ ...prev, [title]: !prev[title] }))
@@ -862,8 +867,8 @@ function GroupedView({
     for (const d of groupItems) {
       window.open(`/api/downloads/${d.id}/file`, '_blank')
     }
-    toast({ title: `Downloading ${groupItems.length} files` })
-  }, [toast])
+    toast({ title: t('library.downloadingFiles', { count: groupItems.length }) })
+  }, [toast, t])
 
   const displayedGroupCount = showAll ? groups.length : Math.min(groups.length, 5)
 
@@ -886,7 +891,7 @@ function GroupedView({
               {/* Group header */}
               <div className="group relative">
                 <CollapsibleTrigger asChild>
-                  <button className="relative flex w-full items-center gap-3 p-3 transition-colors hover:bg-accent/30 text-left cursor-pointer">
+                  <button className="relative flex w-full items-center gap-3 p-3 transition-colors hover:bg-accent/30 text-start cursor-pointer">
                     {/* Expand/collapse chevron */}
                     <span
                       className={`grid h-5 w-5 place-items-center rounded-md text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}
@@ -921,7 +926,7 @@ function GroupedView({
                       <div className="mt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground">
                         {/* Count badge */}
                         <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-bold ${fmtBadgeColor(primaryFormat)}`}>
-                          {groupItems.length} ch
+                          {t('library.chapterCount', { count: groupItems.length })}
                         </span>
                         <span>·</span>
                         <span className="font-semibold">{formatBytes(totalGroupSize)}</span>
@@ -940,10 +945,10 @@ function GroupedView({
                       size="sm"
                       className="h-7 gap-1 text-[10px] text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50 shrink-0"
                       onClick={(e) => { e.stopPropagation(); batchDownload(groupItems) }}
-                      title="Download all chapters"
+                      title={t('library.downloadAllChaptersTitle')}
                     >
                       <FolderDown className="h-3 w-3" />
-                      Download all
+                      {t('library.downloadAll')}
                     </Button>
                   </button>
                 </CollapsibleTrigger>
@@ -1000,7 +1005,7 @@ function GroupedView({
             onClick={() => setShowAll(true)}
           >
             <ChevronDown className="h-3.5 w-3.5" />
-            Show all {totalCount} downloads in {groups.length} groups
+            {t('library.showAllGroups', { count: totalCount, groups: groups.length })}
           </Button>
         </div>
       )}
@@ -1013,7 +1018,7 @@ function GroupedView({
             onClick={() => setShowAll(false)}
           >
             <ChevronRight className="h-3.5 w-3.5 rotate-90" />
-            Collapse groups
+            {t('library.collapseGroups')}
           </Button>
         </div>
       )}
@@ -1039,6 +1044,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
   const isFailed = d.status !== 'completed' && d.status !== 'success'
   const isBatchZip = fmt === 'batch_zip'
   const retryRef = useRef<HTMLButtonElement>(null)
+  const { t } = useI18n()
 
   // Mini progress bar for recently completed downloads (within last 30s)
   const isRecent = (Date.now() - new Date(d.createdAt).getTime()) < 30000
@@ -1082,7 +1088,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
           onClick={onOpenDetails}
           className="relative shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-border/40 transition-colors cursor-pointer"
           style={{ height: compact ? 36 : 44, width: compact ? 28 : 34 }}
-          title="View details"
+          title={t('library.viewDetails')}
         >
           {d.coverUrl ? (
             <img
@@ -1114,8 +1120,8 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
 
         <button
           onClick={onOpenDetails}
-          className="min-w-0 flex-1 text-left cursor-pointer"
-          title="View details"
+          className="min-w-0 flex-1 text-start cursor-pointer"
+          title={t('library.viewDetails')}
         >
           {/* Better hierarchy: manga title bold, chapter badge prominent */}
           <div className="flex items-center gap-1.5">
@@ -1175,7 +1181,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
               ref={retryRef}
               onClick={handleRetry}
               className="grid h-7 w-7 place-items-center rounded-md bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 dark:hover:bg-amber-900/50 ring-1 ring-amber-200/60 dark:ring-amber-800/40 transition-colors"
-              title="Retry this chapter"
+              title={t('library.retryChapter')}
             >
               <RotateCw className="h-3 w-3" />
             </button>
@@ -1184,7 +1190,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
           <a
             href={`/api/downloads/${d.id}/file`}
             className="grid h-7 w-7 place-items-center rounded-md bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:hover:bg-rose-800 ring-1 ring-rose-200/60 dark:ring-rose-800/40 transition-colors"
-            title={`Download ${fmt.toUpperCase()}`}
+            title={t('library.downloadFormat', { fmt: fmt.toUpperCase() })}
           >
             <DownloadIcon className="h-3.5 w-3.5" />
           </a>
@@ -1192,7 +1198,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
           <button
             onClick={onOpenDetails}
             className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-violet-50 hover:text-violet-600 group-hover:opacity-100 dark:text-violet-400 dark:hover:bg-violet-950/50 ring-1 ring-transparent hover:ring-violet-200/60 dark:hover:ring-violet-800/40"
-            title="View details"
+            title={t('library.viewDetails')}
           >
             <InfoIcon className="h-3.5 w-3.5" />
           </button>
@@ -1201,7 +1207,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
             <button
               onClick={onOpenPreview}
               className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-emerald-50 hover:text-emerald-600 group-hover:opacity-100 dark:text-emerald-400 dark:hover:bg-emerald-950/50 ring-1 ring-transparent hover:ring-emerald-200/60 dark:hover:ring-emerald-800/40"
-              title="Preview pages"
+              title={t('library.previewPages')}
             >
               <Images className="h-3.5 w-3.5" />
             </button>
@@ -1210,7 +1216,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
           <button
             onClick={onDelete}
             className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground opacity-0 transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:text-rose-400 dark:opacity-0 dark:group-hover:opacity-100 dark:hover:bg-rose-950/50 ring-1 ring-transparent hover:ring-rose-200/60 dark:hover:ring-rose-800/40"
-            title="Delete"
+            title={t('common.delete')}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -1224,6 +1230,7 @@ function DownloadCard({ d, onDelete, onOpenDetails, onOpenPreview, compact, batc
 /*  Empty Library State                                                */
 /* ------------------------------------------------------------------ */
 function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
+  const { t } = useI18n()
   // For scroll to parse section
   const scrollToParse = useCallback(() => {
     const parseSection = document.querySelector('[data-section="parse"]')
@@ -1240,12 +1247,12 @@ function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
       </div>
 
       <p className="text-sm font-bold text-foreground">
-        {hasSearch ? 'No results match your search' : 'Your download library is empty'}
+        {hasSearch ? t('library.noSearchResults') : t('library.empty.title')}
       </p>
       {!hasSearch && (
         <>
           <p className="mt-2 text-xs text-muted-foreground/70 max-w-[240px] mx-auto">
-            Completed chapter downloads appear here with format badges, file size bars, and chapter info.
+            {t('library.emptyState.desc')}
           </p>
           <div className="mt-4">
             <Button
@@ -1254,7 +1261,7 @@ function EmptyLibraryState({ hasSearch }: { hasSearch: boolean }) {
               onClick={scrollToParse}
             >
               <HardDriveDownload className="h-3.5 w-3.5" />
-              Start your first download
+              {t('library.startFirst')}
             </Button>
           </div>
         </>

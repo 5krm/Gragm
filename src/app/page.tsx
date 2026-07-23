@@ -18,6 +18,7 @@ import { AdSlot } from '@/components/site/ad-slot'
 import { CustomHeaderHtml } from '@/components/site/custom-header-html'
 import { useSession } from '@/lib/session'
 import { useDownloadStore } from '@/lib/store'
+import { useI18n } from '@/lib/i18n'
 import { useQuery } from '@tanstack/react-query'
 import { BookOpen, ArrowDown, Keyboard } from 'lucide-react'
 
@@ -163,24 +164,24 @@ export default function HomePage() {
 }
 
 function EmptyChapterCard() {
+  const { t } = useI18n()
   return (
     <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
       <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/40 text-rose-500 dark:text-rose-400">
         <BookOpen className="h-6 w-6" />
       </div>
-      <h3 className="text-sm font-semibold text-foreground">Search for a manga to begin</h3>
+      <h3 className="text-sm font-semibold text-foreground">{t('empty.title')}</h3>
       <p className="mx-auto mt-1.5 max-w-sm text-xs text-muted-foreground leading-relaxed">
-        Pick a language on the left, type a title, and we&apos;ll search every working site for you.
-        Click a result to load its chapters here.
+        {t('empty.desc')}
       </p>
       <div className="mt-4 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
           <Keyboard className="h-3 w-3" />
-          Keyboard shortcuts available
+          {t('empty.shortcuts')}
         </span>
         <span className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
           <ArrowDown className="h-3 w-3" />
-          Ctrl+D to start download
+          {t('empty.ctrlD')}
         </span>
       </div>
     </div>

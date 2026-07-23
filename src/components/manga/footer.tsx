@@ -15,6 +15,7 @@ import { formatBytes } from '@/lib/format'
 import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
 import { useSiteConfig } from '@/lib/admin/use-site-config'
 import { AdSlot } from '@/components/site/ad-slot'
+import { useI18n } from '@/lib/i18n'
 
 interface FooterStats {
   totalDownloads: number
@@ -33,6 +34,7 @@ function FooterLogo() {
 
 /* ─── Compact stats row (solid colors, no gradients) ─── */
 function StatsRow() {
+  const { t } = useI18n()
   const [stats, setStats] = useState<FooterStats | null>(null)
 
   useEffect(() => {
@@ -56,7 +58,7 @@ function StatsRow() {
     return (
       <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <Activity className="h-3 w-3" />
-        No downloads yet
+        {t('footer.noDownloads')}
       </span>
     )
   }
@@ -66,12 +68,12 @@ function StatsRow() {
       <span className="inline-flex items-center gap-1">
         <HardDriveDownload className="h-3 w-3" />
         <span className="font-medium text-foreground tabular-nums">{stats.totalDownloads}</span>
-        files
+        {t('common.files')}
       </span>
       <span className="inline-flex items-center gap-1">
         <FileText className="h-3 w-3" />
         <span className="font-medium text-foreground tabular-nums">{stats.totalPages.toLocaleString()}</span>
-        pages
+        {t('common.pages')}
       </span>
       <span className="inline-flex items-center gap-1">
         <Timer className="h-3 w-3" />
@@ -82,6 +84,7 @@ function StatsRow() {
 }
 
 export function Footer() {
+  const { t } = useI18n()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const siteConfig = useSiteConfig((s) => s.config)
   const siteName = siteConfig?.siteName || 'MangaGrabber'
@@ -121,15 +124,15 @@ export function Footer() {
               <span className="inline-flex items-center gap-1">
                 <Keyboard className="h-3 w-3" />
                 <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px]">Ctrl+Enter</kbd>
-                parse
+                {t('footer.shortcut.parse')}
               </span>
               <span className="inline-flex items-center gap-1">
                 <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px]">Ctrl+D</kbd>
-                download
+                {t('footer.shortcut.download')}
               </span>
               <span className="inline-flex items-center gap-1">
                 <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[9px]">Ctrl+Shift+L</kbd>
-                theme
+                {t('footer.shortcut.theme')}
               </span>
             </div>
 
@@ -137,24 +140,24 @@ export function Footer() {
               <button
                 onClick={() => setShortcutsOpen(true)}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Keyboard shortcuts"
+                title={t('footer.shortcuts')}
               >
                 <Keyboard className="h-3 w-3" />
-                Shortcuts
+                {t('footer.shortcuts')}
               </button>
               <a
                 href="https://github.com"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Source"
+                title={t('footer.source')}
               >
                 <Github className="h-3.5 w-3.5" />
               </a>
               <button
                 onClick={scrollToTop}
                 className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                title="Back to top"
+                title={t('footer.backToTop')}
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>
@@ -170,8 +173,8 @@ export function Footer() {
           )}
 
           {/* Copyright line */}
-          <p className="mt-3 text-center text-[10px] text-muted-foreground/70 sm:text-left">
-            {copyright || 'Personal use only — respect each site\u2019s Terms of Service. Built with Next.js · TypeScript · Tailwind CSS.'}
+          <p className="mt-3 text-center text-[10px] text-muted-foreground/70 sm:text-start">
+            {copyright || t('footer.copyright')}
           </p>
         </div>
       </footer>

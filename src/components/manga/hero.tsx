@@ -4,37 +4,10 @@ import { useState, useEffect } from 'react'
 import { Search, Languages, ListChecks, Download, BookOpen, FileArchive, Globe, HardDriveDownload, FileText, Timer, Zap, ShieldCheck } from 'lucide-react'
 import { formatBytes } from '@/lib/format'
 import { useSiteConfig } from '@/lib/admin/use-site-config'
-
-const STEPS = [
-  {
-    icon: Languages,
-    title: 'Pick a language',
-    desc: 'Arabic, English, or 6 others.',
-  },
-  {
-    icon: Search,
-    title: 'Search once',
-    desc: 'We check every working site for you.',
-  },
-  {
-    icon: ListChecks,
-    title: 'Select chapters',
-    desc: 'All, first 10, latest 10, or a range.',
-  },
-  {
-    icon: Download,
-    title: 'Download',
-    desc: 'Get PDF, CBZ, or ZIP instantly.',
-  },
-]
-
-const SUPPORTED_FORMATS = [
-  { icon: BookOpen, label: 'PDF' },
-  { icon: FileArchive, label: 'CBZ' },
-  { icon: Globe, label: 'ZIP' },
-]
+import { useI18n } from '@/lib/i18n'
 
 function StatsCounter() {
+  const { t } = useI18n()
   const [stats, setStats] = useState<{ totalDownloads: number; totalPages: number; totalSize: number } | null>(null)
 
   useEffect(() => {
@@ -58,14 +31,14 @@ function StatsCounter() {
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-muted-foreground">Library:</span>
+      <span className="text-muted-foreground">{t('hero.library')}</span>
       <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-medium">
         <HardDriveDownload className="h-3 w-3 text-muted-foreground" />
-        {stats.totalDownloads} files
+        {stats.totalDownloads} {t('common.files')}
       </span>
       <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-medium">
         <FileText className="h-3 w-3 text-muted-foreground" />
-        {stats.totalPages.toLocaleString()} pages
+        {stats.totalPages.toLocaleString()} {t('common.pages')}
       </span>
       <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-medium">
         <Timer className="h-3 w-3 text-muted-foreground" />
@@ -76,12 +49,24 @@ function StatsCounter() {
 }
 
 export function Hero() {
+  const { t } = useI18n()
   const siteConfig = useSiteConfig((s) => s.config)
-  const heroTitle = siteConfig?.heroTitle || 'Search. Pick chapters. Download.'
-  const heroSubtitle =
-    siteConfig?.heroSubtitle ||
-    'No more pasting URLs or guessing which site works. Choose a language, type a title, and we\u2019ll search every healthy manga source automatically.'
+  const heroTitle = siteConfig?.heroTitle || t('hero.title')
+  const heroSubtitle = siteConfig?.heroSubtitle || t('hero.subtitle')
   const heroActive = siteConfig?.heroActive !== false
+
+  const STEPS = [
+    { icon: Languages, title: t('hero.step1.title'), desc: t('hero.step1.desc') },
+    { icon: Search, title: t('hero.step2.title'), desc: t('hero.step2.desc') },
+    { icon: ListChecks, title: t('hero.step3.title'), desc: t('hero.step3.desc') },
+    { icon: Download, title: t('hero.step4.title'), desc: t('hero.step4.desc') },
+  ]
+
+  const SUPPORTED_FORMATS = [
+    { icon: BookOpen, label: 'PDF' },
+    { icon: FileArchive, label: 'CBZ' },
+    { icon: Globe, label: 'ZIP' },
+  ]
 
   if (!heroActive) return null
 
@@ -90,10 +75,10 @@ export function Hero() {
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Auto site-picker
+          {t('hero.autoPicker')}
         </span>
         <span className="text-border">·</span>
-        <span>Search once — we find a working site for you</span>
+        <span>{t('hero.searchOnce')}</span>
       </div>
 
       <h2 className="mt-2 text-lg font-bold tracking-tight text-foreground sm:text-xl">
@@ -116,7 +101,7 @@ export function Hero() {
               <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white">
                 <s.icon className="h-3.5 w-3.5" />
               </div>
-              <span className="text-[10px] font-bold text-rose-500 dark:text-rose-400">STEP {i + 1}</span>
+              <span className="text-[10px] font-bold text-rose-500 dark:text-rose-400">{t('hero.step')} {i + 1}</span>
             </div>
             <h3 className="mt-1.5 text-xs font-semibold text-foreground">{s.title}</h3>
             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{s.desc}</p>
@@ -128,7 +113,7 @@ export function Hero() {
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           <Zap className="h-3 w-3" />
-          Export as:
+          {t('hero.exportAs')}
         </span>
         {SUPPORTED_FORMATS.map((f) => (
           <span
@@ -139,9 +124,9 @@ export function Hero() {
             {f.label}
           </span>
         ))}
-        <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="ms-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
           <ShieldCheck className="h-3 w-3 text-emerald-500" />
-          Cloudflare-aware
+          {t('hero.cloudflareAware')}
         </span>
       </div>
     </section>

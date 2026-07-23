@@ -1,0 +1,1157 @@
+     1→'use client'
+     2→
+     3→import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+     4→import {
+     5→  Download,
+     6→  Loader2,
+     7→  CheckCircle2,
+     8→  XCircle,
+     9→  Terminal,
+    10→  Trash2,
+    11→  X,
+    12→  Gauge,
+    13→  Image as ImageIcon,
+    14→  Clock,
+    15→  Activity,
+    16→  RotateCw,
+    17→  Rocket,
+    18→  CircleDot,
+    19→  Timer,
+    20→  List,
+    21→  GitBranch,
+    22→  ChevronDown,
+    23→  ChevronUp,
+    24→  Copy,
+    25→  Eye,
+    26→  EyeOff,
+    27→  PartyPopper,
+    28→  Images,
+    29→  Columns3,
+    30→} from 'lucide-react'
+    31→import { motion, AnimatePresence } from 'framer-motion'
+    32→import { Button } from '@/components/ui/button'
+    33→import { Badge } from '@/components/ui/badge'
+    34→import { Progress } from '@/components/ui/progress'
+    35→import { ScrollArea } from '@/components/ui/scroll-area'
+    36→import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+    37→import { useDownloadStore } from '@/lib/store'
+    38→import { useSession } from '@/lib/session'
+    39→import { formatBytes, formatDuration } from '@/lib/format'
+    40→import { useTheme } from 'next-themes'
+    41→import { EASE_OUT } from '@/lib/motion'
+    42→
+    43→/** Relative time formatter for log timestamps */
+    44→function relativeTime(ts: number): string {
+    45→  const diff = Math.max(0, Date.now() - ts)
+    46→  const s = Math.floor(diff / 1000)
+    47→  if (s < 5) return 'now'
+    48→  if (s < 60) return `${s}s ago`
+    49→  const m = Math.floor(s / 60)
+    50→  if (m < 60) return `${m}m ago`
+    51→  const h = Math.floor(m / 60)
+    52→  return `${h}h ago`
+    53→}
+    54→
+    55→/** Circular progress ring SVG */
+    56→function ProgressRing({
+    57→  progress,
+    58→  size = 40,
+    59→  strokeWidth = 3,
+    60→  accentClass = 'text-rose-500 dark:text-rose-400',
+    61→  trackClass = 'text-rose-200 dark:text-rose-900/50',
+    62→}: {
+    63→  progress: number // 0–100
+    64→  size?: number
+    65→  strokeWidth?: number
+    66→  accentClass?: string
+    67→  trackClass?: string
+    68→}) {
+    69→  const r = (size - strokeWidth) / 2
+    70→  const circ = 2 * Math.PI * r
+    71→  const offset = circ - (progress / 100) * circ
+    72→
+    73→  return (
+    74→    <svg width={size} height={size} className="shrink-0">
+    75→      {/* Track */}
+    76→      <circle
+    77→        cx={size / 2}
+    78→        cy={size / 2}
+    79→        r={r}
+    80→        fill="none"
+    81→        strokeWidth={strokeWidth}
+    82→        className={trackClass}
+    83→        stroke="currentColor"
+    84→      />
+    85→      {/* Progress arc */}
+    86→      <circle
+    87→        cx={size / 2}
+    88→        cy={size / 2}
+    89→        r={r}
+    90→        fill="none"
+    91→        strokeWidth={strokeWidth}
+    92→        stroke="currentColor"
+    93→        className={accentClass}
+    94→        strokeDasharray={circ}
+    95→        strokeDashoffset={offset}
+    96→        strokeLinecap="round"
+    97→        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+    98→        style={{ transition: 'strokeDashoffset 0.4s ease-out' }}
+    99→      />
+   100→    </svg>
+   101→  )
+   102→}
+   103→
+   104→export function ProgressPanel() {
+   105→  const {
+   106→    isDownloading,
+   107→    queueTotal,
+   108→    chapters,
+   109→    log,
+   110→    summary,
+   111→    startedAt,
+   112→    finishedAt,
+   113→    cancelDownload,
+   114→    clearLog,
+   115→    startDownload,
+   116→    retryFailed,
+   117→    retryChapter,
+   118→    connected,
+   119→  } = useDownloadStore()
+   120→  const { manga, selected, settings } = useSession()
+   121→  const { resolvedTheme } = useTheme()
+   122→
+   123→  const elapsed = useElapsed(startedAt, isDownloading)
+   124→
+   125→  const totalImages = chapters.reduce((s, c) => s + (c.downloaded || 0), 0)
+   126→  const estimatedSpeed = elapsed > 0 ? totalImages / (elapsed / 1000) : 0
+   127→  const speedHistory = useSpeedHistory(estimatedSpeed, isDownloading, startedAt)
+   128→  const isDark = resolvedTheme === 'dark'
+   129→
+   130→  const [viewMode, setViewMode] = useState<'list' | 'timeline'>('list')
+   131→  const [logVisible, setLogVisible] = useState(true)
+   132→
+   133→  const onStart = () => {
+   134→    if (!manga) return
+   135→    const list = manga.chapters
+   136→      .filter((c) => selected.has(c.number))
+   137→      .sort((a, b) => a.number - b.number)
+   138→    if (!list.length) return
+   139→    startDownload({
+   140→      mangaUrl: manga.url,
+   141→      mangaTitle: manga.title,
+   142→      coverUrl: manga.coverUrl,
+   143→      chapters: list.map((c) => ({ url: c.url, title: c.title, number: c.number })),
+   144→      quality: settings.quality,
+   145→      workers: settings.workers,
+   146→      format: settings.format,
+   147→      session: (manga as any).session,
+   148→      pdfMetadata: settings.pdfMetadata,
+   149→      batchZip: settings.batchZip,
+   150→    })
+   151→  }
+   152→
+   153→  const onRetry = () => {
+   154→    retryFailed()
+   155→  }
+   156→
+   157→  const done = chapters.filter((c) => c.status === 'done').length
+   158→  const failed = chapters.filter((c) => c.status === 'failed').length
+   159→  const active = chapters.find((c) => c.status === 'active')
+   160→  const overallPct = queueTotal > 0 ? Math.round(((done + failed) / queueTotal) * 100) : 0
+   161→  const canRetry = !isDownloading && failed > 0
+   162→
+   163→  // ETA calculation
+   164→  const eta = useMemo(() => {
+   165→    if (!isDownloading || estimatedSpeed <= 0) return null
+   166→    const avgImageCount = chapters.filter((c) => c.status === 'done' && c.imageCount > 0).length > 0
+   167→      ? chapters.filter((c) => c.status === 'done' && c.imageCount > 0).reduce((s, c) => s + c.imageCount, 0) /
+   168→        chapters.filter((c) => c.status === 'done' && c.imageCount > 0).length
+   169→      : 30 // fallback default
+   170→    const remainingImages = chapters.reduce((s, c) => {
+   171→      if (c.status === 'done' || c.status === 'failed') return s
+   172→      if (c.status === 'active') return s + (c.imageCount - c.downloaded)
+   173→      return s + (c.imageCount || avgImageCount)
+   174→    }, 0)
+   175→    if (remainingImages <= 0) return null
+   176→    const remainingSeconds = remainingImages / estimatedSpeed
+   177→    return formatDuration(remainingSeconds * 1000)
+   178→  }, [isDownloading, estimatedSpeed, chapters])
+   179→
+   180→  // Check if just completed (for celebration)
+   181→  const justCompleted = summary && finishedAt && (Date.now() - finishedAt) < 6000
+   182→
+   183→  return (
+   184→    <div className="flex h-full flex-col rounded-2xl border border-border/50 bg-card shadow-sm">
+   185→      {/* Header */}
+   186→      <div className="flex items-center justify-between border-b border-border/50 p-4">
+   187→        <div className="flex items-center gap-2">
+   188→          <div className={`grid h-8 w-8 place-items-center rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 ${isDownloading ? 'status-pulse' : ''}`}>
+   189→            <Activity className="h-4 w-4" />
+   190→          </div>
+   191→          <div>
+   192→            <h3 className="text-sm font-bold text-foreground">Download Progress</h3>
+   193→            <p className="text-[11px] text-muted-foreground">
+   194→              {isDownloading ? (
+   195→                <span className="flex items-center gap-1.5">
+   196→                  <span className="relative inline-flex h-2 w-2">
+   197→                    <span className="live-dot absolute inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+   198→                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+   199→                  </span>
+   200→                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Live</span>
+   201→                  <span className="text-muted-foreground">· streaming from downloader service</span>
+   202→                </span>
+   203→              ) : 'Idle'}
+   204→            </p>
+   205→          </div>
+   206→        </div>
+   207→        <div className="flex items-center gap-2">
+   208→          {/* Timeline/List toggle */}
+   209→          {chapters.length > 0 && (
+   210→            <TooltipProvider>
+   211→              <Tooltip>
+   212→                <TooltipTrigger asChild>
+   213→                  <Button
+   214→                    size="sm"
+   215→                    variant="ghost"
+   216→                    className="h-8 w-8 p-0 text-muted-foreground"
+   217→                    onClick={() => setViewMode(viewMode === 'list' ? 'timeline' : 'list')}
+   218→                  >
+   219→                    {viewMode === 'list' ? <GitBranch className="h-3.5 w-3.5" /> : <List className="h-3.5 w-3.5" />}
+   220→                  </Button>
+   221→                </TooltipTrigger>
+   222→                <TooltipContent side="bottom" className="text-xs">
+   223→                  {viewMode === 'list' ? 'Switch to timeline view' : 'Switch to list view'}
+   224→                </TooltipContent>
+   225→              </Tooltip>
+   226→            </TooltipProvider>
+   227→          )}
+   228→          {/* Log visibility toggle */}
+   229→          <TooltipProvider>
+   230→            <Tooltip>
+   231→              <TooltipTrigger asChild>
+   232→                <Button
+   233→                  size="sm"
+   234→                  variant="ghost"
+   235→                  className="h-8 w-8 p-0 text-muted-foreground"
+   236→                  onClick={() => setLogVisible(!logVisible)}
+   237→                >
+   238→                  {logVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+   239→                </Button>
+   240→              </TooltipTrigger>
+   241→              <TooltipContent side="bottom" className="text-xs">
+   242→                {logVisible ? 'Hide log panel' : 'Show log panel'}
+   243→              </TooltipContent>
+   244→            </Tooltip>
+   245→          </TooltipProvider>
+   246→          {isDownloading ? (
+   247→            <Button
+   248→              size="sm"
+   249→              variant="destructive"
+   250→              className="h-8 gap-1 text-xs"
+   251→              onClick={cancelDownload}
+   252→            >
+   253→              <X className="h-3.5 w-3.5" /> Cancel
+   254→            </Button>
+   255→          ) : (
+   256→            <>
+   257→              {canRetry && (
+   258→                <Button
+   259→                  size="sm"
+   260→                  className="h-8 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-xs transition-colors"
+   261→                  onClick={onRetry}
+   262→                  disabled={!connected}
+   263→                  title={`Retry ${failed} failed chapter(s)`}
+   264→                >
+   265→                  <RotateCw className="h-3.5 w-3.5 animate-spin" />
+   266→                  Retry {failed} failed
+   267→                </Button>
+   268→              )}
+   269→              <Button
+   270→                size="sm"
+   271→                className="h-8 gap-1 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600"
+   272→                disabled={!manga || selected.size === 0 || !connected}
+   273→                onClick={onStart}
+   274→              >
+   275→                <Download className="h-3.5 w-3.5" />
+   276→                Download{selected.size > 0 ? ` ${selected.size} ch` : ''}
+   277→              </Button>
+   278→            </>
+   279→          )}
+   280→        </div>
+   281→      </div>
+   282→
+   283→      {/* Celebration banner when download completes */}
+   284→      <AnimatePresence>
+   285→        {justCompleted && (
+   286→          <motion.div
+   287→            key="celebration-banner"
+   288→            initial={{ opacity: 0, y: -30, scale: 0.9 }}
+   289→            animate={{ opacity: 1, y: 0, scale: 1 }}
+   290→            exit={{ opacity: 0, y: -20, scale: 0.95, transition: { duration: 0.4 } }}
+   291→            transition={{ duration: 0.6, ease: EASE_OUT }}
+   292→            className="relative overflow-hidden border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-4"
+   293→          >
+   294→            <div className="relative flex items-center gap-3">
+   295→              <div className="grid h-12 w-12 place-items-center rounded-xl bg-emerald-500 text-white">
+   296→                <PartyPopper className="h-6 w-6" />
+   297→              </div>
+   298→              <div className="min-w-0">
+   299→                <div className="text-sm font-bold text-foreground">
+   300→                  Download complete!
+   301→                </div>
+   302→                <div className="text-[11px] text-muted-foreground mt-0.5">
+   303→                  {summary?.success} ok · {summary?.totalImages} images · {formatDuration(summary?.durationMs || 0)} · {summary?.avgSpeed?.toFixed(1)} img/s
+   304→                </div>
+   305→              </div>
+   306→              {canRetry && (
+   307→                <Button
+   308→                  size="sm"
+   309→                  className="ml-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
+   310→                  onClick={onRetry}
+   311→                  disabled={!connected}
+   312→                >
+   313→                  <RotateCw className="h-3 w-3 animate-spin" />
+   314→                  Retry {failed} failed
+   315→                </Button>
+   316→              )}
+   317→            </div>
+   318→          </motion.div>
+   319→        )}
+   320→      </AnimatePresence>
+   321→
+   322→      {/* Stat strip */}
+   323→      <div className="grid grid-cols-2 gap-px border-b border-border/50 bg-border/50 sm:grid-cols-5">
+   324→        <Stat label="Chapters" value={`${done + failed}/${queueTotal || selected.size}`} icon={<Download className="h-3 w-3" />} accent="rose" />
+   325→        <Stat label="Images" value={`${totalImages}`} icon={<ImageIcon className="h-3 w-3" />} accent="amber" />
+   326→        <Stat
+   327→          label="Elapsed"
+   328→          value={formatDuration(elapsed)}
+   329→          icon={<Clock className="h-3 w-3" />}
+   330→          accent="slate"
+   331→        />
+   332→        {/* Speed stat with inline sparkline */}
+   333→        <div className="flex flex-col items-start gap-2 bg-card p-3">
+   334→          <div className="flex items-center gap-2">
+   335→            <span className={`grid h-7 w-7 place-items-center rounded-md ${isDownloading ? 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/50' : 'text-muted-foreground bg-muted'}`}>
+   336→              <Gauge className="h-3 w-3" />
+   337→            </span>
+   338→            <div className="min-w-0">
+   339→              <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+   340→                Speed
+   341→              </div>
+   342→              <div className="truncate text-sm font-bold tabular-nums text-foreground">
+   343→                {estimatedSpeed > 0 ? `${estimatedSpeed.toFixed(1)} img/s` : '—'}
+   344→              </div>
+   345→            </div>
+   346→            {/* Inline sparkline next to speed stat */}
+   347→            <AnimatePresence>
+   348→              {speedHistory.length >= 2 && (
+   349→                <SpeedSparkline data={speedHistory} isActive={isDownloading} isDark={isDark} />
+   350→              )}
+   351→            </AnimatePresence>
+   352→          </div>
+   353→        </div>
+   354→        <Stat
+   355→          label="ETA"
+   356→          value={eta || '—'}
+   357→          icon={<Timer className="h-3 w-3" />}
+   358→          accent={eta ? 'violet' : 'slate'}
+   359→        />
+   360→      </div>
+   361→
+   362→      {/* Overall progress */}
+   363→      <div className="border-b border-border/50 p-4">
+   364→        <div className="mb-1.5 flex items-center justify-between text-xs">
+   365→          <span className="font-semibold text-foreground flex items-center gap-1.5">
+   366→            {isDownloading ? (
+   367→              <Rocket className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />
+   368→            ) : (
+   369→              <CircleDot className="h-3.5 w-3.5 text-muted-foreground" />
+   370→            )}
+   371→            Overall
+   372→          </span>
+   373→          <span className="text-muted-foreground tabular-nums font-mono">{overallPct}%</span>
+   374→        </div>
+   375→        <Progress value={overallPct} className="h-2.5 bg-rose-100 dark:bg-rose-950/50 [&>div]:bg-rose-500 [&>div]:transition-all [&>div]:duration-300" />
+   376→        {done + failed > 0 && (
+   377→          <div className="mt-1.5 flex items-center gap-3 text-[10px] text-muted-foreground">
+   378→            <span className="text-emerald-600 dark:text-emerald-400 font-medium">✓ {done} ok</span>
+   379→            {failed > 0 && <span className="text-rose-600 dark:text-rose-400 font-medium">✗ {failed} failed</span>}
+   380→            {queueTotal - done - failed > 0 && isDownloading && (
+   381→              <span className="text-muted-foreground font-medium">{queueTotal - done - failed} remaining</span>
+   382→            )}
+   383→          </div>
+   384→        )}
+   385→
+   386→        {/* Active chapter with progress ring and mini bar */}
+   387→        <AnimatePresence>
+   388→          {active && (
+   389→            <motion.div
+   390→              key="active-chapter"
+   391→              initial={{ opacity: 0 }}
+   392→              animate={{ opacity: 1 }}
+   393→              exit={{ opacity: 0 }}
+   394→              transition={{ duration: 0.25, ease: EASE_OUT }}
+   395→              className="mt-3 flex items-center gap-4 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-3 text-[11px]"
+   396→            >
+   397→              {/* Progress ring for active chapter */}
+   398→              <ProgressRing
+   399→                progress={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
+   400→                size={44}
+   401→                strokeWidth={3}
+   402→                accentClass="text-rose-500 dark:text-rose-400"
+   403→                trackClass="text-rose-200 dark:text-rose-900/50"
+   404→              />
+   405→              <div className="min-w-0 flex-1">
+   406→                <div className="flex items-center justify-between">
+   407→                  <span className="font-semibold text-rose-800 dark:text-rose-200 flex items-center gap-1 truncate">
+   408→                    <Loader2 className="h-3 w-3 animate-spin" />
+   409→                    {active.chapterTitle}
+   410→                  </span>
+   411→                  <span className="font-mono text-rose-600 dark:text-rose-400 tabular-nums shrink-0">
+   412→                    {active.downloaded}/{active.imageCount}
+   413→                    {active.failed > 0 && (
+   414→                      <span className="ml-1 text-rose-400">· {active.failed} fail</span>
+   415→                    )}
+   416→                  </span>
+   417→                </div>
+   418→                <Progress
+   419→                  value={active.imageCount ? (active.downloaded / active.imageCount) * 100 : 0}
+   420→                  className="mt-2 h-1.5 bg-rose-200 dark:bg-rose-950/50 [&>div]:bg-rose-600 [&>div]:dark:bg-rose-400"
+   421→                />
+   422→              </div>
+   423→            </motion.div>
+   424→          )}
+   425→        </AnimatePresence>
+   426→      </div>
+   427→
+   428→      {/* Chapter list / Timeline + log */}
+   429→      <div className={`grid min-h-0 flex-1 grid-cols-1 ${logVisible ? 'lg:grid-cols-2' : ''}`}>
+   430→        <div className={`border-b border-border/50 ${logVisible ? 'lg:border-b-0 lg:border-r' : ''}`}>
+   431→          <div className="flex items-center justify-between px-4 py-2">
+   432→            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+   433→              {viewMode === 'timeline' ? 'Timeline' : 'Chapters'}
+   434→            </span>
+   435→            <Badge variant="outline" className="border-rose-200 dark:border-rose-800 text-[10px] text-rose-700 dark:text-rose-400">
+   436→              {chapters.length}
+   437→            </Badge>
+   438→          </div>
+   439→
+   440→          {viewMode === 'timeline' ? (
+   441→            <TimelineView
+   442→              chapters={chapters}
+   443→              isDownloading={isDownloading}
+   444→              retryChapter={retryChapter}
+   445→              connected={connected}
+   446→            />
+   447→          ) : (
+   448→            <ScrollArea className="h-72 lg:h-[calc(100%-2rem)]">
+   449→              <ul className="divide-y divide-border/50">
+   450→                {chapters.length === 0 && (
+   451→                  <li className="px-4 py-8 text-center text-xs text-muted-foreground">
+   452→                    <Activity className="mx-auto mb-2 h-5 w-5 text-muted-foreground/30" />
+   453→                    No download activity yet.
+   454→                  </li>
+   455→                )}
+   456→                {chapters.map((c) => (
+   457→                  <ChapterRow
+   458→                    key={c.index}
+   459→                    chapter={c}
+   460→                    isDownloading={isDownloading}
+   461→                    retryChapter={retryChapter}
+   462→                    connected={connected}
+   463→                  />
+   464→                ))}
+   465→              </ul>
+   466→            </ScrollArea>
+   467→          )}
+   468→        </div>
+   469→
+   470→        {/* Terminal-style log viewer */}
+   471→        {logVisible && (
+   472→          <div className="flex min-h-0 flex-col">
+   473→            <div className="flex items-center justify-between px-4 py-2 bg-gray-950 dark:bg-gray-900 border-b border-gray-800 dark:border-gray-700/50">
+   474→              <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-gray-400">
+   475→                <Terminal className="h-3 w-3 text-emerald-400" />
+   476→                <span className="text-emerald-400">Log</span>
+   477→                <span className="text-gray-500 font-mono text-[10px] normal-case tracking-normal">{log.length} entries</span>
+   478→              </span>
+   479→              <div className="flex items-center gap-1">
+   480→                <Button
+   481→                  size="sm"
+   482→                  variant="ghost"
+   483→                  className="h-6 gap-1 px-2 text-[10px] text-gray-500 hover:text-gray-300 hover:bg-gray-800/50"
+   484→                  onClick={copyLog}
+   485→                >
+   486→                  <Copy className="h-3 w-3" /> Copy
+   487→                </Button>
+   488→                <Button
+   489→                  size="sm"
+   490→                  variant="ghost"
+   491→                  className="h-6 gap-1 px-2 text-[10px] text-gray-500 hover:text-rose-400 hover:bg-gray-800/50"
+   492→                  onClick={clearLog}
+   493→                >
+   494→                  <Trash2 className="h-3 w-3" /> Clear
+   495→                </Button>
+   496→              </div>
+   497→            </div>
+   498→            <TerminalLogFeed />
+   499→          </div>
+   500→        )}
+   501→      </div>
+   502→
+   503→      {/* Summary footer */}
+   504→      {summary && (
+   505→        <div className="border-t border-border/50 bg-muted/30 p-3 text-xs">
+   506→          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+   507→            <span className="font-bold text-foreground">Summary</span>
+   508→            <span className="text-emerald-700 dark:text-emerald-400">✓ {summary.success} ok</span>
+   509→            {summary.failed > 0 && <span className="text-rose-600 dark:text-rose-400">✗ {summary.failed} failed</span>}
+   510→            <span className="text-muted-foreground">
+   511→              {formatDuration(summary.durationMs)} · {summary.totalImages} images
+   512→            </span>
+   513→            {summary.avgSpeed > 0 && (
+   514→              <span className="text-muted-foreground">{summary.avgSpeed.toFixed(1)} img/s avg</span>
+   515→            )}
+   516→            {canRetry && (
+   517→              <Button
+   518→                size="sm"
+   519→                className="ml-auto h-7 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-[11px] transition-colors"
+   520→                onClick={onRetry}
+   521→                disabled={!connected}
+   522→              >
+   523→                <RotateCw className="h-3 w-3 animate-spin" />
+   524→                Retry {failed} failed
+   525→              </Button>
+   526→            )}
+   527→          </div>
+   528→        </div>
+   529→      )}
+   530→    </div>
+   531→  )
+   532→}
+   533→
+   534→/* ─── Copy log to clipboard ─── */
+   535→function copyLog() {
+   536→  const logEntries = useDownloadStore.getState().log
+   537→  const text = logEntries.map((e) =>
+   538→    `[${new Date(e.ts).toLocaleTimeString([], { hour12: false })}] [${e.level.toUpperCase()}] ${e.message}`
+   539→  ).join('\n')
+   540→  navigator.clipboard.writeText(text).catch(() => {
+   541→    // fallback: create textarea
+   542→    const ta = document.createElement('textarea')
+   543→    ta.value = text
+   544→    document.body.appendChild(ta)
+   545→    ta.select()
+   546→    document.execCommand('copy')
+   547→    document.body.removeChild(ta)
+   548→  })
+   549→}
+   550→
+   551→/* ─── Stat tile with animated transitions ─── */
+   552→
+   553→function Stat({
+   554→  label,
+   555→  value,
+   556→  icon,
+   557→  accent,
+   558→}: {
+   559→  label: string
+   560→  value: string
+   561→  icon: React.ReactNode
+   562→  accent: 'rose' | 'amber' | 'emerald' | 'slate' | 'violet'
+   563→}) {
+   564→  const palette = {
+   565→    rose: 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-950/50',
+   566→    amber: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/50',
+   567→    emerald: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/50',
+   568→    violet: 'text-violet-600 bg-violet-50 dark:text-violet-400 dark:bg-violet-950/50',
+   569→    slate: 'text-muted-foreground bg-muted',
+   570→  }[accent]
+   571→  return (
+   572→    <div className="flex items-center gap-2 bg-card p-3">
+   573→      <span className={`grid h-7 w-7 place-items-center rounded-md ${palette}`}>{icon}</span>
+   574→      <div className="min-w-0">
+   575→        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+   576→          {label}
+   577→        </div>
+   578→        <div className="truncate text-sm font-bold tabular-nums text-foreground">
+   579→          {value}
+   580→        </div>
+   581→      </div>
+   582→    </div>
+   583→  )
+   584→}
+   585→
+   586→/* ─── Chapter row in list mode — enhanced with mini progress bar + expand toggle ─── */
+   587→
+   588→function ChapterRow({
+   589→  chapter: c,
+   590→  isDownloading,
+   591→  retryChapter,
+   592→  connected,
+   593→}: {
+   594→  chapter: import('@/lib/store').ChapterProgress
+   595→  isDownloading: boolean
+   596→  retryChapter: (idx: number) => void
+   597→  connected: boolean
+   598→}) {
+   599→  const [expanded, setExpanded] = useState(false)
+   600→
+   601→  // State-specific left accent border (solid color, plain bg-card)
+   602→  const borderColor =
+   603→    c.status === 'done' ? 'border-l-emerald-500'
+   604→    : c.status === 'failed' ? 'border-l-rose-400'
+   605→    : c.status === 'active' ? 'border-l-rose-500'
+   606→    : 'border-l-gray-300 dark:border-l-gray-600'
+   607→
+   608→  const progressPct = c.imageCount ? (c.downloaded / c.imageCount) * 100 : 0
+   609→
+   610→  // Mini progress bar color based on status (solid)
+   611→  const miniBarColor = c.status === 'active'
+   612→    ? 'bg-rose-500 dark:bg-rose-400'
+   613→    : c.status === 'done'
+   614→      ? 'bg-emerald-500 dark:bg-emerald-400'
+   615→      : c.status === 'failed'
+   616→        ? 'bg-rose-500 dark:bg-rose-400'
+   617→        : 'bg-gray-400 dark:bg-gray-500'
+   618→
+   619→  return (
+   620→    <li
+   621→      className={`group relative flex flex-col border-l-4 ${borderColor} bg-card hover:bg-muted/40 transition-colors`}
+   622→    >
+   623→      {/* Main row content */}
+   624→      <div className="flex items-center gap-3 px-4 py-2.5">
+   625→        {/* Status icon or progress ring */}
+   626→        {c.status === 'active' ? (
+   627→          <ProgressRing
+   628→            progress={progressPct}
+   629→            size={28}
+   630→            strokeWidth={2.5}
+   631→            accentClass="text-rose-500 dark:text-rose-400"
+   632→            trackClass="text-rose-200 dark:text-rose-900/50"
+   633→          />
+   634→        ) : (
+   635→          <StatusIcon status={c.status} />
+   636→        )}
+   637→
+   638→        <div className="min-w-0 flex-1">
+   639→          <div className={`truncate text-xs font-semibold ${
+   640→            c.status === 'done' ? 'text-emerald-700 dark:text-emerald-400' :
+   641→            c.status === 'failed' ? 'text-rose-700 dark:text-rose-400' :
+   642→            c.status === 'active' ? 'text-rose-800 dark:text-rose-200' :
+   643→            'text-muted-foreground'
+   644→          }`}>
+   645→            {c.chapterTitle}
+   646→          </div>
+   647→          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+   648→            {c.status === 'active' && (
+   649→              <>
+   650→                <span className="tabular-nums font-mono">
+   651→                  {c.downloaded}/{c.imageCount} pages
+   652→                </span>
+   653→                {c.failed > 0 && <span className="text-rose-400">{c.failed} failed</span>}
+   654→              </>
+   655→            )}
+   656→            {c.status === 'done' && c.fileSizeBytes && (
+   657→              <>
+   658→                <span className="text-emerald-600 dark:text-emerald-400">{formatBytes(c.fileSizeBytes)}</span>
+   659→                <span>· {c.imageCount} pages</span>
+   660→                {c.durationMs && <span>· {formatDuration(c.durationMs)}</span>}
+   661→              </>
+   662→            )}
+   663→            {c.status === 'failed' && <span className="text-rose-500 dark:text-rose-400">failed</span>}
+   664→            {c.status === 'pending' && <span>queued</span>}
+   665→          </div>
+   666→          {/* Mini progress bar */}
+   667→          {(c.status === 'active' || (c.status === 'done' && progressPct > 0)) && (
+   668→            <div className="mt-1.5 h-1 w-full rounded-full bg-muted overflow-hidden">
+   669→              <div
+   670→                className={`h-full rounded-full ${miniBarColor}`}
+   671→                style={{ width: `${progressPct}%` }}
+   672→              />
+   673→            </div>
+   674→          )}
+   675→          {c.status === 'failed' && progressPct > 0 && (
+   676→            <div className="mt-1.5 h-1 w-full rounded-full bg-muted overflow-hidden">
+   677→              <div className={`h-full rounded-full ${miniBarColor}`} style={{ width: `${progressPct}%` }} />
+   678→            </div>
+   679→          )}
+   680→        </div>
+   681→
+   682→        {/* Expand toggle button (only for active chapters with image detail) */}
+   683→        {c.status === 'active' && (
+   684→          <button
+   685→            onClick={() => setExpanded(!expanded)}
+   686→            className="shrink-0 grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-colors"
+   687→            title={expanded ? 'Collapse details' : 'Expand details'}
+   688→          >
+   689→            {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+   690→          </button>
+   691→        )}
+   692→
+   693→        {/* Retry button for failed chapters */}
+   694→        {c.status === 'failed' && !isDownloading && (
+   695→          <button
+   696→            onClick={() => retryChapter(c.index)}
+   697→            disabled={!connected}
+   698→            title={`Retry "${c.chapterTitle}"`}
+   699→            className="flex h-7 items-center gap-1 rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2 text-amber-700 dark:text-amber-400 opacity-80 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/40 hover:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+   700→          >
+   701→            <RotateCw className="h-3 w-3" />
+   702→            <span className="text-[10px] font-bold">Retry</span>
+   703→          </button>
+   704→        )}
+   705→        {c.status === 'done' && c.downloadId && (
+   706→          <a
+   707→            href={`/api/downloads/${c.downloadId}/file`}
+   708→            className="rounded-md bg-rose-100 dark:bg-rose-950/50 px-2 py-1 text-[10px] font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/50 transition-colors ring-1 ring-rose-200/40 dark:ring-rose-800/40"
+   709→          >
+   710→            {(c as any).format || 'PDF'}
+   711→          </a>
+   712→        )}
+   713→      </div>
+   714→
+   715→      {/* Expanded image progress detail for active chapters */}
+   716→      <AnimatePresence>
+   717→        {expanded && c.status === 'active' && (
+   718→          <motion.div
+   719→            initial={{ height: 0, opacity: 0 }}
+   720→            animate={{ height: 'auto', opacity: 1 }}
+   721→            exit={{ height: 0, opacity: 0 }}
+   722→            transition={{ duration: 0.25, ease: EASE_OUT }}
+   723→            className="overflow-hidden"
+   724→          >
+   725→            <div className="px-4 pb-2.5 pt-1 border-t border-border/30 bg-rose-50/10 dark:bg-rose-950/10">
+   726→              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mb-1">
+   727→                <Images className="h-3 w-3 text-rose-500 dark:text-rose-400" />
+   728→                <span className="font-semibold">Image Progress</span>
+   729→              </div>
+   730→              {/* Visual progress indicator: individual page dots */}
+   731→              <div className="flex flex-wrap gap-1">
+   732→                {Array.from({ length: c.imageCount }, (_, i) => (
+   733→                  <div
+   734→                    key={i}
+   735→                    className={`h-1.5 w-1.5 rounded-full transition-colors duration-200 ${
+   736→                      i < c.downloaded
+   737→                        ? 'bg-emerald-500 dark:bg-emerald-400'
+   738→                        : i < c.downloaded + c.failed
+   739→                          ? 'bg-rose-500 dark:bg-rose-400'
+   740→                          : 'bg-gray-300 dark:bg-gray-600'
+   741→                    }`}
+   742→                  />
+   743→                ))}
+   744→              </div>
+   745→              <div className="mt-1 flex items-center gap-2 text-[9px] text-muted-foreground font-mono tabular-nums">
+   746→                <span className="text-emerald-600 dark:text-emerald-400">{c.downloaded} done</span>
+   747→                {c.failed > 0 && <span className="text-rose-500 dark:text-rose-400">{c.failed} fail</span>}
+   748→                <span>{c.imageCount - c.downloaded - c.failed} remaining</span>
+   749→                <span className="text-rose-600 dark:text-rose-400">{progressPct.toFixed(1)}%</span>
+   750→              </div>
+   751→            </div>
+   752→          </motion.div>
+   753→        )}
+   754→      </AnimatePresence>
+   755→    </li>
+   756→  )
+   757→}
+   758→
+   759→/* ─── Timeline view ─── */
+   760→
+   761→function TimelineView({
+   762→  chapters,
+   763→  isDownloading,
+   764→  retryChapter,
+   765→  connected,
+   766→}: {
+   767→  chapters: import('@/lib/store').ChapterProgress[]
+   768→  isDownloading: boolean
+   769→  retryChapter: (idx: number) => void
+   770→  connected: boolean
+   771→}) {
+   772→  return (
+   773→    <ScrollArea className="h-72 lg:h-[calc(100%-2rem)]">
+   774→      {chapters.length === 0 && (
+   775→        <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+   776→          <Activity className="mx-auto mb-2 h-5 w-5 text-muted-foreground/30" />
+   777→          No download activity yet.
+   778→        </div>
+   779→      )}
+   780→      <div className="relative px-6 py-4">
+   781→        {/* Vertical line */}
+   782→        <div className="absolute left-[14px] top-0 bottom-0 w-[2px] bg-border/50" />
+   783→
+   784→        <div>
+   785→          {chapters.map((c) => {
+   786→            const dotColor =
+   787→              c.status === 'done'
+   788→                ? 'bg-emerald-500 dark:bg-emerald-400 ring-emerald-500/30'
+   789→                : c.status === 'failed'
+   790→                  ? 'bg-rose-500 dark:bg-rose-400 ring-rose-500/30'
+   791→                  : c.status === 'active'
+   792→                    ? 'bg-rose-500 dark:bg-rose-400 ring-rose-500/30 status-pulse'
+   793→                    : 'bg-muted-foreground/40 ring-muted-foreground/10'
+   794→
+   795→            const progressPct = c.imageCount ? (c.downloaded / c.imageCount) * 100 : 0
+   796→
+   797→            return (
+   798→              <div
+   799→                key={c.index}
+   800→                className="relative flex items-start gap-4 pb-4"
+   801→              >
+   802→                {/* Timeline dot */}
+   803→                <div className={`relative z-10 mt-1 h-[10px] w-[10px] rounded-full ring-[3px] ${dotColor}`} />
+   804→
+   805→                {/* Content */}
+   806→                <div className="min-w-0 flex-1">
+   807→                  <div className={`truncate text-[11px] font-semibold ${
+   808→                    c.status === 'done' ? 'text-emerald-700 dark:text-emerald-400' :
+   809→                    c.status === 'failed' ? 'text-rose-700 dark:text-rose-400' :
+   810→                    c.status === 'active' ? 'text-rose-800 dark:text-rose-200' :
+   811→                    'text-muted-foreground'
+   812→                  }`}>
+   813→                    {c.chapterTitle}
+   814→                  </div>
+   815→                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+   816→                    {c.status === 'active' && (
+   817→                      <>
+   818→                        <span className="tabular-nums font-mono">{c.downloaded}/{c.imageCount}</span>
+   819→                        <Loader2 className="h-2.5 w-2.5 animate-spin text-rose-500 dark:text-rose-400" />
+   820→                      </>
+   821→                    )}
+   822→                    {c.status === 'done' && c.fileSizeBytes && (
+   823→                      <span className="text-emerald-600 dark:text-emerald-400">{formatBytes(c.fileSizeBytes)}</span>
+   824→                    )}
+   825→                    {c.status === 'failed' && (
+   826→                      <>
+   827→                        <span className="text-rose-500 dark:text-rose-400">Error</span>
+   828→                        {!isDownloading && (
+   829→                          <button
+   830→                            onClick={() => retryChapter(c.index)}
+   831→                            disabled={!connected}
+   832→                            className="flex items-center gap-0.5 rounded border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:text-amber-400 transition-colors hover:bg-amber-100 dark:hover:bg-amber-900/40"
+   833→                          >
+   834→                            <RotateCw className="h-2 w-2" /> Retry
+   835→                          </button>
+   836→                        )}
+   837→                      </>
+   838→                    )}
+   839→                    {c.status === 'pending' && <span>Queued</span>}
+   840→                  </div>
+   841→                  {/* Mini progress bar in timeline view for active chapters */}
+   842→                  {c.status === 'active' && (
+   843→                    <div className="mt-1 h-1 w-3/4 rounded-full bg-rose-200/50 dark:bg-rose-950/30 overflow-hidden">
+   844→                      <div
+   845→                        className="h-full rounded-full bg-rose-500 dark:bg-rose-400"
+   846→                        style={{ width: `${progressPct}%` }}
+   847→                      />
+   848→                    </div>
+   849→                  )}
+   850→                  {c.status === 'done' && (
+   851→                    <div className="mt-1 h-1 w-3/4 rounded-full bg-emerald-200/50 dark:bg-emerald-950/30 overflow-hidden">
+   852→                      <div className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400" style={{ width: '100%' }} />
+   853→                    </div>
+   854→                  )}
+   855→                </div>
+   856→
+   857→                {/* Download badge for done */}
+   858→                {c.status === 'done' && c.downloadId && (
+   859→                  <a
+   860→                    href={`/api/downloads/${c.downloadId}/file`}
+   861→                    className="shrink-0 rounded bg-emerald-100 dark:bg-emerald-950/50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-200/40 dark:ring-emerald-800/40"
+   862→                  >
+   863→                    {(c as any).format || 'PDF'}
+   864→                  </a>
+   865→                )}
+   866→              </div>
+   867→            )
+   868→          })}
+   869→        </div>
+   870→      </div>
+   871→    </ScrollArea>
+   872→  )
+   873→}
+   874→
+   875→function StatusIcon({ status }: { status: string }) {
+   876→  if (status === 'done')
+   877→    return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
+   878→  if (status === 'failed') return <XCircle className="h-4 w-4 shrink-0 text-rose-500 dark:text-rose-400" />
+   879→  if (status === 'active')
+   880→    return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-rose-500 dark:text-rose-400" />
+   881→  return <div className="h-4 w-4 shrink-0 rounded-full border-2 border-gray-300 dark:border-gray-600" />
+   882→}
+   883→
+   884→/* ─── Terminal-style Log Feed ─── */
+   885→
+   886→function TerminalLogFeed() {
+   887→  const log = useDownloadStore((s) => s.log)
+   888→  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+   889→  const scrollRef = useRef<HTMLDivElement>(null)
+   890→
+   891→  // Auto-scroll to bottom on new entries
+   892→  useEffect(() => {
+   893→    if (scrollRef.current) {
+   894→      const el = scrollRef.current
+   895→      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+   896→    }
+   897→  }, [log.length])
+   898→
+   899→  // Terminal color palette: green for success, red for error, amber for warning, blue/cyan for info
+   900→  const terminalPalette: Record<string, string> = {
+   901→    info: 'text-cyan-400 dark:text-cyan-300',
+   902→    warn: 'text-amber-400 dark:text-amber-300',
+   903→    error: 'text-red-400 dark:text-red-300',
+   904→    success: 'text-green-400 dark:text-green-300',
+   905→  }
+   906→
+   907→  const terminalBg: Record<string, string> = {
+   908→    info: '',
+   909→    warn: 'bg-amber-900/20 dark:bg-amber-800/10',
+   910→    error: 'bg-red-900/20 dark:bg-red-800/10',
+   911→    success: 'bg-green-900/20 dark:bg-green-800/10',
+   912→  }
+   913→
+   914→  const terminalPrefix: Record<string, string> = {
+   915→    info: 'INF',
+   916→    warn: 'WRN',
+   917→    error: 'ERR',
+   918→    success: 'OK ',
+   919→  }
+   920→
+   921→  const terminalPrefixColor: Record<string, string> = {
+   922→    info: 'text-cyan-500 dark:text-cyan-400 bg-cyan-900/30 dark:bg-cyan-800/20',
+   923→    warn: 'text-amber-500 dark:text-amber-400 bg-amber-900/30 dark:bg-amber-800/20',
+   924→    error: 'text-red-500 dark:text-red-400 bg-red-900/30 dark:bg-red-800/20',
+   925→    success: 'text-green-500 dark:text-green-400 bg-green-900/30 dark:bg-green-800/20',
+   926→  }
+   927→
+   928→  const toggleCollapse = (id: string) => {
+   929→    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }))
+   930→  }
+   931→
+   932→  // Update relative timestamps periodically
+   933→  const [tick, setTick] = useState(0)
+   934→  useEffect(() => {
+   935→    const id = setInterval(() => setTick((n) => n + 1), 5000)
+   936→    return () => clearInterval(id)
+   937→  }, [])
+   938→
+   939→  return (
+   940→    <ScrollArea className="min-h-0 flex-1">
+   941→      <div
+   942→        ref={scrollRef}
+   943→        className="max-h-72 px-3 pb-3 pt-2 font-mono text-[11px] leading-relaxed bg-gray-950 dark:bg-gray-900/95 text-gray-300 dark:text-gray-200 ring-1 ring-inset ring-gray-800/40 dark:ring-gray-700/30"
+   944→        style={{ scrollBehavior: 'smooth' }}
+   945→      >
+   946→        {/* Terminal header decoration */}
+   947→        {log.length > 0 && (
+   948→          <div className="flex items-center gap-2 mb-2 text-[9px] text-gray-500 select-none">
+   949→            <span className="text-emerald-400">$</span>
+   950→            <span className="text-gray-400">manga-grabber --stream</span>
+   951→            <span className="text-gray-600">·</span>
+   952→            <span className="text-gray-500">{log.length} log entries</span>
+   953→          </div>
+   954→        )}
+   955→        {log.length === 0 ? (
+   956→          <div className="py-6 text-center">
+   957→            <Terminal className="mx-auto mb-2 h-5 w-5 text-gray-600" />
+   958→            <p className="text-xs text-gray-500">Logs will stream here during download.</p>
+   959→            <p className="text-[10px] text-gray-600 mt-1">$ waiting for input...</p>
+   960→          </div>
+   961→        ) : (
+   962→          <div>
+   963→            {log.map((e) => {
+   964→              const isLong = e.message.length > 120
+   965→              const isCollapsed = collapsed[e.id] ?? (isLong ? true : false)
+   966→
+   967→              return (
+   968→                <div
+   969→                  key={e.id}
+   970→                  className={`flex gap-1.5 border-b border-gray-800/40 dark:border-gray-700/30 py-1 ${terminalBg[e.level] || ''}`}
+   971→                >
+   972→                  {/* Relative timestamp */}
+   973→                  <span className="shrink-0 text-gray-500 tabular-nums text-[10px]" key={tick}>
+   974→                    {relativeTime(e.ts)}
+   975→                  </span>
+   976→                  {/* Level prefix badge */}
+   977→                  <span className={`shrink-0 rounded px-1 text-[9px] font-bold ${terminalPrefixColor[e.level] || terminalPrefixColor.info}`}>
+   978→                    {terminalPrefix[e.level] || 'INF'}
+   979→                  </span>
+   980→                  {/* Message */}
+   981→                  <span className={`flex-1 ${terminalPalette[e.level] || 'text-gray-400'} ${isCollapsed && isLong ? 'truncate' : ''}`}>
+   982→                    {isCollapsed && isLong ? e.message.slice(0, 100) + '…' : e.message}
+   983→                  </span>
+   984→                  {/* Expand/collapse toggle */}
+   985→                  {isLong && (
+   986→                    <button
+   987→                      onClick={() => toggleCollapse(e.id)}
+   988→                      className="shrink-0 grid h-4 w-4 place-items-center rounded text-gray-500 hover:text-gray-300 transition-colors"
+   989→                    >
+   990→                      {isCollapsed ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronUp className="h-2.5 w-2.5" />}
+   991→                    </button>
+   992→                  )}
+   993→                </div>
+   994→              )
+   995→            })}
+   996→          </div>
+   997→        )}
+   998→      </div>
+   999→    </ScrollArea>
+  1000→  )
+  1001→}
+  1002→
+  1003→function useElapsed(startedAt: number | null, running: boolean) {
+  1004→  const [, force] = useState(0)
+  1005→  useEffect(() => {
+  1006→    if (!running) return
+  1007→    const id = setInterval(() => force((n) => n + 1), 1000)
+  1008→    return () => clearInterval(id)
+  1009→  }, [running])
+  1010→  return useMemo(() => {
+  1011→    if (!startedAt) return 0
+  1012→    return (useDownloadStore.getState().finishedAt ?? Date.now()) - startedAt
+  1013→  }, [startedAt, running])
+  1014→}
+  1015→
+  1016→/** Hook that collects speed samples every 2 seconds during active download */
+  1017→function useSpeedHistory(speed: number, isDownloading: boolean, startedAt: number | null) {
+  1018→  const [history, setHistory] = useState<number[]>([])
+  1019→  const [prevStartedAt, setPrevStartedAt] = useState<number | null>(null)
+  1020→  const [prevIsDownloading, setPrevIsDownloading] = useState(false)
+  1021→  const speedRef = useRef(speed)
+  1022→
+  1023→  // Reset state during render when download session changes (React-supported pattern)
+  1024→  // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-state-when-a-prop-changes
+  1025→  if (startedAt !== prevStartedAt && startedAt !== null) {
+  1026→    setPrevStartedAt(startedAt)
+  1027→    setHistory([])
+  1028→  }
+  1029→  if (isDownloading && !prevIsDownloading) {
+  1030→    setPrevIsDownloading(true)
+  1031→    setHistory([])
+  1032→  }
+  1033→  if (!isDownloading && prevIsDownloading) {
+  1034→    setPrevIsDownloading(false)
+  1035→  }
+  1036→
+  1037→  // Keep speed ref updated via effect (avoids ref update during render)
+  1038→  useEffect(() => {
+  1039→    speedRef.current = speed
+  1040→  }, [speed])
+  1041→
+  1042→  // Sample speed every 2 seconds during active download
+  1043→  useEffect(() => {
+  1044→    if (!isDownloading) return
+  1045→    const id = setInterval(() => {
+  1046→      const currentSpeed = speedRef.current
+  1047→      setHistory((prev) => {
+  1048→        const next = [...prev, currentSpeed]
+  1049→        return next.length > 30 ? next.slice(next.length - 30) : next
+  1050→      })
+  1051→    }, 2000)
+  1052→    return () => clearInterval(id)
+  1053→  }, [isDownloading])
+  1054→
+  1055→  return history
+  1056→}
+  1057→
+  1058→/** Generate a smooth SVG path using Catmull-Rom → cubic bezier conversion */
+  1059→function sparklinePath(data: number[], width: number, height: number, padding = 1): {
+  1060→  line: string
+  1061→  area: string
+  1062→} {
+  1063→  if (data.length < 2) return { line: '', area: '' }
+  1064→
+  1065→  const max = Math.max(...data, 0.1)
+  1066→  const min = Math.min(...data, 0)
+  1067→  const range = max - min || 1
+  1068→
+  1069→  // Map data to x,y coordinates
+  1070→  const points = data.map((v, i) => ({
+  1071→    x: padding + (i / (data.length - 1)) * (width - 2 * padding),
+  1072→    y: padding + (height - 2 * padding) - ((v - min) / range) * (height - 2 * padding),
+  1073→  }))
+  1074→
+  1075→  // Build smooth path using Catmull-Rom → Bezier conversion
+  1076→  const segments: string[] = []
+  1077→  for (let i = 0; i < points.length - 1; i++) {
+  1078→    const p0 = points[Math.max(0, i - 1)]
+  1079→    const p1 = points[i]
+  1080→    const p2 = points[i + 1]
+  1081→    const p3 = points[Math.min(points.length - 1, i + 2)]
+  1082→
+  1083→    // Catmull-Rom tangent → bezier control points
+  1084→    const cp1x = p1.x + (p2.x - p0.x) / 6
+  1085→    const cp1y = p1.y + (p2.y - p0.y) / 6
+  1086→    const cp2x = p2.x - (p3.x - p1.x) / 6
+  1087→    const cp2y = p2.y - (p3.y - p1.y) / 6
+  1088→
+  1089→    segments.push(`C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`)
+  1090→  }
+  1091→
+  1092→  const line = `M ${points[0].x.toFixed(1)},${points[0].y.toFixed(1)} ${segments.join(' ')}`
+  1093→  const lastPoint = points[points.length - 1]
+  1094→  const area = `${line} L ${lastPoint.x.toFixed(1)},${(height - padding).toFixed(1)} L ${points[0].x.toFixed(1)},${(height - padding).toFixed(1)} Z`
+  1095→
+  1096→  return { line, area }
+  1097→}
+  1098→
+  1099→/** Mini sparkline chart showing download speed over time */
+  1100→function SpeedSparkline({
+  1101→  data,
+  1102→  isActive,
+  1103→  isDark,
+  1104→}: {
+  1105→  data: number[]
+  1106→  isActive: boolean
+  1107→  isDark: boolean
+  1108→}) {
+  1109→  if (data.length < 2) return null
+  1110→
+  1111→  const w = 80
+  1112→  const h = 24
+  1113→  const { line, area } = sparklinePath(data, w, h)
+  1114→
+  1115→  // Solid theme-aware stroke color
+  1116→  const strokeColor = isDark ? '#fb7185' : '#f43f5e'
+  1117→
+  1118→  return (
+  1119→    <TooltipProvider delayDuration={300}>
+  1120→      <Tooltip>
+  1121→        <TooltipTrigger asChild>
+  1122→          <motion.div
+  1123→            initial={{ opacity: 0 }}
+  1124→            animate={{ opacity: 1 }}
+  1125→            exit={{ opacity: 0 }}
+  1126→            transition={{ duration: 0.25, ease: EASE_OUT }}
+  1127→            className="relative hidden sm:flex items-center text-rose-500 dark:text-rose-400"
+  1128→            style={{ width: w, height: h }}
+  1129→          >
+  1130→            <svg
+  1131→              width={w}
+  1132→              height={h}
+  1133→              viewBox={`0 0 ${w} ${h}`}
+  1134→              className="overflow-visible"
+  1135→            >
+  1136→              {/* Solid fill area under the curve */}
+  1137→              <path d={area} fill={strokeColor} fillOpacity={0.2} />
+  1138→              {/* The sparkline line itself */}
+  1139→              <path
+  1140→                d={line}
+  1141→                fill="none"
+  1142→                stroke={strokeColor}
+  1143→                strokeWidth="1.5"
+  1144→                strokeLinecap="round"
+  1145→                strokeLinejoin="round"
+  1146→              />
+  1147→            </svg>
+  1148→          </motion.div>
+  1149→        </TooltipTrigger>
+  1150→        <TooltipContent side="top" className="text-xs">
+  1151→          {data.length > 0 && `Speed trend: ${data[data.length - 1].toFixed(1)} img/s`}
+  1152→        </TooltipContent>
+  1153→      </Tooltip>
+  1154→    </TooltipProvider>
+  1155→  )
+  1156→}
+  1157→

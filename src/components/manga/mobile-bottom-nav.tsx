@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link2, BookOpen, Library, Activity } from 'lucide-react'
+import { useI18n } from '@/lib/i18n'
 
 export type MobileTab = 'parse' | 'chapters' | 'library'
 
@@ -23,6 +24,7 @@ interface Props {
  * insets so it doesn't get covered by the iOS home indicator.
  */
 export function MobileBottomNav({ active, onChange, chaptersCount, libraryCount, downloading }: Props) {
+  const { t } = useI18n()
   const tabs: Array<{
     id: MobileTab
     label: string
@@ -33,13 +35,13 @@ export function MobileBottomNav({ active, onChange, chaptersCount, libraryCount,
   }> = [
     {
       id: 'parse',
-      label: 'Parse',
+      label: t('mobile.parse'),
       icon: Link2,
       accent: 'rose',
     },
     {
       id: 'chapters',
-      label: 'Chapters',
+      label: t('mobile.chapters'),
       icon: BookOpen,
       badge: chaptersCount,
       accent: 'violet',
@@ -47,7 +49,7 @@ export function MobileBottomNav({ active, onChange, chaptersCount, libraryCount,
     },
     {
       id: 'library',
-      label: 'Library',
+      label: t('mobile.library'),
       icon: Library,
       badge: libraryCount,
       accent: 'emerald',

@@ -11,12 +11,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { useSession } from '@/lib/session'
 import { timeAgo } from '@/lib/format'
+import { useI18n } from '@/lib/i18n'
 import type { MangaHistoryItem } from '@shared/types'
 
 export function HistoryPanel() {
   const qc = useQueryClient()
   const { toast } = useToast()
   const { setUrl, setManga, setParsing } = useSession()
+  const { t } = useI18n()
   const [search, setSearch] = useState('')
 
   const { data, isLoading } = useQuery<{ items: MangaHistoryItem[] }>({
@@ -31,7 +33,7 @@ export function HistoryPanel() {
     mutationFn: async () => fetch('/api/manga/history', { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['history'] })
-      toast({ title: 'History cleared' })
+      toast({ title: t('history.cleared') })
     },
   })
 
@@ -57,10 +59,10 @@ export function HistoryPanel() {
         throw new Error(msg)
       }
       setManga(data)
-      toast({ title: 'Loaded from history', description: item.title })
+      toast({ title: t('history.loaded'), description: item.title })
     } catch (e: any) {
       setParsing(false, e.message)
-      toast({ title: 'Reload failed', description: e.message, variant: 'destructive' })
+      toast({ title: t('history.reloadFailed'), description: e.message, variant: 'destructive' })
     } finally {
       setParsing(false)
     }
@@ -88,9 +90,9 @@ export function HistoryPanel() {
             <History className="h-4 w-4 text-foreground" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground">Recent</h3>
+            <h3 className="text-sm font-semibold text-foreground">{t('history.title')}</h3>
             <p className="text-[11px] text-muted-foreground">
-              {search.trim() ? `${items.length}/${allItems.length} matches` : `${allItems.length} manga`}
+              {search.trim() ? t('history.matches', { count: items.length, total: allItems.length }) : t('history.count', { count: allItems.length })}
             </p>
           </div>
         </div>
@@ -102,7 +104,7 @@ export function HistoryPanel() {
             onClick={() => clearAll.mutate()}
             disabled={clearAll.isPending}
           >
-            <Trash2 className="h-3.5 w-3.5" /> Clear
+            <Trash2 className="h-3.5 w-3.5" /> {t('history.clear')}
           </Button>
         )}
       </div>
@@ -115,7 +117,7 @@ export function HistoryPanel() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filter history…"
+              placeholder={t('history.filterPlaceholder')}
               className="h-8 pl-8 pr-7 text-xs bg-background"
             />
             {search && (
@@ -145,12 +147,12 @@ export function HistoryPanel() {
               <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl bg-muted/40 text-muted-foreground/50">
                 <Search className="h-5 w-5" />
               </div>
-              <p className="text-xs font-medium text-muted-foreground">No matches for "{search}"</p>
+              <p className="text-xs font-medium text-muted-foreground">{t('history.noMatches', { search })}</p>
               <button
                 onClick={() => setSearch('')}
                 className="mt-2 text-[11px] text-rose-600 hover:underline dark:text-rose-400"
               >
-                Clear search
+                {t('history.clearSearch')}
               </button>
             </div>
           ) : (
@@ -196,8 +198,8 @@ export function HistoryPanel() {
                       </div>
                       <div className="mt-1 flex items-center gap-1.5">
                         <Badge variant="outline" className="border-border text-[9px] text-muted-foreground">
-                          <BookOpen className="h-2.5 w-2.5 mr-0.5" />
-                          {m.chapterCount} ch
+                          <BookOpen className="h-2.5 w-2.5 me-0.5" />
+                          {m.chapterCount} {t('history.chapterShort')}
                         </Badge>
                         <ArrowRight className="h-2.5 w-2.5 text-muted-foreground/60" />
                       </div>
@@ -208,14 +210,14 @@ export function HistoryPanel() {
                         target="_blank"
                         rel="noreferrer"
                         className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Open source"
+                        title={t('history.openSource')}
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                       <button
                         onClick={() => removeOne.mutate(m.id)}
                         className="rounded-md p-1 text-muted-foreground hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400"
-                        title="Remove"
+                        title={t('history.remove')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -232,14 +234,15 @@ export function HistoryPanel() {
 }
 
 function EmptyHistoryState() {
+  const { t } = useI18n()
   return (
     <div className="p-8 text-center">
       <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-lg bg-muted text-muted-foreground">
         <History className="h-6 w-6" />
       </div>
-      <p className="text-xs font-medium text-foreground">No history yet</p>
+      <p className="text-xs font-medium text-foreground">{t('history.empty.title')}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">
-        Parsed manga will appear here.
+        {t('history.empty.desc')}
       </p>
     </div>
   )

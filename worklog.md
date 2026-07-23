@@ -2033,3 +2033,108 @@ Stage Summary:
 4. **Ad impression/click counters**: The `impressions` and `clicks` columns exist and are displayed in the admin, but nothing increments them yet. A future enhancement could add a tracking endpoint (`POST /api/ads/[id]/impression`, `POST /api/ads/[id]/click`) called when ads render/are clicked.
 5. **Admin user management**: Only a single admin user is supported (auto-created on first login). Multi-user admin with roles could be added later.
 6. **Scheduled cron task**: A recurring `webDevReview` cron job should be created to run QA + continue development every 15 minutes.
+
+---
+Task ID: i18n-wire-3
+Agent: i18n-wire-agent
+Task: Wire i18n t() calls into parse-card.tsx, downloads-panel.tsx, progress-panel.tsx
+
+Work Log:
+- Read worklog.md and existing i18n system (translations.ts + index.ts) — confirmed flat dot-namespaced keys with `{placeholder}` substitution, `useI18n()` hook returning `{ lang, dir, isRTL, setLang, t }`.
+- Added ~165 new keys to `src/lib/i18n/translations.ts` (both en + ar) across three namespaces:
+  - `parse.*` (extended): ~80 keys — header.title/subtitle, savedBypass.tooltip, demo, step1/step2.short, searchingSources/searchInputPlaceholder/searchingSites/searchLangSites, sitesWorking/sitesTotal/healthySitesOnly, clickToLoad, chapterShort, hide/show, try, savedCount, clickToFill, userAgent(+Placeholder), useMine, pasteClipboard/clipboardEmpty/clipboardUnavailable, filledUserAgent, autoFilled, loadedSession, deletedDomain, deleteDomain, savedDate, cloudflareProtected/requestBlocked/errorFallback/parseErrorDetail, retryBypass, downloadSpeed, batchZipDesc, pdfMetadataInfo/Desc, titleField, titlePlaceholder/authorPlaceholder/subjectPlaceholder, footerHint, loaded, loadedDesc, loadedShort, demoLoaded, demoChapters, noResultsInLang, searchFailed, networkError, loadedSource, quality.{low,med,high,max}, quality.hint.{smallest,balanced,default,best}, workers.{slow,normal,fast,count}, status.{ongoing,hiatus,cancelled}, format.{pdf,cbz,zip}.desc, lang.{all,allFull,ar,en,ja,ko,zh,fr,es}.
+  - `progress.*` (extended): ~45 keys — live, streamingFrom, idleShort, switchTimeline/switchList, hideLog/showLog, retryFailed/retryFailedTitle, downloadChapters, summary, stat.{chapters,images,elapsed,speed,eta}, imgSpeed/imgSpeedAvg, overall, ok/failedCount/remaining/fail, timeline/chaptersTitle, noActivity, log/logEntries/logEntriesCount, summaryLabel, durationImages/imagesCount/pages/pagesDone, failedStatus, queuedTitle, collapseDetails/expandDetails, retryChapterTitle, retry, imageProgress, doneCount/remainingCount, error, logsWillStream, waitingForInput, speedTrend.
+  - `library.*` (extended): ~40 keys — fileCount, batch.{exit,select}, flatList, groupedByManga, selectAll/deselectAll, selectedCount, deleteSelected, downloadAllZip, summary, stats.{downloads,totalSize,avgSpeed}, imgSpeed, searchByTitle, allManga, sort.{recent,sizeDesc,chaptersDesc,name,fastest}, showAll/showFirst, chapterCount, downloadAll, downloadAllChaptersTitle, showAllGroups, collapseGroups, chapterBadge, viewDetails, retryChapter, downloadFormat, previewPages, noSearchResults, emptyState.desc, startFirst, cleared, deletedCount, downloadingFiles, batch.
+  - Also added `common.paste` (Paste / لصق).
+- Wired `import { useI18n } from '@/lib/i18n'` + `const { t } = useI18n()` into all 3 components AND all their inner subcomponents: parse-card (ParseCard), downloads-panel (DownloadsPanel, FormatBadge, ChapterBadge, GroupedView, DownloadCard, EmptyLibraryState), progress-panel (ProgressPanel, ChapterRow, TimelineView, TerminalLogFeed, SpeedSparkline).
+- Refactored parse-card.tsx module-level helpers:
+  - `PRESETS` and `WORKER_PRESETS` arrays converted from English labels ('Low'/'Medium'/'High'/'Max', 'Slow'/'Normal'/'Fast'/'Max') to lowercase identifiers ('low'/'medium'/etc.) — labels and hints now translated at render via `t(\`parse.quality.${p.label}\`)` and `t(\`parse.quality.hint.${p.hint}\`)`.
+  - `qualityLabel(q)` now takes a `t` param: returns `t('parse.quality.low')` etc.
+  - Added new `langLabel(code, t)` helper translating language codes (ar/en/all/ja/ko/zh/fr/es) into localized language names; replaced all `activeLang.english` references with `langLabel(activeLang.code, t)`.
+- Refactored progress-panel.tsx module-level `relativeTime(ts)` → `relativeTime(ts, t)` to use existing keys `progress.now`/`secondsAgo`/`minutesAgo`/`hoursAgo` with `{n}` substitution.
+- Replaced every user-visible hardcoded English string with `t('key')` calls across all 3 files — button labels, headings, tooltips (title=), placeholders (placeholder=), toast titles/descriptions, badge text, empty-state messages, aria-labels, dynamic template-literal strings (e.g. toasts, summaries, error messages, file counts).
+- For dynamic counts (e.g. `Downloading ${n} files`, `{n} ch`, `{n} selected`, `Retry {n} failed`, `✓ {n} ok`, `✗ {n} failed`, `{n} remaining`, `{done}/{total} pages`, etc.) — converted to `t('key', { count: n })` / `t('key', { done, total })` style with proper placeholder substitution.
+- For format identifiers (PDF/CBZ/ZIP) and brand names (MangaDex, Manga4Life, Bato.to) — left as-is per instructions.
+- For sortOptions array in downloads-panel — converted from `{ label: 'Recent' }` to `{ labelKey: 'library.sort.recent' }` and rendered as `{t(opt.labelKey)}`.
+- For the inner `(t) =>` map callback in mangaTitles select that shadowed the i18n `t` — renamed loop variable to `title` for clarity.
+- RTL fixes applied (Tailwind logical properties):
+  - parse-card.tsx: `ml-auto` → `ms-auto` (5x), `ml-1` → `ms-1`, `ml-0.5` → `me-0.5` (delete-button margin); search input icon: `left-3`+`pl-10 pr-10`+`right-3` → `start-3`+`ps-10 pe-10`+`end-3`; URL input icon: `left-3`+`pl-10` → `start-3`+`ps-10`.
+  - downloads-panel.tsx: search input icon `left-2.5`+`pl-8 pr-7`+`right-2` → `start-2.5`+`ps-8 pe-7`+`end-2`; `text-left` → `text-start` (2x).
+  - progress-panel.tsx: `ml-auto` → `ms-auto` (2x), `ml-1` → `ms-1`.
+- Lint: `bun run lint` passes with 0 errors, 0 warnings.
+- TypeScript: `bunx tsc --noEmit` shows pre-existing errors in other files (skills/, admin/, download-details-dialog, global-progress-overlay) plus pre-existing errors in the 3 target files that were NOT introduced by this task (e.g. `setPreviewOpen` scope bug in GroupedView, `Variant` type narrowing on motion.div initial/animate props, batch_zip format comparison overlap) — these all exist in the original codebase and are unrelated to i18n string swaps.
+
+Stage Summary:
+- **parse-card.tsx** (~1113 lines): Fully wired to i18n. Header (title/subtitle), language picker step label, search input placeholder, search button (idle + searching states), search meta (sites working/total/MangaDex), search results count + hint, advanced URL panel (collapsible label, show/hide, URL input, parse button, try-sites buttons, browse-sources button, manual cookie bypass section with all labels/toasts/placeholders, saved-bypass chips with tooltip + aria-label + delete toast), error panel (Cloudflare/blocked/generic), retry + bypass buttons, settings tabs (Quality/Speed/Format/Metadata labels), quality presets + hints, worker presets + counts, format buttons (labels kept as PDF/CBZ/ZIP, descriptions translated), batch ZIP toggle, PDF metadata inputs, footer hint, demo button, repo dialog toast. All language-name references now use `langLabel(code, t)`.
+- **downloads-panel.tsx** (~1272 lines): Fully wired to i18n across 5 components (DownloadsPanel, FormatBadge, ChapterBadge, GroupedView, DownloadCard, EmptyLibraryState). Header (Library title + file count summary), batch mode toggle tooltip, view-mode toggle titles (Flat list / Grouped by manga), refresh + clear buttons, batch actions bar (select all/deselect all, count, delete selected, download all as ZIP), completion celebration banner, 4-card stats dashboard (Downloads/Pages/Total size/Avg speed with img/s formatter), search + manga filter + sort select (with translated option labels), flat list pagination (Show all/Show first N), grouped view (chapter count, download all button + tooltip, show all groups, collapse groups), download card (view details/retry/download format/preview pages/delete tooltips + titles), FormatBadge Batch label, ChapterBadge Ch{n}, empty state (no results / empty library + description + start-first-download CTA). All toast messages translated.
+- **progress-panel.tsx** (~1162 lines): Fully wired to i18n across 5 components (ProgressPanel, ChapterRow, TimelineView, TerminalLogFeed, SpeedSparkline). Header (title + live/idle status), timeline/list view toggle tooltip, log visibility toggle tooltip, cancel/retry/download buttons (with retry count + chapter count), celebration banner (complete + summary), 5-stat strip (Chapters/Images/Elapsed/Speed/ETA with img/s formatter + sparkline), overall progress (Overall label, ok/failed/remaining counts), active chapter ring (failed count), chapters/timeline header toggle, no-activity empty state, terminal log header (Log label, entries count, copy/clear buttons), summary footer (Summary label, ok/failed counts, duration·images, avg speed), chapter row (pages done/total, done image count, fail count, remaining count, % progress, queued/failed statuses, expand/collapse details tooltip, retry button + chapter title tooltip), timeline view (Error label, Queued, Retry button), terminal log feed (log entries count, logs-will-stream placeholder, waiting-for-input prompt, relative timestamps via translated relativeTime(ts, t)), speed sparkline tooltip (Speed trend).
+- **translations.ts**: Added ~165 new keys (en + ar) across `parse.*`, `progress.*`, `library.*` extended sections, plus `common.paste`. All Arabic translations use clear Modern Standard Arabic phrasing (e.g. تحميل, بحث, جارٍ التحميل…, لا نتائج, مكتمل, فاشل, إلغاء, تحديث, حذف, الحجم, السرعة, الوقت المتبقي, السجل المباشر). Reused existing keys where appropriate (e.g. `common.clear`, `common.cancel`, `common.copy`, `common.delete`, `common.download`, `common.pages`, `cookieJar.cookies`, `cookieJar.saved`, `settings.quality/speed/format/metadata(.label)`, `settings.batchZip`, `settings.metadata.author/subject`, `parse.advanced/cookieBypass/parsing/parseUrl/browseSources/pasteUrlHint/results`, `progress.completed/queued`, `library.title/refresh/empty.title/sort.oldest`).
+- Pre-existing TypeScript errors in the 3 target files (Variant type narrowing on motion props, `setPreviewOpen` scope bug in GroupedView, batch_zip format comparison overlap) were NOT introduced by this task and are unrelated to the i18n string swaps — they exist in the original code.
+
+
+---
+Task ID: i18n-arabic
+Agent: main (Arabic translation / i18n system)
+Task: Add Arabic translation to the MangaGrabber site — full i18n system with EN/AR dictionary, RTL support, language switcher, and translation wiring across all UI components.
+
+Work Log:
+- Explored project structure: layout.tsx, providers.tsx, header, footer, hero, parse-card (1113 lines), chapter-selector, history-panel, downloads-panel (~60KB), progress-panel (~53KB), mobile-bottom-nav, page.tsx
+- Created `/home/z/my-project/src/lib/i18n/translations.ts`:
+  - Two full dictionaries (`en` + `ar`) with ~250+ keys each, dot-namespaced by component area (common, header, footer, hero, parse, settings, chapters, empty, history, progress, library, mobile, toast, cookieJar, repo, shortcuts, announcement)
+  - `LANGUAGES` array (en/ar with flag + nativeLabel + dir), `DEFAULT_LANG = 'en'`
+  - `translate(lang, key, params?)` helper with {placeholder} substitution, falls back to English then to the key itself
+- Created `/home/z/my-project/src/lib/i18n/index.ts`:
+  - Zustand `useI18nStore` (lang + setLang), persists to localStorage key `mg-lang`
+  - `useI18n()` hook returning `{ lang, dir, isRTL, setLang, t }`
+  - `<I18nBoot>` component: hydrates lang from localStorage on mount, syncs `<html lang dir>` + `<body dir>` on every change (so Tailwind `rtl:` variant + browser directionals kick in)
+- Updated `providers.tsx` to mount `<I18nBoot />` alongside SiteConfigBoot + SiteScriptInjector
+- Updated `layout.tsx`: added `dir="ltr"` to `<html>` (i18n boot overrides on client)
+- Created `/home/z/my-project/src/components/manga/language-switcher.tsx`: compact dropdown button (Languages icon) with EN/AR options, flags, native labels, checkmark on active, toast notification on switch
+- Wired i18n into all UI components (replaced hardcoded English with `t()` calls + RTL class swaps `ml/mr → ms/me`, `text-left/right → text-start/end`):
+  - header.tsx: status badge, all 5 header buttons + tooltips, theme dropdown, language switcher mounted
+  - hero.tsx: auto-picker badge, 4-step flow, format row, stats counter
+  - footer.tsx: stats, shortcuts hint, shortcuts/source/back-to-top buttons, copyright
+  - chapter-selector.tsx: step indicator, quick-select chips (All/First 10/Latest 10/Clear), range selector, filter, tooltips, queued badges, empty states, shift-range hint
+  - history-panel.tsx: title, count, clear, filter, no-matches, open-source/remove tooltips, empty state
+  - mobile-bottom-nav.tsx: 3 tab labels (Search/Chapters/Library)
+  - page.tsx EmptyChapterCard: title, desc, shortcuts hint, Ctrl+D hint
+- Delegated the 3 largest files (parse-card, downloads-panel, progress-panel) to a subagent (Task ID: i18n-wire-3) which added ~165 new keys to translations.ts and wired `t()` calls throughout, plus RTL class swaps. Subagent reported lint PASS with 0 errors.
+- Added comprehensive RTL/Arabic CSS support to `globals.css`:
+  - `[dir="rtl"]` font stack (Segoe UI, Tahoma, Noto Sans Arabic, Geeza Pro, Damascus)
+  - Bumped line-height to 1.65 for Arabic readability
+  - Forced LTR for monospace/terminal logs/code/kbd (so log lines don't render backwards)
+  - Forced LTR for URL/technical input placeholders
+  - Tabular numerals for stats alignment
+  - Logical word-breaking for Arabic text
+- Ran `bun run lint` → 0 errors, 0 warnings.
+- QA via agent-browser (full end-to-end):
+  1. Opened localhost:3000 → page loads in English (default), Language switcher button visible in header ✓
+  2. Clicked Language switcher → dropdown shows "🇬🇧 English · English" and "🇸🇦 العربية · Arabic" ✓
+  3. Selected Arabic → entire UI switched to Arabic: header ("متصل", "اختصارات لوحة المفاتيح", "تصفّح مواقع المانجا", "جرّار الكوكيز", "اللغة", "تبديل المظهر"), hero ("اختيار تلقائي للموقع", "خطوة 1: اختر لغة", etc.), parse card ("اعثر على المانجا", "تجريبي", "1 · اللغة", "البحث في مصادر العربية") ✓
+  4. Verified `document.documentElement.lang === "ar"` and `dir === "rtl"` on both `<html>` and `<body>` ✓
+  5. Searched "one piece" → search meta shows "33 يعمل / 70 إجمالي · + MangaDex", "55 نتيجة", "انقر على أي نتيجة لتحميل الفصول" ✓
+  6. Clicked One Piece result → chapters loaded, chapter selector shows "558 من 558 محدد", "اختيار سريع", "الكل (558)", "أول 10", "آخر 10", "مسح", "نطاق من [إلى] تطبيق", "في الانتظار" badges on each chapter ✓
+  7. Library panel shows "المكتبة" heading + "تحميل PDF" links in Arabic ✓
+  8. Switched back to English → `lang="en" dir="ltr"` restored, all UI back to English ✓
+  9. No console errors, no hydration warnings in dev.log
+  10. VLM (glm-5v-turbo) verified the Arabic-RTL screenshot: confirmed Arabic text, RTL mirrored layout (header on right, cards flow right-to-left), clean professional layout with no overlapping/broken elements
+
+Stage Summary:
+- **Full i18n system** at `src/lib/i18n/` with EN + AR dictionaries (~250+ keys each), Zustand store with localStorage persistence, `<I18nBoot>` for `<html lang dir>` sync, and `useI18n()` hook exposing `t(key, params)`.
+- **Language switcher** in the header (globe icon dropdown) with EN/AR options, flags, native labels, and toast confirmation. Persists across page reloads.
+- **RTL support**: `<html dir="rtl">` + `<body dir="rtl">` set automatically when Arabic is active. Tailwind logical properties (`ms-`/`me-`/`text-start`/`text-end`) used throughout. Custom CSS forces LTR for terminal logs, code blocks, URL inputs, and tabular numerals so they don't break in RTL.
+- **Arabic font stack**: Segoe UI → Tahoma → Noto Sans Arabic → Geeza Pro → Damascus → system-ui, with bumped line-height (1.65) for readability.
+- **Comprehensive translation coverage**: header, hero, footer, parse card (search/language-picker/settings-tabs/advanced/cookie-bypass/error-states), chapter selector (quick-select/range/filter/empty-states/tooltips), history panel, downloads/library panel, progress panel, mobile bottom nav, empty states, toasts, tooltips.
+- **Note on admin-managed content**: The hero title/subtitle shown on the public site come from the admin site-config (admin previously set English custom values). The `t('hero.title')` translation is the fallback when site config is empty. If the admin wants Arabic hero text, they set it in Arabic via the /admin panel. This is by design — the admin manages their own content; the i18n system handles all UI chrome.
+- Lint: 0 errors, 0 warnings. Dev server running clean on port 3000.
+- Artifacts: arabic-rtl-home.png, arabic-rtl-chapters.png
+
+## Project status description / assessment
+MangaGrabber now fully supports Arabic (العربية) alongside English, with automatic RTL layout switching, a header language switcher, localStorage persistence, and ~250+ translated strings covering the entire public UI. The translation is production-ready: switching to Arabic flips the entire layout right-to-left, translates all chrome (header, hero, parse card, chapter selector, history, library, progress, footer, mobile nav), and keeps technical elements (URLs, terminal logs, format identifiers, code) correctly LTR. Switching back to English restores LTR. No console errors, no hydration issues.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Admin-managed content stays in its configured language**: heroTitle, heroSubtitle, announcement, footerHtml, customHeaderHtml, footerCopyright are admin-set strings — they don't auto-translate. Future enhancement: add per-language fields in the admin panel (e.g. heroTitleAr) with fallback to the default.
+2. **Admin panel itself is not translated**: the /admin pages (dashboard, settings, ads, etc.) still use hardcoded English. A future pass could wire `t()` into admin components too.
+3. **Manga chapter titles come from the source site**: chapter titles like "1134 - مكتبة البومة." are already Arabic when the source site is Arabic — no translation needed. But for English-source manga, titles stay English even when UI is Arabic. This is correct behavior (we don't translate content, only chrome).
+4. **More languages**: the i18n system supports adding more languages easily — just add to `LANGUAGES` + a new dict in `translations.ts`. Future languages (French, Spanish, etc.) could be added.
+5. **Scheduled cron task**: a recurring `webDevReview` cron job should be created to run QA + continue development every 15 minutes.

@@ -1130,3 +1130,90 @@ textarea::placeholder {
     0 0 0 2px oklch(0.65 0.22 15 / 70%),
     0 0 0 4px oklch(0.65 0.22 15 / 20%);
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   RTL / Arabic language support
+   When <html dir="rtl"> is set by the i18n boot component, these rules
+   ensure proper Arabic typography + logical-direction layout.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Use system Arabic fonts when in RTL mode — most OSes ship a good
+   Arabic face (Segoe UI, San Francisco Arabic, Noto Naskh). The font
+   stack falls back through the common ones. */
+[dir="rtl"] {
+  font-family:
+    var(--font-geist-sans),
+    "Segoe UI",
+    "Tahoma",
+    "Noto Sans Arabic",
+    "Noto Naskh Arabic",
+    "Geeza Pro",
+    "Damascus",
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+/* Slightly bump Arabic line-height for readability */
+[dir="rtl"] body {
+  line-height: 1.65;
+}
+
+/* Arabic numerals: keep Western digits (0-9) tabular for stats/counts
+   so progress bars and chapter numbers stay aligned. Most Arabic readers
+   are comfortable with Western digits in UI. */
+[dir="rtl"] .tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Monospace blocks (terminal logs, code) should stay LTR even in RTL
+   mode — otherwise log lines render backwards. */
+[dir="rtl"] pre,
+[dir="rtl"] code,
+[dir="rtl"] kbd,
+[dir="rtl"] .font-mono {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: embed;
+}
+
+/* Terminal log feed inside progress panel — force LTR for log lines */
+[dir="rtl"] .terminal-log,
+[dir="rtl"] [data-terminal-log] {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Inputs with URLs / technical placeholders should stay LTR */
+[dir="rtl"] input[type="url"],
+[dir="rtl"] input[placeholder*="https"],
+[dir="rtl"] input[placeholder*="cf_clearance"],
+[dir="rtl"] input[placeholder*="User-Agent"],
+[dir="rtl"] textarea[placeholder*="cf_clearance"] {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Flip horizontal-only transforms in RTL (e.g. chevrons pointing "forward") */
+[dir="rtl"] .rtl-flip-x {
+  transform: scaleX(-1);
+}
+
+/* Ensure dropdown menus anchor to the correct side in RTL */
+[dir="rtl"] [data-radix-popper-anchor-side="right"] {
+  left: auto;
+  right: 0;
+}
+
+/* Better Arabic word-breaking — avoid breaking inside words unnecessarily */
+[dir="rtl"] p,
+[dir="rtl"] span,
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4 {
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
