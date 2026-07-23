@@ -1246,3 +1246,77 @@ Stage Summary:
    - Compare two downloads side-by-side (page-by-page diff)
    - Export library as CSV/JSON for backup
 
+
+---
+Task ID: phase-11
+Agent: main (cookie UI redesign + UX simplification)
+Task: Fix the Cookie Jar modal UI and the manual cookie bypass section in parse-card. Make the UI/UX easier and cleaner based on user feedback about the cookies UI looking broken/cluttered.
+
+Work Log:
+- Analyzed uploaded screenshot via VLM: identified issues with the Cookie Jar modal (weak backdrop, low-contrast CTA, plain empty state) and the manual bypass section (cluttered tutorial, no quick-paste helpers, verbose saved-sessions list)
+- Read worklog.md (project at phase-10, mature codebase with cookie jar + manual bypass already implemented)
+- Read cookie-jar-panel.tsx, parse-card.tsx (cookie section), header.tsx, cookieJar.ts to understand current state
+
+Redesign #1 — Cookie Jar modal (`src/components/manga/cookie-jar-panel.tsx`, full rewrite):
+- Stronger backdrop: `bg-black/50` → `bg-black/70 backdrop-blur-md`, z-index `z-50` → `z-[100]` (fixes layering issue where modal competed with background)
+- Body scroll lock while modal open (prevents background scroll bleed-through)
+- Escape key closes the modal
+- Proper ARIA: `role="dialog"`, `aria-modal="true"`, `aria-labelledby`
+- Engaging empty state: animated cookie illustration (rotating + sparkle accents), 3-step quick how-to cards, prominent gradient CTA "Add cookies manually →"
+- Cleaner list entries: copy buttons use ClipboardPaste icon with checkmark feedback on success, reveal/hide toggle, age/expiry badges with emerald/rose colors
+- Add-entry form: inline "Paste" button (reads from clipboard), inline "Use mine" button (fills navigator.userAgent), clear labels, focused layout
+- Footer: clear separation, helpful tip text ("Cookies auto-fill when parsing a saved site"), prominent primary CTA + secondary destructive "Clear all"
+- New `IconButton` sub-component with tooltips for all per-entry actions
+- New `EmptyState`, `Step`, `AddEntryForm` sub-components for cleaner code
+- `formatAge` / `formatExpiry` helpers replace inline ternaries
+
+Redesign #2 — Manual cookie bypass section in parse-card.tsx:
+- Replaced always-visible tutorial block with a collapsible "How do I get my cookies?" link (progressive disclosure — tutorial is now opt-in, reducing visual noise)
+- Added inline "Paste" button next to Cookies label (reads from clipboard)
+- Added "Clear" button next to Cookies label (only shows when cookies field has content)
+- Added inline "Use mine" button next to User-Agent label (fills navigator.userAgent)
+- Added count badge on the "Manual cookie bypass" trigger button showing total saved sessions
+- Changed "Show/Hide" text toggle (clearer than just chevron)
+- Replaced verbose saved-sessions list with compact clickable pills (domain name + globe icon), active pill highlighted when it matches current URL
+- Each pill has an inline delete (X) button that appears on hover
+- Pills wrapped in flex-wrap container with "Click to fill" hint
+- Added tooltip on each pill showing save date
+
+Redesign #3 — Header cookie button (`src/components/manga/header.tsx`):
+- New `useCookieCount` hook tracks number of saved bypass entries (refreshes on window focus, storage events, and 2s interval)
+- Cookie icon now shows a gradient count badge (amber→rose) when there are saved sessions
+- Badge animates in with spring physics when count changes
+- Tooltip updates to show count ("Cookie Jar · 2 saved")
+
+Bug fix — stale savedBypasses in parse-card:
+- Previously `savedBypasses` state only loaded on mount, so when the Cookie Jar modal saved/deleted an entry, the parse-card's saved-sessions pills didn't update until a full page reload
+- Added focus listener + storage listener + 2s polling interval to refresh `savedBypasses` (matches the header's `useCookieCount` pattern)
+- Now saving in the modal instantly reflects in the parse-card pills
+
+Verification (agent-browser through localhost:3000, desktop 1280px + mobile 390px):
+- Lint: 0 errors, 0 warnings
+- Dev log: no compile/runtime errors
+- Desktop: Cookie Jar modal opens with strong backdrop, engaging empty state (animated cookie + 3 steps + gradient CTA), add form works (Paste/Use mine buttons functional), saved entries display with copy/reveal/delete buttons
+- Desktop: Manual bypass section shows count badge "1" on trigger, expands to show Cookies (with Paste/Clear) + User-Agent (with Use mine) + saved session pill (manga4life.com, click to fill works) + collapsible how-to
+- Header: count badge "1" appears on cookie icon after saving, disappears after deleting
+- Mobile (390px): Modal properly contained, no horizontal overflow, saved entry visible, buttons accessible; manual bypass section responsive, pills wrap correctly
+- VLM ratings: manual bypass desktop 9/10, mobile 8/10, overall UI polish 8/10
+- End-to-end test: saved manga4life.com entry via modal → count badges updated → clicked pill in parse-card → cookies + UA auto-filled correctly → deleted entry → badges cleared
+
+Stage Summary:
+- Cookie Jar modal completely rewritten with stronger backdrop, engaging empty state, inline paste/UA helpers, cleaner list entries
+- Manual cookie bypass section simplified: tutorial now collapsible (opt-in), inline Paste/Clear/Use-mine buttons, compact saved-session pills with click-to-fill
+- Header cookie icon now shows a live count badge
+- Fixed stale state bug: parse-card savedBypasses now refresh in real-time when Cookie Jar modal changes localStorage
+- All changes verified working on both desktop and mobile viewports
+- Files modified: src/components/manga/cookie-jar-panel.tsx (full rewrite), src/components/manga/parse-card.tsx (cookie section + refresh logic), src/components/manga/header.tsx (count badge + useCookieCount hook)
+
+## Unresolved issues / risks & next-phase priorities
+1. The 2s polling interval for refreshing savedBypasses in parse-card and cookieCount in header is a minor perf cost — could be replaced with a custom event dispatched by cookieJar.ts on save/delete, but polling is simpler and the cost is negligible
+2. The "Use mine" button fills the user's CURRENT browser UA, which may differ from the UA they used when solving CF — the placeholder clarifies this is optional
+3. Clipboard API requires HTTPS or localhost — in production deployments behind HTTPS this works, but the toast gracefully handles failures
+4. Suggested next features:
+   - Add "Export cookies" / "Import cookies" buttons for backup/restore across devices
+   - Add a "Test cookies" button that does a quick HEAD request to verify the cookies still work before parsing
+   - Add cookie expiration warnings (toast when a saved cookie is about to expire)
+   - Add a "Solve with browser" button in the Cookie Jar modal that triggers the Puppeteer bypass for a domain

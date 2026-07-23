@@ -20,6 +20,26 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { CookieJarPanel } from '@/components/manga/cookie-jar-panel'
+import { getAllSavedBypasses } from '@/lib/cookieJar'
+
+/** Track the number of saved bypass entries. Re-checks on focus + storage events. */
+function useCookieCount() {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    const refresh = () => setCount(getAllSavedBypasses().length)
+    refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('storage', refresh)
+    // Re-check on a short interval so the badge updates after closing the modal
+    const id = setInterval(refresh, 2000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', refresh)
+      clearInterval(id)
+    }
+  }, [])
+  return count
+}
 
 export function Header() {
   const connected = useDownloadStore((s) => s.connected)
@@ -29,6 +49,7 @@ export function Header() {
   const { setTheme, theme } = useTheme()
   const [cookieOpen, setCookieOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const cookieCount = useCookieCount()
 
   useEffect(() => {
     connect()
@@ -140,11 +161,23 @@ export function Header() {
                   onClick={() => setCookieOpen(true)}
                 >
                   <Cookie className="h-4 w-4" />
+                  {cookieCount > 0 && (
+                    <motion.span
+                      key={cookieCount}
+                      initial={{ scale: 0.5, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 25 }}
+                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-background"
+                      aria-label={`${cookieCount} saved cookie sessions`}
+                    >
+                      {cookieCount}
+                    </motion.span>
+                  )}
                   <span className="sr-only">Cookie Jar</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
-                Cookie Jar — manage saved Cloudflare bypass cookies
+                Cookie Jar{cookieCount > 0 ? ` · ${cookieCount} saved` : ' — manage saved Cloudflare bypass cookies'}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

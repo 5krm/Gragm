@@ -29,6 +29,7 @@ import {
   FileArchive,
   Eye,
   Heart,
+  Fingerprint,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -140,9 +141,21 @@ export function ParseCard() {
   const currentDomain = url ? getDomain(url) : ''
   const hasSavedBypass = savedBypasses.some(b => b.domain === currentDomain)
 
-  // Load saved bypasses on mount
+  // Load saved bypasses on mount + refresh when the Cookie Jar modal changes them
   useEffect(() => {
-    setSavedBypasses(getAllSavedBypasses())
+    const refresh = () => setSavedBypasses(getAllSavedBypasses())
+    refresh()
+    // Refresh on window focus (e.g. after closing the Cookie Jar modal)
+    window.addEventListener('focus', refresh)
+    // Refresh on storage events from other tabs
+    window.addEventListener('storage', refresh)
+    // Poll every 2s so changes from the Cookie Jar modal propagate without a reload
+    const id = setInterval(refresh, 2000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', refresh)
+      clearInterval(id)
+    }
   }, [])
 
   // Auto-fill from saved cookies when URL changes
@@ -443,76 +456,205 @@ export function ParseCard() {
               ))}
             </div>
 
-            {/* Manual cookie bypass */}
+            {/* Manual cookie bypass — clean, simplified */}
             <Collapsible open={manualOpen} onOpenChange={setManualOpen}>
               <CollapsibleTrigger asChild>
-                <button className="flex w-full items-center gap-1.5 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-100/60 dark:hover:bg-amber-900/30 transition-colors">
+                <button className="group flex w-full items-center gap-2 rounded-lg border border-amber-200/60 bg-amber-50/50 px-3 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-100/60 dark:border-amber-800/50 dark:bg-amber-950/20 dark:text-amber-400 dark:hover:bg-amber-900/30">
                   <KeyRound className="h-3.5 w-3.5" />
                   Manual cookie bypass
-                  {manualOpen ? <ChevronUp className="h-3 w-3 ml-auto" /> : <ChevronDown className="h-3 w-3 ml-auto" />}
+                  {savedBypasses.length > 0 && (
+                    <span className="ml-1 rounded-full bg-amber-200/70 px-1.5 text-[9px] font-bold text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                      {savedBypasses.length}
+                    </span>
+                  )}
+                  <span className="ml-auto flex items-center gap-1 text-[10px] font-normal text-muted-foreground">
+                    {manualOpen ? 'Hide' : 'Show'}
+                    {manualOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                  </span>
                 </button>
               </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2 space-y-2">
-                <div className="rounded-xl bg-amber-50/30 dark:bg-amber-950/10 p-3 border border-amber-200/40 dark:border-amber-800/40">
-                  <div className="flex items-center gap-1.5 mb-2">
-                    <Info className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                    <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                      How to get your cookies
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    1. Open the manga URL in your browser<br />
-                    2. Solve the Cloudflare challenge if prompted<br />
-                    3. DevTools → Application → Cookies → copy all cookies<br />
-                    4. Console → run <code className="rounded bg-muted px-1 font-mono text-[10px]">navigator.userAgent</code>
-                  </p>
-                </div>
+              <CollapsibleContent className="mt-2">
+                <div className="rounded-xl border border-amber-200/50 bg-amber-50/30 p-3 dark:border-amber-800/40 dark:bg-amber-950/10">
+                  {/* Two-column inputs with inline paste helpers */}
+                  <div className="space-y-2.5">
+                    {/* Cookies input */}
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <Label className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                          <KeyRound className="h-3 w-3" />
+                          Cookies
+                        </Label>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={async () => {
+                              try {
+                                const text = await navigator.clipboard.readText()
+                                if (text) {
+                                  setManualCookies(text)
+                                  toast({ title: 'Pasted cookies from clipboard' })
+                                } else {
+                                  toast({ title: 'Clipboard is empty', variant: 'destructive' })
+                                }
+                              } catch {
+                                toast({ title: 'Clipboard not available', variant: 'destructive' })
+                              }
+                            }}
+                            className="flex items-center gap-1 rounded-md bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 transition-colors hover:bg-background dark:text-amber-400"
+                          >
+                            <ClipboardPaste className="h-3 w-3" />
+                            Paste
+                          </button>
+                          {manualCookies && (
+                            <button
+                              onClick={() => setManualCookies('')}
+                              className="flex items-center gap-1 rounded-md bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:bg-background hover:text-rose-600"
+                            >
+                              <X className="h-3 w-3" />
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <Textarea
+                        value={manualCookies}
+                        onChange={(e) => setManualCookies(e.target.value)}
+                        placeholder="cf_clearance=abc123; session_id=xyz; ..."
+                        className="h-16 resize-none font-mono text-[10px] bg-background"
+                      />
+                    </div>
 
-                <Textarea
-                  value={manualCookies}
-                  onChange={(e) => setManualCookies(e.target.value)}
-                  placeholder="Paste cookies: name1=value1; name2=value2"
-                  className="h-20 text-xs bg-background"
-                />
-                <Input
-                  value={manualUA}
-                  onChange={(e) => setManualUA(e.target.value)}
-                  placeholder="Paste your User-Agent string"
-                  className="h-9 text-xs bg-background"
-                />
-
-                {/* Saved sessions */}
-                {savedBypasses.length > 0 && (
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Saved sessions</span>
-                    {savedBypasses.map(({ domain, entry }) => (
-                      <div key={domain} className="flex items-center gap-2 rounded-md bg-muted/30 px-2 py-1.5">
-                        <Clock className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-[11px] font-medium text-foreground">{domain}</span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(entry.savedAt).toLocaleDateString()}</span>
+                    {/* User-Agent input */}
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <Label className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                          <Fingerprint className="h-3 w-3" />
+                          User-Agent
+                        </Label>
                         <button
                           onClick={() => {
-                            setManualCookies(entry.cookies)
-                            setManualUA(entry.userAgent)
-                            toast({ title: 'Auto-filled', description: `Loaded saved session for ${domain}` })
+                            setManualUA(navigator.userAgent)
+                            toast({ title: 'Filled User-Agent from your browser' })
                           }}
-                          className="text-[10px] text-rose-600 dark:text-rose-400 hover:underline"
+                          className="flex items-center gap-1 rounded-md bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 transition-colors hover:bg-background dark:text-amber-400"
                         >
-                          Fill
-                        </button>
-                        <button
-                          onClick={() => {
-                            deleteBypassCookies(domain)
-                            setSavedBypasses(getAllSavedBypasses())
-                          }}
-                          className="ml-auto text-[10px] text-muted-foreground hover:text-rose-600"
-                        >
-                          <Trash2 className="h-3 w-3" />
+                          <Fingerprint className="h-3 w-3" />
+                          Use mine
                         </button>
                       </div>
-                    ))}
+                      <Input
+                        value={manualUA}
+                        onChange={(e) => setManualUA(e.target.value)}
+                        placeholder="Auto-detected from your browser if empty"
+                        className="h-8 font-mono text-[10px] bg-background"
+                      />
+                    </div>
                   </div>
-                )}
+
+                  {/* Quick saved sessions — compact pills, click to fill */}
+                  {savedBypasses.length > 0 && (
+                    <div className="mt-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          Saved ({savedBypasses.length})
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">Click to fill</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {savedBypasses.map(({ domain, entry }) => {
+                          const isActive = currentDomain === domain
+                          return (
+                            <TooltipProvider key={domain} delayDuration={300}>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    onClick={() => {
+                                      setManualCookies(entry.cookies)
+                                      setManualUA(entry.userAgent)
+                                      toast({ title: 'Auto-filled', description: `Loaded saved session for ${domain}` })
+                                    }}
+                                    className={`group flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-medium transition-all ${
+                                      isActive
+                                        ? 'border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200'
+                                        : 'border-border/60 bg-background/60 text-foreground hover:border-amber-300 hover:bg-amber-50 dark:hover:border-amber-700 dark:hover:bg-amber-950/30'
+                                    }`}
+                                  >
+                                    <Globe className="h-2.5 w-2.5 text-amber-500" />
+                                    {domain}
+                                    <span
+                                      role="button"
+                                      tabIndex={0}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        deleteBypassCookies(domain)
+                                        setSavedBypasses(getAllSavedBypasses())
+                                        toast({ title: `Deleted ${domain}` })
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                          e.stopPropagation()
+                                          deleteBypassCookies(domain)
+                                          setSavedBypasses(getAllSavedBypasses())
+                                        }
+                                      }}
+                                      className="ml-0.5 grid h-3.5 w-3.5 place-items-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-rose-100 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-950/50"
+                                      aria-label={`Delete ${domain}`}
+                                    >
+                                      <X className="h-2.5 w-2.5" />
+                                    </span>
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent className="text-xs">
+                                  <p className="font-semibold">{domain}</p>
+                                  <p className="text-muted-foreground">
+                                    Saved {new Date(entry.savedAt).toLocaleDateString()}
+                                  </p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Collapsible how-to — hidden by default, opens on demand */}
+                  <Collapsible>
+                    <CollapsibleTrigger asChild>
+                      <button className="mt-3 flex w-full items-center gap-1 text-[10px] font-medium text-amber-700/80 underline-offset-2 hover:underline dark:text-amber-400/80">
+                        <Info className="h-3 w-3" />
+                        How do I get my cookies?
+                        <ChevronDown className="ml-auto h-3 w-3" />
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-2">
+                      <ol className="space-y-1 rounded-lg bg-background/50 p-2.5 text-[10px] leading-relaxed text-muted-foreground">
+                        <li className="flex gap-1.5">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">1.</span>
+                          <span>Open the manga URL in your browser</span>
+                        </li>
+                        <li className="flex gap-1.5">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">2.</span>
+                          <span>Solve the Cloudflare challenge if prompted</span>
+                        </li>
+                        <li className="flex gap-1.5">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">3.</span>
+                          <span>
+                            Open DevTools → <code className="rounded bg-muted px-1 font-mono text-[9px]">Application</code> →{' '}
+                            <code className="rounded bg-muted px-1 font-mono text-[9px]">Cookies</code> → copy all
+                          </span>
+                        </li>
+                        <li className="flex gap-1.5">
+                          <span className="font-bold text-amber-600 dark:text-amber-400">4.</span>
+                          <span>
+                            Run <code className="rounded bg-muted px-1 font-mono text-[9px]">navigator.userAgent</code> in
+                            console (or click "Use mine")
+                          </span>
+                        </li>
+                      </ol>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </div>
               </CollapsibleContent>
             </Collapsible>
 
