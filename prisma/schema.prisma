@@ -49,3 +49,81 @@ model Download {
   @@index([mangaId])
   @@index([createdAt])
 }
+
+// ───────────────────────────────────────────────────────────────────────────
+// Admin / Site configuration models
+// ───────────────────────────────────────────────────────────────────────────
+
+// Generic key/value store for any site-wide setting (site name, logo URL,
+// header HTML, footer text, primary color, announcement banner, etc.).
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// An ad network / provider (AdSense, Adsterra, PropellerAds, Media.net, custom…)
+model AdProvider {
+  id         String   @id @default(cuid())
+  name       String
+  type       String   @default("custom") // adsense | adsterra | propellerads | medianet | custom
+  scriptUrl  String?  // optional <script src=...> URL
+  headScript String?  // optional inline script to inject into <head>
+  clientId   String?  // publisher / client id (used for adsense etc.)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ads        Ad[]
+}
+
+// A single ad unit placed somewhere on the public site.
+model Ad {
+  id          String   @id @default(cuid())
+  name        String
+  providerId  String?
+  provider    AdProvider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  placement   String   @default("home-top") // header | footer | sidebar | home-top | home-bottom | inline | popup
+  position    Int      @default(0) // sort order within the same placement
+  content     String   // HTML/JS body of the ad unit
+  isActive    Boolean  @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([placement, isActive])
+}
+
+// A configured manga extension repo (browseable in the public site's repo browser).
+model RepoConfig {
+  id        String   @id @default(cuid())
+  name      String
+  indexUrl  String
+  language  String   @default("all")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A language that should appear in the public site's language picker.
+model LanguageConfig {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  flag      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Admin user (simple cookie-based auth, bcrypt-hashed password).
+model AdminUser {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String   // bcrypt hash
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

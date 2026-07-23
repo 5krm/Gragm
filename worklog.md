@@ -1941,3 +1941,95 @@ Stage Summary:
 - Backend: new /api/manga/unified-search endpoint with parallel multi-site search + MangaDex integration
 - Frontend: ParseCard, ChapterSelector, Hero all redesigned; session store extended with searchLang
 - Artifacts: qa-new-home.png, qa-search-results.png, qa-chapters-loaded.png, qa-english-search.png, qa-mobile.png
+
+---
+Task ID: admin-panel
+Agent: main
+Task: Create a comprehensive /admin panel to manage everything on the project — ads, ad providers, repos, languages, footer, header, site name, icon, logo, custom scripts, announcement banner, downloads, and site settings.
+
+Work Log:
+- Extended Prisma schema with 5 new models: Setting (key/value), AdProvider, Ad, RepoConfig, LanguageConfig, AdminUser (bcrypt-hashed via Node scrypt). Ran `bun run db:push` successfully.
+- Created `src/lib/admin/` package:
+  - `types.ts` — shared contracts (SETTING_KEYS, DEFAULT_SETTINGS, PublicSiteConfig, AdminStats, row types)
+  - `settings.ts` — server-only in-memory settings cache with 30s TTL + write-invalidate
+  - `auth.ts` — scrypt password hashing, HMAC-signed httpOnly session cookie, `ensureDefaultAdmin()` (auto-creates admin/admin on first login), `getCurrentAdmin()`, `requireAdmin()`
+  - `client.ts` — `useAdmin()` hook (login/logout/refresh) + `adminFetch()` wrapper
+  - `use-site-config.ts` — Zustand store for public site config (5-min TTL refetch)
+- Created 14 admin API routes under `/api/admin/*` (all auth-gated except login):
+  - `login`, `logout`, `me`, `password` (change password)
+  - `settings` (GET/PUT/POST reset)
+  - `ads` + `ads/[id]` (GET/POST/PUT/DELETE with provider join)
+  - `ad-providers` + `ad-providers/[id]`
+  - `repos` + `repos/[id]`
+  - `languages` + `languages/[id]`
+  - `stats` (dashboard aggregates: downloads, pages, size, ads, providers, repos, languages, recent downloads)
+  - `downloads` (admin list + single/all delete)
+- Created public `/api/site-config` endpoint (no auth) returning site name/logo/icon/favicon, header/footer HTML, copyright, announcement, hero title/subtitle, custom head/body scripts, default language, maintenance mode, active ad providers, ads grouped by placement, active languages, active repos (falls back to built-in REPOS).
+- Created `src/components/admin/admin-shell.tsx` — client shell with:
+  - Login screen (pre-filled admin/admin, change-password dialog)
+  - Sidebar nav (Dashboard, Site Settings, Ads, Ad Providers, Repos, Languages, Downloads)
+  - Sticky top bar with username + "View site" link
+  - Mobile-responsive (hamburger menu, slide-in sidebar, overlay)
+  - Sign-out + change-password actions
+- Created 7 admin pages under `/app/admin/`:
+  - `page.tsx` — Dashboard with 8 stat cards, recent downloads list, quick-action grid
+  - `settings/page.tsx` — 4-tab editor (Branding, Header & Footer, Hero & Banner, Advanced) covering site name, tagline, logo, icon, favicon, header HTML, footer HTML, copyright, hero title/subtitle/active toggle, announcement + active toggle, default language, maintenance mode, custom head/body scripts. Save + reset-to-defaults.
+  - `ads/page.tsx` — CRUD list with create/edit dialog (name, placement dropdown, provider dropdown, position, active toggle, content textarea, start/end scheduling, impression/click stats). Per-ad toggle/edit/delete.
+  - `ad-providers/page.tsx` — CRUD for ad networks (AdSense, Adsterra, PropellerAds, Media.net, Custom) with name, type, client ID, script URL, inline head script, active toggle.
+  - `repos/page.tsx` — CRUD for manga extension repos (name, index URL, language, active).
+  - `languages/page.tsx` — CRUD table for languages (code, flag emoji, name, active).
+  - `downloads/page.tsx` — Searchable/filterable table of all downloads with cover thumbnails, format/status badges, file download link, source link, single/all delete.
+- Created `src/components/site/` package for public-site integration:
+  - `site-script-injector.tsx` — injects ad-provider `<script src>` tags, inline head scripts, body scripts, and dynamic favicon into the live DOM (idempotent via ref Set)
+  - `ad-slot.tsx` — renders all active ads for a placement; re-creates `<script>` nodes so ad-network SDKs execute (supports AdSense/Adsterra/PropellerAds/custom HTML)
+  - `announcement-banner.tsx` — dismissible amber banner with localStorage persistence per-announcement
+  - `custom-header-html.tsx` — renders admin-configured HTML below the navbar
+- Wired public site to consume admin config:
+  - `providers.tsx` — boots site config store + mounts SiteScriptInjector globally
+  - `header.tsx` — site name, tagline, logo image, icon image from config (falls back to BookOpenCheck icon)
+  - `footer.tsx` — site name, copyright text, custom footer HTML, footer AdSlot
+  - `hero.tsx` — hero title/subtitle/visibility from config
+  - `page.tsx` — AnnouncementBanner above header, CustomHeaderHtml + home-top AdSlot below header, inline + home-bottom AdSlots in main content
+- Fixed React 19 ESLint rule `react-hooks/set-state-in-effect` in all 7 admin pages + client.ts by replacing synchronous `setLoading(true)` in `load()` callbacks with async-IIFE-in-effect pattern (matches existing `hero.tsx`/`footer.tsx` convention).
+- Ran `bun run lint` — 0 errors, 0 warnings.
+- QA with agent-browser (authenticated session):
+  - Login flow works (admin/admin → dashboard)
+  - All 7 admin pages render correctly
+  - Created a test ad "Test home banner" (home-top placement) → verified it renders on the public site via `document.querySelector('[data-mg-ad-slot="home-top"]').innerHTML`
+  - Changed site name to "MangaHub Pro" in admin → verified `/api/site-config` returns new name → verified `<h1>` on public site shows "MangaHub Pro"
+  - Reverted site name + deleted test ad to leave clean state
+  - Tested mobile viewport (iPhone 14) — hamburger menu + slide-in sidebar work
+  - All admin routes return 200 (or 308 for /admin/ trailing slash redirect)
+  - No console errors, no hydration errors in dev.log
+
+Stage Summary:
+- **Full admin panel at `/admin`** with cookie-based auth (default admin/admin, changeable via in-panel "Change password" dialog). Sidebar navigation, responsive (mobile hamburger menu).
+- **Site Settings page** (4 tabs): manage site name, tagline, logo URL, icon URL, favicon URL, custom header HTML, custom footer HTML, footer copyright, hero title/subtitle/active toggle, announcement banner text + active toggle, default language, maintenance mode, custom `<head>` script, custom `<body>` script. Save + reset-to-defaults.
+- **Ads page**: full CRUD for ad units with 7 placements (header, footer, sidebar, home-top, home-bottom, inline, popup), provider linking, position sorting, start/end scheduling, impression/click counters, active toggle, create/edit dialog with live HTML preview.
+- **Ad Providers page**: CRUD for ad networks (AdSense, Adsterra, PropellerAds, Media.net, Custom) with script URL, inline head script, client ID, active toggle.
+- **Repos page**: CRUD for manga extension repos (name, index URL, language, active). Falls back to built-in REPOS when empty.
+- **Languages page**: CRUD table for languages shown in the public picker (code, flag emoji, name, active).
+- **Downloads page**: searchable/filterable (All/Completed/Failed) table of all downloads with cover thumbnails, format/status badges, per-row download + source + delete, bulk delete all.
+- **Public site integration**: Header reads site name/logo/icon from config; Footer reads site name/copyright/custom HTML + renders footer AdSlot; Hero reads title/subtitle/active from config; AnnouncementBanner at top of every page (dismissible); AdSlot components at home-top/inline/home-bottom/footer placements render admin-managed ads (with script execution support for ad networks); SiteScriptInjector injects ad-provider scripts + custom head/body scripts + dynamic favicon into the live DOM.
+- **Database**: 5 new models (Setting, AdProvider, Ad, RepoConfig, LanguageConfig, AdminUser) pushed to SQLite. Settings cached in-memory (30s TTL, write-invalidated) for sub-millisecond reads.
+- **Security**: httpOnly + sameSite=lax session cookie, HMAC-signed token, scrypt password hashing, all admin API routes auth-gated, settings key whitelist on write.
+
+## Project status description / assessment
+
+**MangaGrabber** now has a complete admin panel at `/admin` that lets the site owner manage every aspect of the public site without touching code. The admin panel is auth-gated (default admin/admin, changeable) and covers: site branding (name/logo/icon/favicon), header & footer HTML, hero section, announcement banner, custom head/body scripts (analytics, chat widgets), ad units with 7 placements, ad providers (AdSense/Adsterra/etc.), manga repos, languages, and a full downloads manager. All admin changes propagate to the public site in real time via the `/api/site-config` endpoint + in-memory settings cache.
+
+### Current state: WORKING end-to-end (Admin panel complete)
+- Next.js dev server running on port 3000.
+- Downloader socket.io service running on port 3003.
+- Admin panel at `/admin` fully functional (login, 7 CRUD pages, change password).
+- Public site reads all branding/ads/announcement config from admin.
+- Lint: 0 errors, 0 warnings.
+- Verified with agent-browser: login, page navigation, ad creation → public-site rendering, site-name change → public-site update, mobile responsiveness.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Maintenance mode not yet enforced**: The `maintenanceMode` setting is stored and editable, but the public site doesn't yet gate on it. A future enhancement should show a maintenance screen when enabled (admin panel remains accessible).
+2. **Default language not yet wired**: The `defaultLanguage` setting is stored but the public site's language picker doesn't read it yet. Wire `useSiteConfig().config.defaultLanguage` into the session store's initial language.
+3. **Admin-managed languages/repos not yet consumed by public picker**: The public site's language picker and repo browser still use hardcoded lists. They should read from `/api/site-config`'s `languages` and `repos` arrays when non-empty.
+4. **Ad impression/click counters**: The `impressions` and `clicks` columns exist and are displayed in the admin, but nothing increments them yet. A future enhancement could add a tracking endpoint (`POST /api/ads/[id]/impression`, `POST /api/ads/[id]/click`) called when ads render/are clicked.
+5. **Admin user management**: Only a single admin user is supported (auto-created on first login). Multi-user admin with roles could be added later.
+6. **Scheduled cron task**: A recurring `webDevReview` cron job should be created to run QA + continue development every 15 minutes.

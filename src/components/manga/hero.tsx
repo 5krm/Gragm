@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Search, Languages, ListChecks, Download, BookOpen, FileArchive, Globe, HardDriveDownload, FileText, Timer, Zap, ShieldCheck } from 'lucide-react'
 import { formatBytes } from '@/lib/format'
+import { useSiteConfig } from '@/lib/admin/use-site-config'
 
 const STEPS = [
   {
@@ -75,6 +76,15 @@ function StatsCounter() {
 }
 
 export function Hero() {
+  const siteConfig = useSiteConfig((s) => s.config)
+  const heroTitle = siteConfig?.heroTitle || 'Search. Pick chapters. Download.'
+  const heroSubtitle =
+    siteConfig?.heroSubtitle ||
+    'No more pasting URLs or guessing which site works. Choose a language, type a title, and we\u2019ll search every healthy manga source automatically.'
+  const heroActive = siteConfig?.heroActive !== false
+
+  if (!heroActive) return null
+
   return (
     <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -87,11 +97,10 @@ export function Hero() {
       </div>
 
       <h2 className="mt-2 text-lg font-bold tracking-tight text-foreground sm:text-xl">
-        Search. Pick chapters. Download.
+        {heroTitle}
       </h2>
       <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-        No more pasting URLs or guessing which site works. Choose a language, type a title,
-        and we&apos;ll search every healthy manga source automatically.
+        {heroSubtitle}
       </p>
 
       <StatsCounter />

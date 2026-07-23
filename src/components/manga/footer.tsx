@@ -13,6 +13,8 @@ import {
 } from 'lucide-react'
 import { formatBytes } from '@/lib/format'
 import { KeyboardShortcutsDialog } from '@/components/manga/keyboard-shortcuts-dialog'
+import { useSiteConfig } from '@/lib/admin/use-site-config'
+import { AdSlot } from '@/components/site/ad-slot'
 
 interface FooterStats {
   totalDownloads: number
@@ -81,6 +83,10 @@ function StatsRow() {
 
 export function Footer() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const siteConfig = useSiteConfig((s) => s.config)
+  const siteName = siteConfig?.siteName || 'MangaGrabber'
+  const copyright = siteConfig?.footerCopyright || ''
+  const footerHtml = siteConfig?.footerHtml || ''
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -89,6 +95,7 @@ export function Footer() {
   return (
     <>
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <AdSlot placement="footer" />
       <footer className="mt-auto border-t border-border bg-card">
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
           {/* Top row: brand + stats */}
@@ -97,7 +104,7 @@ export function Footer() {
               <FooterLogo />
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">
-                  MangaGrabber
+                  {siteName}
                 </span>
                 <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                   v2.0
@@ -154,9 +161,17 @@ export function Footer() {
             </div>
           </div>
 
+          {/* Custom admin footer HTML */}
+          {footerHtml && (
+            <div
+              className="admin-footer-html"
+              dangerouslySetInnerHTML={{ __html: footerHtml }}
+            />
+          )}
+
           {/* Copyright line */}
           <p className="mt-3 text-center text-[10px] text-muted-foreground/70 sm:text-left">
-            Personal use only — respect each site&apos;s Terms of Service. Built with Next.js · TypeScript · Tailwind CSS.
+            {copyright || 'Personal use only — respect each site\u2019s Terms of Service. Built with Next.js · TypeScript · Tailwind CSS.'}
           </p>
         </div>
       </footer>

@@ -4,6 +4,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from 'next-themes'
 import { useState } from 'react'
 import { MotionConfig } from 'framer-motion'
+import { useSiteConfigBoot } from '@/lib/admin/use-site-config'
+import { SiteScriptInjector } from '@/components/site/site-script-injector'
+
+/** Triggers the initial /api/site-config fetch on app mount. */
+function SiteConfigBoot() {
+  useSiteConfigBoot()
+  return null
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -22,7 +30,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       {/* reducedMotion="user" disables transforms for users with prefers-reduced-motion */}
       <MotionConfig reducedMotion="user">
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        <QueryClientProvider client={client}>
+          <SiteConfigBoot />
+          <SiteScriptInjector />
+          {children}
+        </QueryClientProvider>
       </MotionConfig>
     </ThemeProvider>
   )

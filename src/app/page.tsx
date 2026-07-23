@@ -13,6 +13,9 @@ import { Footer } from '@/components/manga/footer'
 import { GlobalProgressOverlay } from '@/components/manga/global-progress-overlay'
 import { DownloadToastWatcher } from '@/components/manga/download-toast-watcher'
 import { MobileBottomNav, useMobileTab } from '@/components/manga/mobile-bottom-nav'
+import { AnnouncementBanner } from '@/components/site/announcement-banner'
+import { AdSlot } from '@/components/site/ad-slot'
+import { CustomHeaderHtml } from '@/components/site/custom-header-html'
 import { useSession } from '@/lib/session'
 import { useDownloadStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
@@ -107,7 +110,10 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
+      <AnnouncementBanner />
       <Header />
+      <CustomHeaderHtml />
+      <AdSlot placement="home-top" />
 
       <main
         className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-6"
@@ -135,6 +141,9 @@ export default function HomePage() {
             <DownloadsPanel />
           </div>
         </div>
+
+        <AdSlot placement="inline" className="mt-4" />
+        <AdSlot placement="home-bottom" className="mt-4" />
       </main>
 
       <Footer />

@@ -23,6 +23,7 @@ import { CookieJarPanel } from '@/components/manga/cookie-jar-panel'
 import { useToast } from '@/hooks/use-toast'
 import { useSession } from '@/lib/session'
 import { getAllSavedBypasses } from '@/lib/cookieJar'
+import { useSiteConfig } from '@/lib/admin/use-site-config'
 
 // Lazy-load the repo browser dialog (it pulls in react-query + ~12KB of UI)
 const RepoBrowserDialog = dynamic(
@@ -60,6 +61,11 @@ export function Header() {
   const [repoOpen, setRepoOpen] = useState(false)
   const cookieCount = useCookieCount()
   const { toast } = useToast()
+  const siteConfig = useSiteConfig((s) => s.config)
+  const siteName = siteConfig?.siteName || 'MangaGrabber'
+  const siteTagline = siteConfig?.siteTagline || 'Hybrid Downloader · PDF · CBZ · ZIP'
+  const logoUrl = siteConfig?.logoUrl
+  const iconUrl = siteConfig?.iconUrl
 
   useEffect(() => {
     connect()
@@ -74,18 +80,26 @@ export function Header() {
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-2.5">
-          <div className="relative grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
-            <BookOpenCheck className="h-5 w-5" />
+          <div className="relative grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground overflow-hidden">
+            {iconUrl ? (
+              <img src={iconUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <BookOpenCheck className="h-5 w-5" />
+            )}
             {isDownloading && (
               <span className="absolute -bottom-0.5 -left-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-background" />
             )}
           </div>
           <div className="leading-tight">
             <h1 className="text-sm font-bold tracking-tight text-foreground">
-              MangaGrabber
+              {logoUrl ? (
+                <img src={logoUrl} alt={siteName} className="h-5 w-auto" />
+              ) : (
+                siteName
+              )}
             </h1>
             <p className="hidden text-[10px] text-muted-foreground sm:block">
-              Hybrid Downloader · PDF · CBZ · ZIP
+              {siteTagline}
             </p>
           </div>
         </div>
