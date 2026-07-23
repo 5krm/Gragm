@@ -160,8 +160,8 @@ export function ParseCard() {
     window.addEventListener('focus', refresh)
     // Refresh on storage events from other tabs
     window.addEventListener('storage', refresh)
-    // Poll every 2s so changes from the Cookie Jar modal propagate without a reload
-    const id = setInterval(refresh, 2000)
+    // Poll every 15s — cheap localStorage scan
+    const id = setInterval(refresh, 15000)
     return () => {
       window.removeEventListener('focus', refresh)
       window.removeEventListener('storage', refresh)
@@ -301,15 +301,15 @@ export function ParseCard() {
   const isBlocked = errorPayload?.kind === 'blocked'
 
   return (
-    <div className="gradient-border-thin gradient-border relative flex flex-col rounded-2xl border border-border/50 bg-card shadow-sm overflow-hidden">
+    <div className="flex flex-col rounded-xl border border-border bg-card overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border/40 p-4 bg-gradient-to-r from-rose-50/30 via-pink-50/20 to-violet-50/10 dark:from-rose-950/10 dark:via-pink-950/5 dark:to-violet-950/5">
+      <div className="flex items-center justify-between border-b border-border p-4">
         <div className="flex items-center gap-2">
-          <div className="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
-            <Link2 className="h-4 w-4" />
+          <div className="grid h-8 w-8 place-items-center rounded-lg bg-muted">
+            <Link2 className="h-4 w-4 text-foreground" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">Manga URL</h3>
+            <h3 className="text-sm font-semibold text-foreground">Manga URL</h3>
             <p className="text-[11px] text-muted-foreground">Parse a series page or search MangaDex</p>
           </div>
         </div>
@@ -319,13 +319,8 @@ export function ParseCard() {
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <div className="flex items-center gap-1 rounded-full bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-200/50 dark:ring-emerald-800/40">
-                    <motion.span
-                      aria-hidden
-                      animate={{ scale: [1, 1.4, 1], opacity: [1, 0.5, 1] }}
-                      transition={{ duration: 2, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.3 }}
-                      className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"
-                    />
+                  <div className="flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                     <KeyRound className="h-2.5 w-2.5" />
                     Saved
                   </div>
@@ -338,56 +333,46 @@ export function ParseCard() {
             </TooltipProvider>
           )}
 
-          {/* Demo button with shimmer */}
-          <MotionButton
+          {/* Demo button */}
+          <Button
             size="sm"
             variant="outline"
-            className="shimmer-bg relative h-8 gap-1 text-xs border-amber-200 bg-amber-50/50 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/30 overflow-hidden"
+            className="h-8 gap-1 text-xs"
             onClick={handleDemo}
-            whileHover={buttonHover.whileHover}
-            whileTap={buttonHover.whileTap}
           >
             <FlaskConical className="h-3.5 w-3.5" /> Demo
-          </MotionButton>
+          </Button>
         </div>
       </div>
 
-      {/* Mode toggle: URL vs Search — with animated underline */}
-      <div className="flex border-b border-border/30 bg-muted/20 relative">
+      {/* Mode toggle: URL vs Search */}
+      <div className="flex border-b border-border bg-muted/30">
         <button
           onClick={() => setSearchMode('url')}
-          className={`relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-all duration-200 ${
+          className={`relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium transition-colors ${
             searchMode === 'url'
-              ? 'text-rose-700 dark:text-rose-400'
+              ? 'text-foreground'
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          <Link2 className="h-3.5 w-3.5 transition-transform duration-200 ${searchMode === 'url' ? 'scale-110' : ''}" />
+          <Link2 className="h-3.5 w-3.5" />
           Paste URL
           {searchMode === 'url' && (
-            <motion.div
-              layoutId="mode-indicator"
-              className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-400 dark:to-pink-400 rounded-full"
-              transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-            />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground" />
           )}
         </button>
         <button
           onClick={() => setSearchMode('search')}
-          className={`relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold transition-all duration-200 ${
+          className={`relative flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium transition-colors ${
             searchMode === 'search'
-              ? 'text-rose-700 dark:text-rose-400'
+              ? 'text-foreground'
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
           <Search className="h-3.5 w-3.5" />
           Search MangaDex
           {searchMode === 'search' && (
-            <motion.div
-              layoutId="mode-indicator"
-              className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-rose-500 to-pink-500 dark:from-rose-400 dark:to-pink-400 rounded-full"
-              transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-            />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-foreground" />
           )}
         </button>
       </div>
@@ -395,41 +380,30 @@ export function ParseCard() {
       {/* URL input mode */}
       <AnimatePresence mode="wait">
         {searchMode === 'url' && (
-          <motion.div
-            key="url-mode"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
-            transition={{ duration: 0.3, ease: EASE_OUT }}
+          <div
             className="p-4 space-y-3"
           >
-            {/* URL input with animated border */}
-            <div className="gradient-border-thin gradient-border relative rounded-xl border border-border/40 bg-gradient-to-r from-rose-50/20 via-background to-pink-50/10 dark:from-rose-950/5 dark:via-card dark:to-pink-950/5 p-1">
-              <div className="relative">
-                <Globe className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground/50" />
-                <Input
-                  data-action="url-input"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://your-manga-site.com/series/title"
-                  className="h-10 pl-10 text-sm bg-background/80 dark:bg-background/60 focus-visible:bg-background transition-colors border-0 shadow-none"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && url.trim()) handleParse()
-                  }}
-                />
-              </div>
+            {/* URL input */}
+            <div className="relative">
+              <Globe className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                data-action="url-input"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://your-manga-site.com/series/title"
+                className="h-10 pl-10 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && url.trim()) handleParse()
+                }}
+              />
             </div>
 
-            {/* Parse button with live indicator */}
-            <MotionButton
+            {/* Parse button */}
+            <Button
               data-action="parse"
-              className={`relative w-full h-10 gap-2 bg-gradient-to-r from-rose-600 to-pink-600 dark:from-rose-500 dark:to-pink-500 text-white hover:from-rose-700 hover:to-pink-700 dark:hover:from-rose-600 dark:hover:to-pink-600 shadow-md shadow-rose-500/20 dark:shadow-rose-500/10 text-sm font-semibold overflow-hidden ${
-                url.trim() && !parsing ? 'live-dot-rose' : ''
-              }`}
+              className="w-full h-10 gap-2 text-sm font-medium"
               disabled={!url.trim() || parsing}
               onClick={handleParse}
-              whileHover={buttonHover.whileHover}
-              whileTap={buttonHover.whileTap}
             >
               {parsing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -437,16 +411,7 @@ export function ParseCard() {
                 <Search className="h-4 w-4" />
               )}
               {parsing ? 'Parsing…' : 'Parse'}
-              {/* Pulsing dot when ready to parse */}
-              {url.trim() && !parsing && (
-                <motion.span
-                  aria-hidden
-                  animate={{ scale: [1, 1.3, 1], opacity: [1, 0.6, 1] }}
-                  transition={{ duration: 1.6, ease: 'easeInOut', repeat: Infinity, repeatDelay: 0.2 }}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 h-2 w-2 rounded-full bg-white/80"
-                />
-              )}
-            </MotionButton>
+            </Button>
 
             {/* Quick-try suggestions */}
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -749,65 +714,52 @@ export function ParseCard() {
                 </motion.div>
               )}
             </AnimatePresence>
-          </motion.div>
+          </div>
         )}
 
         {/* Search mode */}
         {searchMode === 'search' && (
-          <motion.div
-            key="search-mode"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3, ease: EASE_OUT }}
+          <div
             className="p-4 space-y-3"
           >
-            <div className="gradient-border-thin gradient-border relative rounded-xl border border-border/40 bg-gradient-to-r from-violet-50/20 via-background to-pink-50/10 dark:from-violet-950/5 dark:via-card dark:to-pink-950/5 p-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground/50" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search manga by title…"
-                  className="h-10 pl-10 text-sm bg-background/80 dark:bg-background/60 focus-visible:bg-background transition-colors border-0 shadow-none"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && searchQuery.trim()) handleSearch()
-                  }}
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => { setSearchQuery(''); setSearchResults([]); setSearchError(null) }}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 grid place-items-center rounded-full bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search manga by title…"
+                className="h-10 pl-10 text-sm"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) handleSearch()
+                }}
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => { setSearchQuery(''); setSearchResults([]); setSearchError(null) }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 grid place-items-center rounded-full bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
 
-            <MotionButton
-              className="w-full h-10 gap-2 bg-gradient-to-r from-violet-600 to-pink-600 dark:from-violet-500 dark:to-pink-500 text-white hover:from-violet-700 hover:to-pink-700 dark:hover:from-violet-600 dark:hover:to-pink-600 shadow-md shadow-violet-500/20 dark:shadow-violet-500/10 text-sm font-semibold"
+            <Button
+              className="w-full h-10 gap-2 text-sm font-medium"
               disabled={!searchQuery.trim() || searching}
               onClick={handleSearch}
-              whileHover={buttonHover.whileHover}
-              whileTap={buttonHover.whileTap}
             >
               {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               {searching ? 'Searching…' : 'Search MangaDex'}
-            </MotionButton>
+            </Button>
 
             {/* Search error */}
             {searchError && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="rounded-lg bg-gradient-to-r from-rose-50/50 to-rose-50/30 dark:from-rose-950/20 dark:to-rose-950/10 p-3 border border-rose-200/40 dark:border-rose-800/30"
-              >
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-800 dark:bg-rose-950/20">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
                   <span className="text-xs text-rose-700 dark:text-rose-300">{searchError}</span>
                 </div>
-              </motion.div>
+              </div>
             )}
 
             {/* Search results — enhanced with hover lift, better cover, staggered tags */}
@@ -918,54 +870,52 @@ export function ParseCard() {
                 })}
               </motion.div>
             )}
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
 
-      {/* Settings tabs with enhanced visual hierarchy */}
-      <div className="border-t border-border/40">
+      {/* Settings tabs */}
+      <div className="border-t border-border">
         <Tabs value={settingsTab} onValueChange={setSettingsTab}>
-          <TabsList className="h-9 w-full justify-start rounded-none border-b border-border/30 bg-gradient-to-r from-muted/30 to-muted/20 px-2">
-            <TabsTrigger value="quality" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400 data-[state=active]:shadow-sm">
+          <TabsList className="h-9 w-full justify-start rounded-none border-b border-border bg-muted/30 px-2">
+            <TabsTrigger value="quality" className="h-7 text-[11px]">
               Quality
             </TabsTrigger>
-            <TabsTrigger value="concurrency" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400 data-[state=active]:shadow-sm">
+            <TabsTrigger value="concurrency" className="h-7 text-[11px]">
               Speed
             </TabsTrigger>
-            <TabsTrigger value="format" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400 data-[state=active]:shadow-sm">
+            <TabsTrigger value="format" className="h-7 text-[11px]">
               Format
             </TabsTrigger>
-            <TabsTrigger value="metadata" className="h-7 text-[11px] data-[state=active]:bg-card data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400 data-[state=active]:shadow-sm">
+            <TabsTrigger value="metadata" className="h-7 text-[11px]">
               Metadata
             </TabsTrigger>
           </TabsList>
 
-          {/* Quality tab — with gradient bg + visual quality indicator */}
-          <TabsContent value="quality" className="p-3 pt-2 space-y-3 bg-gradient-to-r from-rose-50/10 to-pink-50/5 dark:from-rose-950/5 dark:to-pink-950/3">
-            {/* Visual quality indicator */}
+          {/* Quality tab */}
+          <TabsContent value="quality" className="p-3 pt-3 space-y-3">
+            {/* Quality indicator */}
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Image Quality</span>
-              <div className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold border ${qualityColor(settings.quality)}`}>
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Image Quality</span>
+              <div className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium border ${qualityColor(settings.quality)}`}>
                 <Eye className="h-2.5 w-2.5" />
                 {qualityLabel(settings.quality)} · q{settings.quality}
               </div>
             </div>
             <div className="flex items-center gap-2">
               {PRESETS.map((p) => (
-                <motion.button
+                <button
                   key={p.label}
                   onClick={() => setSettings({ quality: p.value })}
-                  whileHover={{ y: -1, transition: { duration: 0.12 } }}
-                  whileTap={{ scale: 0.97, transition: { duration: 0.08 } }}
-                  className={`flex-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-all ${
+                  className={`flex-1 rounded-md px-2 py-2 text-[11px] font-medium transition-colors ${
                     settings.quality === p.value
-                      ? `bg-gradient-to-r ${p.color} text-white shadow-sm shadow-rose-500/20`
+                      ? 'bg-primary text-primary-foreground'
                       : 'bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
                 >
                   <div>{p.label}</div>
                   <div className="text-[9px] opacity-70">{p.hint}</div>
-                </motion.button>
+                </button>
               ))}
             </div>
             <div className="flex items-center gap-3">

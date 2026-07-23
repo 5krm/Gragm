@@ -1148,7 +1148,7 @@ function useElapsed(startedAt: number | null, running: boolean) {
   const [, force] = useState(0)
   useEffect(() => {
     if (!running) return
-    const id = setInterval(() => force((n) => n + 1), 500)
+    const id = setInterval(() => force((n) => n + 1), 1000)
     return () => clearInterval(id)
   }, [running])
   return useMemo(() => {

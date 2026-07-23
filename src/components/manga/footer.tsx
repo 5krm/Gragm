@@ -84,7 +84,7 @@ function DynamicStatsBar() {
       }
     }
     load()
-    const id = setInterval(load, 10000)
+    const id = setInterval(load, 30000)
     return () => clearInterval(id)
   }, [])
 

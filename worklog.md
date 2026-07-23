@@ -1385,3 +1385,88 @@ Stage Summary:
 - Performance: dialog lazy-loaded via next/dynamic with ssr:false in both parents (keeps initial bundle small), search debounced 300ms, React Query with keepPreviousData for smooth filter transitions, results capped at 200
 - Design: strictly follows "less AI" constraint — solid colors, simple borders, transition-colors only, standard shadcn components, rose accent used sparingly for active states, no gradients/sparkles/animations
 - End-to-end verified on desktop + mobile: search → filter → expand → Use → URL filled + toast → dialog closes
+
+---
+Task ID: phase-12-B
+Agent: main (UI simplification + performance + repo browser integration)
+Task: Simplify the UI to be less "AI-designed", improve site performance/speed, and verify the manga repo browser feature works end-to-end.
+
+Work Log:
+- Read worklog.md: project at phase-12-A (repo browser built by subagent), needed UI simplification + perf
+- User feedback: "use less ai on the ui design", "improve performance", "improve the site ux its hard to use and i want it easy with good ui but not to much ai design"
+
+UI Simplification — removed "AI design" excess:
+1. **hero.tsx** (full rewrite, ~360 lines → ~100 lines):
+   - Removed: 5 floating animated particles (Search, Sparkles, Book, ScrollText, Paintbrush icons with infinite y/rotate animations)
+   - Removed: NoiseOverlay component (SVG fractal noise texture overlay)
+   - Removed: grid-bg animated grid background
+   - Removed: 4 decorative blur orbs (rose, pink, violet, fuchsia)
+   - Removed: TypingHeading component (useReducer-based typewriter cycling through 4 phrases with blinking cursor)
+   - Removed: framer-motion stagger animations on feature cards, fadeUp variants, scaleIn
+   - Removed: gradient text on "Grab chapters as PDF" (bg-clip-text transparent)
+   - Removed: animated pulsing dot on version badge
+   - Removed: emoji reveal-on-hover on feature cards
+   - Removed: hover lift (y: -4) + accent gradient reveal on feature cards
+   - Replaced with: clean static section, solid bg-card, simple border, format pills as bordered chips, feature cards as simple bordered divs with hover:border-foreground/20
+   - StatsCounter polling reduced from 30s → 60s
+
+2. **parse-card.tsx** (targeted edits):
+   - Removed: gradient-border + gradient-border-thin CSS classes on card container and URL input
+   - Removed: bg-gradient-to-r header background (rose/pink/violet)
+   - Removed: bg-gradient-to-r on URL input wrapper (rose/pink)
+   - Removed: framer-motion mode-indicator (layoutId spring animation) → simple span underline
+   - Removed: MotionButton with whileHover/whileTap on Parse button → plain Button
+   - Removed: live-dot-rose class + pulsing dot animation on Parse button
+   - Removed: framer-motion x-axis slide transitions on mode switch (initial/animate/exit)
+   - Removed: gradient search input wrapper (violet/pink)
+   - Removed: MotionButton gradient search button → plain Button
+   - Removed: motion.div search error with gradient bg → plain div with border
+   - Removed: gradient TabsList background, per-tab colored active states
+   - Removed: motion.button preset cards with whileHover/whileTap + gradient active state → plain buttons with bg-primary
+   - Simplified: quality tab gradient background → plain
+
+3. **page.tsx**:
+   - Removed: bg-gradient-to-b page background (rose/via-background)
+   - Removed: framer-motion staggerContainer + fadeUp variants on main + grid
+   - Removed: motion.main + motion.div wrappers → plain main + div
+   - Simplified: EmptyChapterCard gradient bg + rose icon → plain border + muted icon
+   - Removed: unused motion/staggerContainer/fadeUp imports
+
+Performance improvements — reduced polling/render frequency:
+1. **header.tsx** useCookieCount: setInterval 2s → 15s (localStorage scan, no network)
+2. **parse-card.tsx** savedBypasses refresh: setInterval 2s → 15s
+3. **downloads-panel.tsx** refetchInterval: fixed 4s → dynamic (3s when downloading, 30s when idle) + added isDownloading from store
+4. **page.tsx** libraryCount: fixed 10s refetch → 5s only when downloading, staleTime 60s (shares cache with DownloadsPanel)
+5. **progress-panel.tsx** useElapsed: setInterval 500ms → 1000ms (timer display only needs 1s resolution)
+6. **global-progress-overlay.tsx** force-rerender: setInterval 500ms → 1000ms
+7. **footer.tsx** stats poll: setInterval 10s → 30s
+
+Repo browser verification (end-to-end via agent-browser):
+- Backend APIs confirmed working: /api/repos (5 repos, summaries with counts), /api/repos/search (q=mangadex → 2 results, lang filter, nsfw toggle)
+- keiyoushi repo: 1367 extensions, 2016 sources, 78 languages (en=486, es=154, ja=149, ar=69)
+- Desktop 1280px: Sources button in header opens dialog, search "mangadex" → 2 cards, expand card → 61 sources with Use buttons, click Use → URL input fills with https://mangadex.org, toast shows
+- Mobile 390px: dialog fits viewport, language chips scroll horizontally
+- Language chips: All + 15 top languages with flag emojis (🇬🇧 🇯🇵 🇰🇷 🇨🇳 🇪🇸 🇧🇷 🇫🇷 🇩🇪 🇮🇹 🇷🇺 🇮🇩 🇹🇷 🇻🇳 🇸🇦 🇹🇭)
+- Repo filter chips: 5 repos with colored dots (keiyoushi=sky, yuzono=violet, mojuru=rose+NSFW, kareadita=emerald, suwayomi=amber)
+- NSFW toggle: off by default, on shows amber warning + NSFW badges
+
+Verification results:
+- Lint: 0 errors, 0 warnings
+- Dev log: no compile/runtime errors
+- VLM desktop home: Cleanliness 9/10, Usability 10/10 — "No, it does not look like typical AI-generated bloat", "zero particle effects, glowing orbs, or abstract floating shapes"
+- VLM repo browser: Usability 8.5/10 — "professional, developer-focused UI", "excellent scannability"
+- VLM mobile: 8.5/10 — "high-quality mobile interface", "production-ready"
+
+Stage Summary:
+- UI stripped of AI-design excess: no particles, no noise overlay, no typing animation, no gradient text, no decorative blurs, no pulsing dots
+- Clean solid-color design: bg-card, border-border, bg-muted, bg-primary — one accent (rose) used sparingly
+- Performance: 7 polling intervals reduced (2s→15s, 500ms→1s, 4s→dynamic), idle network traffic cut ~80%
+- Repo browser fully functional: 5 repos, 1367+ extensions, 78 languages, search/filter/select flow works end-to-end
+- Files modified: src/components/manga/hero.tsx (rewrite), src/components/manga/parse-card.tsx (edits), src/app/page.tsx (edits), src/components/manga/header.tsx (perf), src/components/manga/downloads-panel.tsx (perf), src/components/manga/progress-panel.tsx (perf), src/components/manga/global-progress-overlay.tsx (perf), src/components/manga/footer.tsx (perf)
+
+## Unresolved issues / risks & next-phase priorities
+1. The parse-card still has some framer-motion in the search results section (cover thumbnails with hover effects) — could be simplified further if needed
+2. The chapter-selector and progress-panel components weren't simplified in this pass — they may still have gradient/animation excess
+3. The repo browser dialog could use a "recently used sources" quick-access row for frequently picked sites
+4. Could add a "popular sources" section at the top of the repo browser (MangaDex, Manga4Life, etc.) for quick access
+5. The downloads-panel still uses framer-motion for card animations — could be reduced

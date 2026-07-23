@@ -40,10 +40,10 @@ export function GlobalProgressOverlay() {
   const [, force] = useState(0)
   const [hidden, setHidden] = useState(false)
 
-  // Force re-render every 500ms while downloading (for elapsed time + ETA)
+  // Force re-render every 1s while downloading (for elapsed time + ETA)
   useEffect(() => {
     if (!isDownloading) return
-    const id = setInterval(() => force((n) => n + 1), 500)
+    const id = setInterval(() => force((n) => n + 1), 1000)
     return () => clearInterval(id)
   }, [isDownloading])
 

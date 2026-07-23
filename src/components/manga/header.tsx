@@ -39,8 +39,8 @@ function useCookieCount() {
     refresh()
     window.addEventListener('focus', refresh)
     window.addEventListener('storage', refresh)
-    // Re-check on a short interval so the badge updates after closing the modal
-    const id = setInterval(refresh, 2000)
+    // Re-check every 15s — cheap localStorage scan, no network
+    const id = setInterval(refresh, 15000)
     return () => {
       window.removeEventListener('focus', refresh)
       window.removeEventListener('storage', refresh)

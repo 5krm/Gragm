@@ -274,13 +274,15 @@ export function DownloadsPanel() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [batchMode, setBatchMode] = useState(false)
 
+  const isDownloading = useDownloadStore((s) => s.isDownloading)
   const { data, isLoading, refetch, isFetching } = useQuery<{ items: DownloadItem[] }>({
     queryKey: ['downloads'],
     queryFn: async () => {
       const res = await fetch('/api/downloads')
       return res.json()
     },
-    refetchInterval: 4000,
+    // Poll fast while downloading, otherwise infrequent
+    refetchInterval: isDownloading ? 3000 : 30000,
   })
 
   const clearAll = useMutation({

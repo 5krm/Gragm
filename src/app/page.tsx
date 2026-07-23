@@ -16,8 +16,6 @@ import { MobileBottomNav, useMobileTab } from '@/components/manga/mobile-bottom-
 import { useSession } from '@/lib/session'
 import { useDownloadStore } from '@/lib/store'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { staggerContainer, fadeUp } from '@/lib/motion'
 import { BookOpen, ArrowDown, Keyboard } from 'lucide-react'
 
 export default function HomePage() {
@@ -32,7 +30,8 @@ export default function HomePage() {
   const { theme, setTheme } = useTheme()
   const [mobileTab, setMobileTab] = useMobileTab()
 
-  // Library count for the bottom nav badge
+  // Library count for the bottom nav badge — shares the 'downloads' query cache
+  // with DownloadsPanel, so this just reads from cache instead of refetching.
   const { data: libData } = useQuery<{ items: Array<{ id: string }> }>({
     queryKey: ['downloads'],
     queryFn: async () => {
@@ -40,7 +39,9 @@ export default function HomePage() {
       if (!res.ok) return { items: [] }
       return res.json()
     },
-    refetchInterval: 10000,
+    // Only refetch when downloading (the DownloadsPanel drives cache invalidation otherwise)
+    refetchInterval: isDownloading ? 5000 : false,
+    staleTime: 60000,
   })
   const libraryCount = libData?.items?.length ?? 0
 
@@ -105,22 +106,17 @@ export default function HomePage() {
     `lg:block ${mobileTab === tab ? 'block' : 'hidden'}`
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-rose-50/40 via-background to-background dark:from-background dark:via-card/80 dark:to-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <Header />
 
-      <motion.main
-        variants={staggerContainer(0.1, 0.05)}
-        initial="hidden"
-        animate="visible"
+      <main
         className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 sm:px-6 sm:py-6"
       >
-        <motion.div variants={fadeUp}>
-          <Hero />
-        </motion.div>
+        <Hero />
 
         {/* Responsive 3-column layout — stacks vertically on mobile, 12-col grid on desktop.
             On mobile (< lg), only the active tab column is shown, controlled by MobileBottomNav. */}
-        <motion.div variants={fadeUp} className="mt-4 sm:mt-6 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
+        <div className="mt-4 sm:mt-6 grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           {/* Left column: URL + settings + history */}
           <div className={`space-y-4 sm:space-y-6 lg:col-span-4 ${colClass('parse')}`}>
             <ParseCard />
@@ -137,8 +133,8 @@ export default function HomePage() {
           <div className={`lg:col-span-3 ${colClass('library')}`}>
             <DownloadsPanel />
           </div>
-        </motion.div>
-      </motion.main>
+        </div>
+      </main>
 
       <Footer />
       <GlobalProgressOverlay />
@@ -158,28 +154,28 @@ export default function HomePage() {
 
 function EmptyChapterCard() {
   return (
-    <div className="gradient-border rounded-2xl border border-dashed border-border/60 bg-gradient-to-br from-rose-50/30 via-card/60 to-pink-50/20 p-10 text-center dark:from-card dark:via-card dark:to-card">
-      <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-950/50 dark:text-rose-400">
-        <BookOpen className="h-7 w-7" />
+    <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+      <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-muted">
+        <BookOpen className="h-6 w-6 text-muted-foreground" />
       </div>
-      <h3 className="text-sm font-bold text-foreground">No manga loaded yet</h3>
+      <h3 className="text-sm font-semibold text-foreground">No manga loaded yet</h3>
       <p className="mx-auto mt-1.5 max-w-sm text-xs text-muted-foreground leading-relaxed">
         Paste a manga series URL on the left and hit{' '}
-        <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 dark:bg-rose-950/50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-400">
+        <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
           Parse
         </span>{' '}
         or search{' '}
-        <span className="inline-flex items-center gap-0.5 rounded bg-violet-100 dark:bg-violet-950/50 px-1.5 py-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-400">
+        <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
           MangaDex
         </span>{' '}
         to load chapters here.
       </p>
       <div className="mt-4 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
-        <span className="flex items-center gap-1 rounded-md bg-muted/50 px-2 py-1">
+        <span className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
           <Keyboard className="h-3 w-3" />
           Keyboard shortcuts available
         </span>
-        <span className="flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/50 px-2 py-1 text-emerald-700 dark:text-emerald-400">
+        <span className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
           <ArrowDown className="h-3 w-3" />
           Ctrl+D to start download
         </span>
