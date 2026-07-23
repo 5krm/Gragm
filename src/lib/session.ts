@@ -17,6 +17,10 @@ interface SessionState {
   url: string
   setUrl: (u: string) => void
 
+  /** Active search language code: 'ar', 'en', 'all', etc. Drives unified search. */
+  searchLang: string
+  setSearchLang: (l: string) => void
+
   parsing: boolean
   bypassing: boolean
   bypassStage: string | null
@@ -42,6 +46,9 @@ interface SessionState {
 export const useSession = create<SessionState>((set, get) => ({
   url: '',
   setUrl: (u) => set({ url: u }),
+
+  searchLang: 'ar',
+  setSearchLang: (l) => set({ searchLang: l }),
 
   parsing: false,
   bypassing: false,

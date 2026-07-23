@@ -1,29 +1,29 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Zap, ShieldCheck, Layers, Gauge, BookOpen, FileArchive, Globe, HardDriveDownload, FileText, Timer } from 'lucide-react'
+import { Search, Languages, ListChecks, Download, BookOpen, FileArchive, Globe, HardDriveDownload, FileText, Timer, Zap, ShieldCheck } from 'lucide-react'
 import { formatBytes } from '@/lib/format'
 
-const FEATURES = [
+const STEPS = [
   {
-    icon: Zap,
-    title: 'Parallel fetching',
-    desc: 'Up to 200 concurrent image downloads per chapter.',
+    icon: Languages,
+    title: 'Pick a language',
+    desc: 'Arabic, English, or 6 others.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Cloudflare-aware',
-    desc: 'Detects JS-preloaded arrays and reading containers.',
+    icon: Search,
+    title: 'Search once',
+    desc: 'We check every working site for you.',
   },
   {
-    icon: Layers,
-    title: 'Batch chapters',
-    desc: 'Pick a range or specific chapters; live progress.',
+    icon: ListChecks,
+    title: 'Select chapters',
+    desc: 'All, first 10, latest 10, or a range.',
   },
   {
-    icon: Gauge,
-    title: 'Quality controls',
-    desc: 'Tune JPEG quality, concurrency, and output format.',
+    icon: Download,
+    title: 'Download',
+    desc: 'Get PDF, CBZ, or ZIP instantly.',
   },
 ]
 
@@ -76,29 +76,51 @@ function StatsCounter() {
 
 export function Hero() {
   return (
-    <section className="rounded-xl border border-border bg-card p-6 sm:p-8">
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-emerald-700 dark:text-emerald-400">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Hybrid Downloader
+          Auto site-picker
         </span>
         <span className="text-border">·</span>
-        <span>v2.0</span>
+        <span>Search once — we find a working site for you</span>
       </div>
 
-      <h2 className="mt-3 text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-        Paste a manga URL. Grab chapters as PDF.
+      <h2 className="mt-2 text-lg font-bold tracking-tight text-foreground sm:text-xl">
+        Search. Pick chapters. Download.
       </h2>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Parse a series page, pick chapters, and download as PDF, CBZ, or ZIP.
-        Search MangaDex by title or browse 5 extension repos for sources.
+      <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+        No more pasting URLs or guessing which site works. Choose a language, type a title,
+        and we&apos;ll search every healthy manga source automatically.
       </p>
 
       <StatsCounter />
 
+      {/* 4-step flow */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {STEPS.map((s, i) => (
+          <div
+            key={s.title}
+            className="relative rounded-lg border border-border bg-background p-3 transition-colors hover:border-rose-300/50 dark:hover:border-rose-700/40"
+          >
+            <div className="flex items-center gap-2">
+              <div className="grid h-7 w-7 place-items-center rounded-md bg-gradient-to-br from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600 text-white">
+                <s.icon className="h-3.5 w-3.5" />
+              </div>
+              <span className="text-[10px] font-bold text-rose-500 dark:text-rose-400">STEP {i + 1}</span>
+            </div>
+            <h3 className="mt-1.5 text-xs font-semibold text-foreground">{s.title}</h3>
+            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{s.desc}</p>
+          </div>
+        ))}
+      </div>
+
       {/* Format row */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">Export:</span>
+        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+          <Zap className="h-3 w-3" />
+          Export as:
+        </span>
         {SUPPORTED_FORMATS.map((f) => (
           <span
             key={f.label}
@@ -108,24 +130,10 @@ export function Hero() {
             {f.label}
           </span>
         ))}
-      </div>
-
-      {/* Feature grid */}
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {FEATURES.map((f) => (
-          <div
-            key={f.title}
-            className="rounded-lg border border-border bg-background p-3 transition-colors hover:border-foreground/20"
-          >
-            <div className="flex items-center gap-2">
-              <div className="grid h-7 w-7 place-items-center rounded-md bg-muted">
-                <f.icon className="h-3.5 w-3.5 text-foreground" />
-              </div>
-              <h3 className="text-xs font-semibold text-foreground">{f.title}</h3>
-            </div>
-            <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{f.desc}</p>
-          </div>
-        ))}
+        <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+          <ShieldCheck className="h-3 w-3 text-emerald-500" />
+          Cloudflare-aware
+        </span>
       </div>
     </section>
   )

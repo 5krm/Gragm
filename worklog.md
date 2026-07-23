@@ -1883,3 +1883,61 @@ Stage Summary:
 - Default workers reduced from 64 to 16 for gentler requests to manga sites.
 - The image-progress resilience fix also helps all future downloads: even if the
   socket briefly drops, progress events will still update the UI correctly.
+
+---
+Task ID: ux-simplify-1
+Agent: main (UX simplification + unified search + chapter selector redesign)
+Task: Simplify site UX — user shouldn't have to pick a site manually. Add language-first flow (Arabic default), unified search across all working sites, auto-parse on result click, and fix/ease chapter selection.
+
+Work Log:
+- Read worklog and assessed current state: MangaGrabber v2.0 with MangaDex search, repo browser, manual cookie bypass, chapter selector, download flow — all functional
+- Identified user pain points: (1) manual site selection required, (2) two-mode search (URL paste vs MangaDex) was confusing, (3) chapter selection UI was cramped, (4) no language-first filtering
+- Created new backend endpoint POST /api/manga/unified-search:
+  - Takes { query, lang } — searches ALL working sites for that language
+  - Gets sites via getSitesForLanguage(lang), batch health-checks (1h cache), keeps only "ok" sites
+  - Searches up to 8 healthiest sites in parallel (concurrency pool of 6)
+  - Also searches MangaDex with availableTranslatedLanguage[] filter
+  - Merges + dedupes by URL, returns results with source badges (site name, kind: 'site'|'mangadex')
+  - Returns search meta: sitesChecked, sitesOk, mangadexIncluded
+- Added UnifiedSearchHit + UnifiedSearchResponse types to shared/types.ts
+- Added searchLang state (default 'ar') + setSearchLang to session store
+- Redesigned ParseCard (src/components/manga/parse-card.tsx):
+  - New 2-step flow: Language picker (8 languages with flags, Arabic default) → single search box
+  - Search meta bar: shows "N working / N total / + MangaDex" after search
+  - Results show site badges (violet for MangaDex, emerald for native sites) with cover thumbnails
+  - Loading skeletons during search
+  - Click result → auto-parse → chapters load + toast notification
+  - "Advanced: paste a manga URL directly" collapsible (keeps manual cookie bypass, repo browser, quick-try links)
+  - Kept all settings tabs (Quality/Speed/Format/Metadata)
+- Redesigned ChapterSelector (src/components/manga/chapter-selector.tsx):
+  - Step 3 indicator ("3 · Select chapters")
+  - Big prominent quick-select chips in 4-col grid: All (N) / First 10 / Latest 10 / Clear
+  - Inline range selector: "Range [from] ⇅ [to] [Apply]" in single row
+  - Compact icon-only toolbar with tooltips: Select all / None / Invert / Sort
+  - Bigger chapter cards (py-3, larger touch targets), border-2 checkbox, gradient number pill
+  - Sticky bottom summary bar: count + ~pages + ~size, with "Shift+Click for range" hint
+  - Removed redundant settings badges (already in ParseCard)
+- Redesigned Hero (src/components/manga/hero.tsx):
+  - 4-step flow visualization: Pick language → Search once → Select chapters → Download
+  - "Auto site-picker" badge, cleaner focused copy
+- Updated EmptyChapterCard copy to match new search-first flow
+- QA via agent-browser (all passing):
+  - Language picker renders with Arabic active by default
+  - Searched "One Piece" in Arabic → returned results from MangaDex AND مانجا العاشق (site badges shown)
+  - Clicked One Piece result → auto-parsed → 558 chapters loaded, all selected by default
+  - "First 10" quick-select chip → "10 of 558 selected" ✓
+  - Range inputs filled (400-410) → Apply button enabled → clicked ✓
+  - Download button showed "Download 10 ch" (enabled) ✓
+  - Switched to English → searched "Naruto" → returned MangaDex results with covers/descriptions ✓
+  - Advanced "Paste URL" panel expands with Parse URL / Manual cookie bypass / Browse sources ✓
+  - No console errors, no dev server errors
+  - Mobile viewport 390x844: layout holds, mobile bottom nav present, footer sticky (mt-auto + flex min-h-screen flex-col)
+
+Stage Summary:
+- New unified search flow fully replaces the old two-mode (URL/MangaDex) toggle
+- User now: picks language → types title → clicks result → selects chapters → downloads (no manual site picking)
+- Chapter selection is easier: 4 big quick-select chips + inline range + sticky summary bar
+- All existing advanced features (manual cookie bypass, repo browser, settings) preserved under "Advanced" collapsible
+- Backend: new /api/manga/unified-search endpoint with parallel multi-site search + MangaDex integration
+- Frontend: ParseCard, ChapterSelector, Hero all redesigned; session store extended with searchLang
+- Artifacts: qa-new-home.png, qa-search-results.png, qa-chapters-loaded.png, qa-english-search.png, qa-mobile.png

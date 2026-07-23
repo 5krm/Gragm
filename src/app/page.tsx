@@ -156,20 +156,13 @@ export default function HomePage() {
 function EmptyChapterCard() {
   return (
     <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
-      <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-muted">
-        <BookOpen className="h-6 w-6 text-muted-foreground" />
+      <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-lg bg-gradient-to-br from-rose-50 to-pink-50 dark:from-rose-950/40 dark:to-pink-950/40 text-rose-500 dark:text-rose-400">
+        <BookOpen className="h-6 w-6" />
       </div>
-      <h3 className="text-sm font-semibold text-foreground">No manga loaded yet</h3>
+      <h3 className="text-sm font-semibold text-foreground">Search for a manga to begin</h3>
       <p className="mx-auto mt-1.5 max-w-sm text-xs text-muted-foreground leading-relaxed">
-        Paste a manga series URL on the left and hit{' '}
-        <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-          Parse
-        </span>{' '}
-        or search{' '}
-        <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">
-          MangaDex
-        </span>{' '}
-        to load chapters here.
+        Pick a language on the left, type a title, and we&apos;ll search every working site for you.
+        Click a result to load its chapters here.
       </p>
       <div className="mt-4 flex items-center justify-center gap-3 text-[10px] text-muted-foreground">
         <span className="flex items-center gap-1 rounded-md border border-border px-2 py-1">

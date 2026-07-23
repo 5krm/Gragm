@@ -75,6 +75,36 @@ export interface MangaSearchResult {
   url: string
 }
 
+// ---- Unified search results (across all sites for a language) ----
+
+export interface UnifiedSearchHit {
+  title: string
+  url: string
+  source: {
+    name: string
+    baseUrl: string
+    repo?: string
+    health: string
+    kind: 'site' | 'mangadex'
+  }
+  coverUrl?: string | null
+  description?: string
+  tags?: string[]
+  status?: string
+  year?: number | null
+  lastChapter?: string
+}
+
+export interface UnifiedSearchResponse {
+  query: string
+  lang: string
+  sitesChecked: number
+  sitesOk: number
+  mangadexIncluded: boolean
+  count: number
+  results: UnifiedSearchHit[]
+}
+
 // ---- WebSocket (socket.io) protocol on port 3003 ----
 
 export interface PdfMetadata {
