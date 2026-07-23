@@ -150,11 +150,11 @@ export function Header() {
                   onClick={() => setRepoOpen(true)}
                 >
                   <Boxes className="h-4 w-4" />
-                  <span className="sr-only">Browse manga sources</span>
+                  <span className="sr-only">Browse Arabic manga sites</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
-                Browse manga sources — pick a site to parse
+                Browse Arabic manga sites — pick a site to parse
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

@@ -1719,3 +1719,38 @@ Stage Summary:
 4. The parse step after loading a manga URL still depends on the existing /api/manga/parse — if the site is Cloudflare-protected and the user hasn't set up bypass cookies, parse will fail; the error UI already guides the user to the Cookie Jar
 5. Could add a "popular manga" quick-pick on step 3 (pre-populated trending titles) so users can discover without typing
 6. Could remember the user's last-selected language+site in localStorage so reopening the dialog jumps straight to step 3
+
+---
+Task ID: phase-14
+Agent: main (Arabic-only repo browser simplification)
+Task: Remove the language picker step from the repo browser dialog — keep Arabic only, go straight to the Arabic site list.
+
+Work Log:
+- Read current state of repo-browser-dialog.tsx: it was a 3-step wizard (Language → Site → Search) with FEATURED_LANGS=['ar'] + TOP_LANGS (40 languages) + all others
+- User requested: "no remove all languages keep only arabic" → strip the language picker entirely
+- Rewrote repo-browser-dialog.tsx as a 2-step wizard:
+  - Removed FEATURED_LANGS, TOP_LANGS constants
+  - Removed `lang` state and `StepLanguage` component entirely
+  - Hardcoded `LANG = 'ar'` constant
+  - Step 1 = Arabic site list (health-checked), Step 2 = site search
+  - Updated breadcrumb header: "Sites" → site name (no "Language" step)
+  - Updated Escape key behavior: step 2 → step 1, step 1 → close
+  - Dialog title now "Arabic Manga Sources"
+  - Filter placeholder now "Filter Arabic sites…"
+  - Removed unused imports (languageName, languageFlag, RepoSummary, useQueryClient, BookOpen still used)
+- Updated parse-card.tsx button label: "Browse sources" → "Arabic sites"
+- Updated header.tsx: sr-only + tooltip now "Browse Arabic manga sites — pick a site to parse"
+- Lint: 0 errors
+- Dev log: ✓ Compiled cleanly
+- agent-browser QA verified end-to-end:
+  1. Open dialog → directly shows Arabic sites list (31 working · 36 CF), no language picker
+  2. Click "مانجا العاشق" (3asq.online) → search step loads, input focused
+  3. Search "naruto" → 3 results returned via madara-ajax
+  4. Click "Naruto" → dialog closes, URL input filled with https://3asq.online/manga/naruto/
+  5. No page errors in console (only pre-existing downloader socket warnings)
+
+Stage Summary:
+- Language picker completely removed; dialog is now Arabic-only with a clean 2-step flow (Sites → Search)
+- All 69 Arabic sources from the 5 repos remain available, with live health checks (Live/CF/Dead badges)
+- End-to-end flow verified working in browser: open → pick Arabic site → search → select → URL filled
+- The dialog is simpler and faster — users go straight to picking a working Arabic manga site

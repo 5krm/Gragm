@@ -436,7 +436,7 @@ export function ParseCard() {
                 className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[10px] font-medium text-foreground hover:bg-muted transition-colors"
               >
                 <Library className="h-3 w-3" />
-                Browse sources
+                Arabic sites
               </button>
             </div>
 

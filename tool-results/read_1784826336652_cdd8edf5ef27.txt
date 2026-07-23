@@ -1,0 +1,703 @@
+     1→'use client'
+     2→
+     3→/**
+     4→ * Manga Sources browser dialog — language-first flow.
+     5→ *
+     6→ * 3-step wizard:
+     7→ *   1. Pick a language (Arabic recommended/highlighted by default)
+     8→ *   2. Pick a working manga site for that language (with live health status)
+     9→ *   3. Search the site for a manga title → pick a result
+    10→ *
+    11→ * Picking a manga calls `onSelectSource(mangaSeriesUrl, mangaTitle)` so the
+    12→ * parent fills its URL input with the exact series page URL — ready to parse.
+    13→ *
+    14→ * Design: clean, practical, minimal — solid colors, simple borders, no
+    15→ * gradients, no sparkles, no animations beyond transition-colors.
+    16→ */
+    17→
+    18→import { useEffect, useMemo, useRef, useState } from 'react'
+    19→import { useQuery, useQueryClient } from '@tanstack/react-query'
+    20→import {
+    21→  Search,
+    22→  X,
+    23→  Inbox,
+    24→  ChevronRight,
+    25→  ChevronLeft,
+    26→  Globe,
+    27→  Loader2,
+    28→  ExternalLink,
+    29→  ShieldCheck,
+    30→  ShieldAlert,
+    31→  WifiOff,
+    32→  BookOpen,
+    33→  ArrowRight,
+    34→} from 'lucide-react'
+    35→import { Input } from '@/components/ui/input'
+    36→import { Badge } from '@/components/ui/badge'
+    37→import { ScrollArea } from '@/components/ui/scroll-area'
+    38→import { languageName, languageFlag } from '@shared/repoSources'
+    39→import type { RepoSummary } from '@shared/repoSources'
+    40→
+    41→interface Props {
+    42→  open: boolean
+    43→  onClose: () => void
+    44→  onSelectSource: (url: string, name: string) => void
+    45→}
+    46→
+    47→/* ─── Types ─── */
+    48→interface SiteEntry {
+    49→  name: string
+    50→  baseUrl: string
+    51→  lang: string
+    52→  repo: string
+    53→  nsfw: boolean
+    54→  hasCloudflare: boolean
+    55→  health?: 'ok' | 'cloudflare' | 'dead' | 'unknown'
+    56→}
+    57→
+    58→interface MangaHit {
+    59→  title: string
+    60→  url: string
+    61→}
+    62→
+    63→/* ─── Curated language list — Arabic first (user-requested default) ─── */
+    64→const FEATURED_LANGS = ['ar']
+    65→const TOP_LANGS = [
+    66→  'en', 'ja', 'ko', 'zh', 'es', 'pt-BR', 'fr', 'de', 'it', 'ru',
+    67→  'id', 'tr', 'vi', 'th', 'pl', 'nl', 'hu', 'cs', 'sv', 'uk',
+    68→  'he', 'fa', 'hi', 'ms', 'tl', 'ceb', 'jv', 'my', 'km', 'lo',
+    69→  'bn', 'ta', 'te', 'ml', 'mr', 'ur', 'ca', 'eu', 'gl', 'fi',
+    70→]
+    71→
+    72→/* ─── Repo accent colors (small dot per site) ─── */
+    73→const REPO_DOT: Record<string, string> = {
+    74→  keiyoushi: 'bg-sky-500',
+    75→  yuzono: 'bg-violet-500',
+    76→  mojuru: 'bg-rose-500',
+    77→  kareadita: 'bg-emerald-500',
+    78→  suwayomi: 'bg-amber-500',
+    79→}
+    80→
+    81→export function RepoBrowserDialog({ open, onClose, onSelectSource }: Props) {
+    82→  // The inner component only mounts when `open` becomes true, so its useState
+    83→  // initializers (step=1, site=null) run fresh on each open — no effect needed.
+    84→  if (!open) return null
+    85→  return (
+    86→    <DialogInner
+    87→      onClose={onClose}
+    88→      onSelectSource={onSelectSource}
+    89→    />
+    90→  )
+    91→}
+    92→
+    93→function DialogInner({
+    94→  onClose,
+    95→  onSelectSource,
+    96→}: {
+    97→  onClose: () => void
+    98→  onSelectSource: (url: string, name: string) => void
+    99→}) {
+   100→  const [step, setStep] = useState<1 | 2 | 3>(1)
+   101→  const [lang, setLang] = useState<string>('ar')
+   102→  const [site, setSite] = useState<SiteEntry | null>(null)
+   103→
+   104→  // Body scroll lock + Escape to close
+   105→  useEffect(() => {
+   106→    const prev = document.body.style.overflow
+   107→    document.body.style.overflow = 'hidden'
+   108→    const onKey = (e: KeyboardEvent) => {
+   109→      if (e.key === 'Escape') {
+   110→        if (step === 3) setStep(2)
+   111→        else if (step === 2) setStep(1)
+   112→        else onClose()
+   113→      }
+   114→    }
+   115→    window.addEventListener('keydown', onKey)
+   116→    return () => {
+   117→      document.body.style.overflow = prev
+   118→      window.removeEventListener('keydown', onKey)
+   119→    }
+   120→  }, [step, onClose])
+   121→
+   122→  return (
+   123→    <div
+   124→      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+   125→      role="dialog"
+   126→      aria-modal="true"
+   127→      aria-labelledby="repo-dialog-title"
+   128→      onClick={onClose}
+   129→    >
+   130→      <div
+   131→        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xl"
+   132→        onClick={(e) => e.stopPropagation()}
+   133→      >
+   134→        {/* Header with breadcrumb */}
+   135→        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+   136→          <div className="min-w-0">
+   137→            <h2 id="repo-dialog-title" className="text-sm font-semibold text-foreground">
+   138→              Manga Sources
+   139→            </h2>
+   140→            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+   141→              <button
+   142→                onClick={() => setStep(1)}
+   143→                className={`transition-colors hover:text-foreground ${step === 1 ? 'font-medium text-foreground' : ''}`}
+   144→              >
+   145→                Language
+   146→              </button>
+   147→              <ChevronRight className="h-3 w-3" />
+   148→              <button
+   149→                onClick={() => step >= 2 && setStep(2)}
+   150→                disabled={step < 2}
+   151→                className={`transition-colors ${step === 2 ? 'font-medium text-foreground' : ''} ${step < 2 ? 'cursor-default' : 'hover:text-foreground'}`}
+   152→              >
+   153→                {lang !== 'ar' && step < 2 ? 'Site' : `${languageFlag(lang)} ${languageName(lang)}`}
+   154→              </button>
+   155→              {step === 3 && (
+   156→                <>
+   157→                  <ChevronRight className="h-3 w-3" />
+   158→                  <span className="truncate font-medium text-foreground">
+   159→                    {site?.name}
+   160→                  </span>
+   161→                </>
+   162→              )}
+   163→            </div>
+   164→          </div>
+   165→          <button
+   166→            onClick={onClose}
+   167→            className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+   168→            aria-label="Close"
+   169→          >
+   170→            <X className="h-4 w-4" />
+   171→          </button>
+   172→        </div>
+   173→
+   174→        {/* Step body */}
+   175→        <div className="min-h-0 flex-1">
+   176→          {step === 1 && (
+   177→            <StepLanguage
+   178→              current={lang}
+   179→              onPick={(l) => {
+   180→                setLang(l)
+   181→                setSite(null)
+   182→                setStep(2)
+   183→              }}
+   184→            />
+   185→          )}
+   186→          {step === 2 && (
+   187→            <StepSite
+   188→              lang={lang}
+   189→              onBack={() => setStep(1)}
+   190→              onPick={(s) => {
+   191→                setSite(s)
+   192→                setStep(3)
+   193→              }}
+   194→            />
+   195→          )}
+   196→          {step === 3 && site && (
+   197→            <StepSearch
+   198→              site={site}
+   199→              onBack={() => setStep(2)}
+   200→              onSelect={(hit) => {
+   201→                onSelectSource(hit.url, hit.title)
+   202→                onClose()
+   203→              }}
+   204→            />
+   205→          )}
+   206→        </div>
+   207→      </div>
+   208→    </div>
+   209→  )
+   210→}
+   211→
+   212→/* ═══════════════════════════════════════════════════════════════════
+   213→   Step 1 — Pick a language
+   214→   ═══════════════════════════════════════════════════════════════════ */
+   215→function StepLanguage({
+   216→  current,
+   217→  onPick,
+   218→}: {
+   219→  current: string
+   220→  onPick: (lang: string) => void
+   221→}) {
+   222→  // Load repo summaries to compute per-language site counts
+   223→  const { data: summaries } = useQuery<RepoSummary[]>({
+   224→    queryKey: ['repo-summaries'],
+   225→    queryFn: async () => {
+   226→      const res = await fetch('/api/repos')
+   227→      if (!res.ok) return []
+   228→      const d = await res.json()
+   229→      return d.summaries ?? []
+   230→    },
+   231→    staleTime: 5 * 60 * 1000,
+   232→  })
+   233→
+   234→  // Aggregate site counts per language across all repos
+   235→  const langCounts = useMemo(() => {
+   236→    const counts = new Map<string, number>()
+   237→    for (const s of summaries ?? []) {
+   238→      for (const l of s.languages ?? []) {
+   239→        counts.set(l, (counts.get(l) ?? 0) + 1)
+   240→      }
+   241→    }
+   242→    return counts
+   243→  }, [summaries])
+   244→
+   245→  // Build the display list: featured (Arabic) first, then top langs, then rest
+   246→  const allLangs = useMemo(() => {
+   247→    const set = new Set<string>([...FEATURED_LANGS, ...TOP_LANGS])
+   248→    for (const l of langCounts.keys()) if (!set.has(l)) set.add(l)
+   249→    return Array.from(set)
+   250→  }, [langCounts])
+   251→
+   252→  const featured = FEATURED_LANGS
+   253→  const top = TOP_LANGS.filter((l) => langCounts.has(l) || allLangs.includes(l))
+   254→  const rest = allLangs.filter((l) => !FEATURED_LANGS.includes(l) && !TOP_LANGS.includes(l))
+   255→
+   256→  const renderChip = (l: string) => {
+   257→    const count = langCounts.get(l) ?? 0
+   258→    const isCurrent = current === l
+   259→    return (
+   260→      <button
+   261→        key={l}
+   262→        onClick={() => onPick(l)}
+   263→        className={`flex items-center gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+   264→          isCurrent
+   265→            ? 'border-foreground/30 bg-muted'
+   266→            : 'border-border bg-background hover:bg-muted/50'
+   267→        }`}
+   268→      >
+   269→        <span className="text-lg leading-none">{languageFlag(l)}</span>
+   270→        <span className="min-w-0 flex-1">
+   271→          <span className="block truncate text-xs font-medium text-foreground">
+   272→            {languageName(l)}
+   273→          </span>
+   274→          <span className="text-[10px] text-muted-foreground">
+   275→            {count > 0 ? `${count} repos` : l}
+   276→          </span>
+   277→        </span>
+   278→      </button>
+   279→    )
+   280→  }
+   281→
+   282→  return (
+   283→    <ScrollArea className="max-h-[70vh]">
+   284→      <div className="p-4">
+   285→        {/* Featured: Arabic (user's starting point) */}
+   286→        <div className="mb-4">
+   287→          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+   288→            Recommended
+   289→          </p>
+   290→          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+   291→            {featured.map(renderChip)}
+   292→          </div>
+   293→        </div>
+   294→
+   295→        {/* Top languages */}
+   296→        <div className="mb-4">
+   297→          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+   298→            Popular languages
+   299→          </p>
+   300→          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+   301→            {top.map(renderChip)}
+   302→          </div>
+   303→        </div>
+   304→
+   305→        {/* All others */}
+   306→        {rest.length > 0 && (
+   307→          <div>
+   308→            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+   309→              All languages ({rest.length})
+   310→            </p>
+   311→            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+   312→              {rest.map(renderChip)}
+   313→            </div>
+   314→          </div>
+   315→        )}
+   316→
+   317→        {!summaries && (
+   318→          <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+   319→            <Loader2 className="h-4 w-4 animate-spin" />
+   320→            Loading languages…
+   321→          </div>
+   322→        )}
+   323→      </div>
+   324→    </ScrollArea>
+   325→  )
+   326→}
+   327→
+   328→/* ═══════════════════════════════════════════════════════════════════
+   329→   Step 2 — Pick a working site for the language
+   330→   ═══════════════════════════════════════════════════════════════════ */
+   331→function StepSite({
+   332→  lang,
+   333→  onBack,
+   334→  onPick,
+   335→}: {
+   336→  lang: string
+   337→  onBack: () => void
+   338→  onPick: (site: SiteEntry) => void
+   339→}) {
+   340→  const [filter, setFilter] = useState('')
+   341→  const [showAll, setShowAll] = useState(false)
+   342→
+   343→  const { data, isLoading, error } = useQuery<{
+   344→    sites: SiteEntry[]
+   345→    langName: string
+   346→  }>({
+   347→    queryKey: ['repo-sites', lang],
+   348→    queryFn: async () => {
+   349→      const res = await fetch(`/api/repos/sites?lang=${encodeURIComponent(lang)}&health=1`)
+   350→      if (!res.ok) throw new Error('Failed to load sites')
+   351→      return res.json()
+   352→    },
+   353→    staleTime: 10 * 60 * 1000,
+   354→  })
+   355→
+   356→  const sites = data?.sites ?? []
+   357→  const working = sites.filter((s) => s.health === 'ok')
+   358→  const cloudflare = sites.filter((s) => s.health === 'cloudflare')
+   359→  const dead = sites.filter((s) => s.health === 'dead' || s.health === 'unknown')
+   360→
+   361→  const list = useMemo(() => {
+   362→    const pool = showAll ? sites : working
+   363→    if (!filter.trim()) return pool
+   364→    const q = filter.toLowerCase()
+   365→    return pool.filter(
+   366→      (s) =>
+   367→        s.name.toLowerCase().includes(q) ||
+   368→        s.baseUrl.toLowerCase().includes(q),
+   369→    )
+   370→  }, [sites, working, showAll, filter])
+   371→
+   372→  return (
+   373→    <div className="flex h-full flex-col">
+   374→      {/* Top bar: back + filter + count */}
+   375→      <div className="flex items-center gap-2 border-b border-border p-3">
+   376→        <button
+   377→          onClick={onBack}
+   378→          className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+   379→        >
+   380→          <ChevronLeft className="h-3.5 w-3.5" />
+   381→          Back
+   382→        </button>
+   383→        <div className="relative flex-1">
+   384→          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+   385→          <Input
+   386→            value={filter}
+   387→            onChange={(e) => setFilter(e.target.value)}
+   388→            placeholder={`Filter ${languageName(lang)} sites…`}
+   389→            className="h-8 pl-8 pr-3 text-xs"
+   390→          />
+   391→        </div>
+   392→        <span className="shrink-0 text-[11px] text-muted-foreground">
+   393→          {working.length} working
+   394→          {cloudflare.length > 0 && ` · ${cloudflare.length} CF`}
+   395→        </span>
+   396→      </div>
+   397→
+   398→      {/* List */}
+   399→      <ScrollArea className="max-h-[60vh]">
+   400→        <div className="p-2">
+   401→          {isLoading ? (
+   402→            <div className="space-y-2 p-2">
+   403→              {Array.from({ length: 6 }).map((_, i) => (
+   404→                <div key={i} className="h-14 animate-pulse rounded-md bg-muted" />
+   405→              ))}
+   406→            </div>
+   407→          ) : error ? (
+   408→            <div className="p-6 text-center">
+   409→              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+   410→                <Inbox className="h-5 w-5" />
+   411→              </div>
+   412→              <p className="text-xs font-medium text-foreground">Failed to load sites</p>
+   413→              <p className="mt-1 text-[11px] text-muted-foreground">
+   414→                {(error as Error).message}
+   415→              </p>
+   416→            </div>
+   417→          ) : list.length === 0 ? (
+   418→            <div className="p-6 text-center">
+   419→              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+   420→                <Inbox className="h-5 w-5" />
+   421→              </div>
+   422→              <p className="text-xs font-medium text-foreground">
+   423→                {filter ? 'No sites match your filter' : 'No working sites found'}
+   424→              </p>
+   425→              {!filter && !showAll && sites.length > 0 && (
+   426→                <button
+   427→                  onClick={() => setShowAll(true)}
+   428→                  className="mt-2 text-[11px] text-foreground underline underline-offset-2 hover:text-foreground/80"
+   429→                >
+   430→                  Show all {sites.length} sites (including blocked)
+   431→                </button>
+   432→              )}
+   433→            </div>
+   434→          ) : (
+   435→            <ul className="space-y-1">
+   436→              {list.map((s) => (
+   437→                <li key={s.baseUrl}>
+   438→                  <button
+   439→                    onClick={() => onPick(s)}
+   440→                    className="group flex w-full items-center gap-3 rounded-md border border-border bg-background p-2.5 text-left transition-colors hover:bg-muted/50"
+   441→                  >
+   442→                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted">
+   443→                      <Globe className="h-4 w-4 text-foreground" />
+   444→                    </span>
+   445→                    <div className="min-w-0 flex-1">
+   446→                      <div className="flex items-center gap-1.5">
+   447→                        <span className="truncate text-xs font-semibold text-foreground">
+   448→                          {s.name}
+   449→                        </span>
+   450→                        {s.nsfw && (
+   451→                          <Badge variant="outline" className="h-4 px-1 text-[9px] border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400">
+   452→                            NSFW
+   453→                          </Badge>
+   454→                        )}
+   455→                      </div>
+   456→                      <span className="block truncate text-[10px] text-muted-foreground">
+   457→                        {s.baseUrl}
+   458→                      </span>
+   459→                    </div>
+   460→                    <HealthBadge health={s.health} />
+   461→                    <span className={`h-2 w-2 shrink-0 rounded-full ${REPO_DOT[s.repo] ?? 'bg-muted-foreground'}`} title={s.repo} />
+   462→                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+   463→                  </button>
+   464→                </li>
+   465→              ))}
+   466→            </ul>
+   467→          )}
+   468→
+   469→          {/* Show-all toggle at bottom */}
+   470→          {!isLoading && !showAll && working.length > 0 && working.length < sites.length && list.length > 0 && (
+   471→            <div className="mt-2 border-t border-border pt-2 text-center">
+   472→              <button
+   473→                onClick={() => setShowAll(true)}
+   474→                className="text-[11px] text-muted-foreground underline underline-offset-2 hover:text-foreground"
+   475→              >
+   476→                Show all {sites.length} sites (including {cloudflare.length} Cloudflare-blocked)
+   477→              </button>
+   478→            </div>
+   479→          )}
+   480→        </div>
+   481→      </ScrollArea>
+   482→    </div>
+   483→  )
+   484→}
+   485→
+   486→function HealthBadge({ health }: { health?: string }) {
+   487→  if (health === 'ok') {
+   488→    return (
+   489→      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400">
+   490→        <ShieldCheck className="h-2.5 w-2.5" />
+   491→        Live
+   492→      </span>
+   493→    )
+   494→  }
+   495→  if (health === 'cloudflare') {
+   496→    return (
+   497→      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-medium text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400">
+   498→        <ShieldAlert className="h-2.5 w-2.5" />
+   499→        CF
+   500→      </span>
+   501→    )
+   502→  }
+   503→  if (health === 'dead') {
+   504→    return (
+   505→      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400">
+   506→        <WifiOff className="h-2.5 w-2.5" />
+   507→        Dead
+   508→      </span>
+   509→    )
+   510→  }
+   511→  return null
+   512→}
+   513→
+   514→/* ═══════════════════════════════════════════════════════════════════
+   515→   Step 3 — Search the picked site for a manga title
+   516→   ═══════════════════════════════════════════════════════════════════ */
+   517→function StepSearch({
+   518→  site,
+   519→  onBack,
+   520→  onSelect,
+   521→}: {
+   522→  site: SiteEntry
+   523→  onBack: () => void
+   524→  onSelect: (hit: MangaHit) => void
+   525→}) {
+   526→  const [query, setQuery] = useState('')
+   527→  const [debounced, setDebounced] = useState('')
+   528→  const inputRef = useRef<HTMLInputElement>(null)
+   529→  const qc = useQueryClient()
+   530→
+   531→  // Focus the search input on mount
+   532→  useEffect(() => {
+   533→    const t = setTimeout(() => inputRef.current?.focus(), 60)
+   534→    return () => clearTimeout(t)
+   535→  }, [])
+   536→
+   537→  // Debounce the query (300ms)
+   538→  useEffect(() => {
+   539→    const t = setTimeout(() => setDebounced(query.trim()), 300)
+   540→    return () => clearTimeout(t)
+   541→  }, [query])
+   542→
+   543→  const { data, isLoading, error } = useQuery<{
+   544→    results: MangaHit[]
+   545→    method: string
+   546→  }>({
+   547→    queryKey: ['site-search', site.baseUrl, debounced],
+   548→    queryFn: async () => {
+   549→      const res = await fetch('/api/repos/search-site', {
+   550→        method: 'POST',
+   551→        headers: { 'Content-Type': 'application/json' },
+   552→        body: JSON.stringify({ baseUrl: site.baseUrl, query: debounced }),
+   553→      })
+   554→      if (!res.ok) {
+   555→        const d = await res.json().catch(() => ({}))
+   556→        throw new Error(d?.error || `HTTP ${res.status}`)
+   557→      }
+   558→      return res.json()
+   559→    },
+   560→    enabled: debounced.length >= 2,
+   561→    staleTime: 60 * 1000,
+   562→  })
+   563→
+   564→  const results = data?.results ?? []
+   565→
+   566→  return (
+   567→    <div className="flex h-full flex-col">
+   568→      {/* Top: back + site info + search input */}
+   569→      <div className="border-b border-border p-3">
+   570→        <div className="mb-2 flex items-center gap-2">
+   571→          <button
+   572→            onClick={onBack}
+   573→            className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+   574→          >
+   575→            <ChevronLeft className="h-3.5 w-3.5" />
+   576→            Back
+   577→          </button>
+   578→          <div className="flex min-w-0 flex-1 items-center gap-2">
+   579→            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted">
+   580→              <Globe className="h-3.5 w-3.5 text-foreground" />
+   581→            </span>
+   582→            <div className="min-w-0">
+   583→              <p className="truncate text-xs font-semibold text-foreground">{site.name}</p>
+   584→              <p className="truncate text-[10px] text-muted-foreground">{site.baseUrl}</p>
+   585→            </div>
+   586→          </div>
+   587→        </div>
+   588→        <div className="relative">
+   589→          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+   590→          <Input
+   591→            ref={inputRef}
+   592→            value={query}
+   593→            onChange={(e) => setQuery(e.target.value)}
+   594→            placeholder={`Search for a manga title on ${site.name}…`}
+   595→            className="h-9 pl-8 pr-3 text-sm"
+   596→          />
+   597→        </div>
+   598→        {debounced.length >= 2 && !isLoading && (
+   599→          <p className="mt-2 text-[11px] text-muted-foreground">
+   600→            {results.length > 0
+   601→              ? `${results.length} result${results.length === 1 ? '' : 's'} for “${debounced}”`
+   602→              : `No results for “${debounced}”`}
+   603→            {data?.method === 'madara-ajax' && ' · via search API'}
+   604→            {data?.method === 'html-scrape' && ' · via page scrape'}
+   605→          </p>
+   606→        )}
+   607→      </div>
+   608→
+   609→      {/* Results */}
+   610→      <ScrollArea className="max-h-[55vh]">
+   611→        <div className="p-2">
+   612→          {debounced.length < 2 ? (
+   613→            <div className="p-8 text-center">
+   614→              <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-md bg-muted text-muted-foreground">
+   615→                <Search className="h-6 w-6" />
+   616→              </div>
+   617→              <p className="text-xs font-medium text-foreground">
+   618→                Type a manga title to search
+   619→              </p>
+   620→              <p className="mt-1 text-[11px] text-muted-foreground">
+   621→                Search runs on <span className="font-medium text-foreground">{site.name}</span> directly.
+   622→                Pick a result to load its chapters.
+   623→              </p>
+   624→            </div>
+   625→          ) : isLoading ? (
+   626→            <div className="space-y-2 p-2">
+   627→              {Array.from({ length: 5 }).map((_, i) => (
+   628→                <div key={i} className="h-12 animate-pulse rounded-md bg-muted" />
+   629→              ))}
+   630→            </div>
+   631→          ) : error ? (
+   632→            <div className="p-6 text-center">
+   633→              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400">
+   634→                <ShieldAlert className="h-5 w-5" />
+   635→              </div>
+   636→              <p className="text-xs font-medium text-foreground">Search failed</p>
+   637→              <p className="mt-1 text-[11px] text-muted-foreground">
+   638→                {(error as Error).message}
+   639→              </p>
+   640→              <p className="mt-2 text-[11px] text-muted-foreground">
+   641→                This site may not support search. Try another site from the list.
+   642→              </p>
+   643→            </div>
+   644→          ) : results.length === 0 ? (
+   645→            <div className="p-6 text-center">
+   646→              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-md bg-muted text-muted-foreground">
+   647→                <Inbox className="h-5 w-5" />
+   648→              </div>
+   649→              <p className="text-xs font-medium text-foreground">No manga found</p>
+   650→              <p className="mt-1 text-[11px] text-muted-foreground">
+   651→                Try a different title or another site.
+   652→              </p>
+   653→            </div>
+   654→          ) : (
+   655→            <ul className="space-y-1">
+   656→              {results.map((hit, i) => (
+   657→                <li key={`${hit.url}-${i}`}>
+   658→                  <button
+   659→                    onClick={() => onSelect(hit)}
+   660→                    className="group flex w-full items-center gap-3 rounded-md border border-border bg-background p-2.5 text-left transition-colors hover:bg-muted/50"
+   661→                  >
+   662→                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-muted">
+   663→                      <BookOpen className="h-4 w-4 text-foreground" />
+   664→                    </span>
+   665→                    <div className="min-w-0 flex-1">
+   666→                      <p className="truncate text-xs font-semibold text-foreground">
+   667→                        {hit.title}
+   668→                      </p>
+   669→                      <p className="truncate text-[10px] text-muted-foreground">
+   670→                        {hit.url}
+   671→                      </p>
+   672→                    </div>
+   673→                    <span className="hidden shrink-0 items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-1 text-[10px] font-medium text-muted-foreground transition-colors group-hover:bg-muted group-hover:text-foreground sm:inline-flex">
+   674→                      Load
+   675→                      <ArrowRight className="h-3 w-3" />
+   676→                    </span>
+   677→                    <a
+   678→                      href={hit.url}
+   679→                      target="_blank"
+   680→                      rel="noreferrer"
+   681→                      onClick={(e) => e.stopPropagation()}
+   682→                      className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+   683→                      title="Open in new tab"
+   684→                    >
+   685→                      <ExternalLink className="h-3.5 w-3.5" />
+   686→                    </a>
+   687→                  </button>
+   688→                </li>
+   689→              ))}
+   690→            </ul>
+   691→          )}
+   692→        </div>
+   693→      </ScrollArea>
+   694→
+   695→      {/* Footer hint */}
+   696→      <div className="border-t border-border px-3 py-2 text-center text-[10px] text-muted-foreground">
+   697→        Picking a manga loads its series URL into the parser — then hit{' '}
+   698→        <span className="font-medium text-foreground">Parse</span> to see chapters.
+   699→      </div>
+   700→    </div>
+   701→  )
+   702→}
+   703→
