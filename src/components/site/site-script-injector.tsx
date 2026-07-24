@@ -21,6 +21,33 @@ export function SiteScriptInjector() {
     const head = document.head
     const body = document.body
 
+    /** Safely re-create inline <script> nodes from an HTML string so they
+     *  actually execute (scripts embedded via innerHTML don't run). Any
+     *  error in a single script is contained so one bad admin snippet can't
+     *  break the whole page. */
+    const injectInlineScripts = (html: string, target: HTMLElement, key: string) => {
+      try {
+        const wrap = document.createElement('div')
+        wrap.innerHTML = html
+        wrap.querySelectorAll('script').forEach((oldScript) => {
+          try {
+            const newScript = document.createElement('script')
+            for (const attr of Array.from(oldScript.attributes)) {
+              newScript.setAttribute(attr.name, attr.value)
+            }
+            newScript.textContent = oldScript.textContent
+            target.appendChild(newScript)
+          } catch {
+            /* skip a single bad script node */
+          }
+        })
+        injected.current.add(key)
+      } catch (e) {
+        console.warn('[SiteScriptInjector] failed to inject inline script:', e)
+        injected.current.add(key) // don't retry forever
+      }
+    }
+
     // Favicon
     if (config.faviconUrl && !injected.current.has('favicon')) {
       let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-mg]')
@@ -38,60 +65,32 @@ export function SiteScriptInjector() {
     for (const p of config.adProviders) {
       const key = `prov-script-${p.id}`
       if (p.scriptUrl && !injected.current.has(key)) {
-        const s = document.createElement('script')
-        s.src = p.scriptUrl
-        s.async = true
-        if (p.clientId) s.setAttribute('data-ad-client', p.clientId)
-        s.setAttribute('data-mg', '1')
-        head.appendChild(s)
+        try {
+          const s = document.createElement('script')
+          s.src = p.scriptUrl
+          s.async = true
+          if (p.clientId) s.setAttribute('data-ad-client', p.clientId)
+          s.setAttribute('data-mg', '1')
+          head.appendChild(s)
+        } catch (e) {
+          console.warn('[SiteScriptInjector] failed to inject provider script:', e)
+        }
         injected.current.add(key)
       }
       const hkey = `prov-head-${p.id}`
       if (p.headScript && !injected.current.has(hkey)) {
-        // Wrap in a template so the script tags inside actually execute
-        const wrap = document.createElement('div')
-        wrap.innerHTML = p.headScript
-        // Move script elements to head (div-embedded scripts don't run)
-        wrap.querySelectorAll('script').forEach((oldScript) => {
-          const newScript = document.createElement('script')
-          for (const attr of Array.from(oldScript.attributes)) {
-            newScript.setAttribute(attr.name, attr.value)
-          }
-          newScript.textContent = oldScript.textContent
-          head.appendChild(newScript)
-        })
-        injected.current.add(hkey)
+        injectInlineScripts(p.headScript, head, hkey)
       }
     }
 
     // Custom head script
     if (config.customHeadScript && !injected.current.has('custom-head')) {
-      const wrap = document.createElement('div')
-      wrap.innerHTML = config.customHeadScript
-      wrap.querySelectorAll('script').forEach((oldScript) => {
-        const newScript = document.createElement('script')
-        for (const attr of Array.from(oldScript.attributes)) {
-          newScript.setAttribute(attr.name, attr.value)
-        }
-        newScript.textContent = oldScript.textContent
-        head.appendChild(newScript)
-      })
-      injected.current.add('custom-head')
+      injectInlineScripts(config.customHeadScript, head, 'custom-head')
     }
 
     // Custom body script
     if (config.customBodyScript && !injected.current.has('custom-body')) {
-      const wrap = document.createElement('div')
-      wrap.innerHTML = config.customBodyScript
-      wrap.querySelectorAll('script').forEach((oldScript) => {
-        const newScript = document.createElement('script')
-        for (const attr of Array.from(oldScript.attributes)) {
-          newScript.setAttribute(attr.name, attr.value)
-        }
-        newScript.textContent = oldScript.textContent
-        body.appendChild(newScript)
-      })
-      injected.current.add('custom-body')
+      injectInlineScripts(config.customBodyScript, body, 'custom-body')
     }
   }, [config])
 

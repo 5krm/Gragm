@@ -966,7 +966,15 @@ export function translate(lang: Lang, key: string, params?: Record<string, strin
   let str = dictionaries[lang]?.[key] ?? dictionaries.en[key] ?? key
   if (params) {
     for (const [k, v] of Object.entries(params)) {
-      str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v))
+      try {
+        // Escape any regex special chars in the placeholder name so a weird
+        // key can never throw and break rendering in production.
+        const safe = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        str = str.replace(new RegExp(`\\{${safe}\\}`, 'g'), String(v))
+      } catch {
+        // Last-resort plain replace if regex construction somehow fails.
+        str = str.split(`{${k}}`).join(String(v))
+      }
     }
   }
   return str

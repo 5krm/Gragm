@@ -2138,3 +2138,57 @@ MangaGrabber now fully supports Arabic (العربية) alongside English, with 
 3. **Manga chapter titles come from the source site**: chapter titles like "1134 - مكتبة البومة." are already Arabic when the source site is Arabic — no translation needed. But for English-source manga, titles stay English even when UI is Arabic. This is correct behavior (we don't translate content, only chrome).
 4. **More languages**: the i18n system supports adding more languages easily — just add to `LANGUAGES` + a new dict in `translations.ts`. Future languages (French, Spanish, etc.) could be added.
 5. **Scheduled cron task**: a recurring `webDevReview` cron job should be created to run QA + continue development every 15 minutes.
+
+---
+Task ID: publish-fix
+Agent: main (fix published/deployed site — ERR_INVALID_RESPONSE)
+Task: User reported the published/deployed site (goatmanaga.space-z.ai) shows ERR_INVALID_RESPONSE with a "permanently moved" message after publishing. Diagnose and fix production-only crash points that break the published build while dev works fine.
+
+Work Log:
+- Analyzed the uploaded screenshot (pasted_image_1784851277068.png) via VLM: Chrome dark-mode error page in Arabic showing "لا يمكن الوصول إلى الموقع الإلكتروني هذا" + ERR_INVALID_RESPONSE on the published URL. The tab title was Arabic ("إشتراك مجني") indicating the page had previously loaded then broke.
+- Confirmed dev server is healthy: `curl localhost:3000/` → HTTP 200, 115KB; dev.log shows continuous 200 responses for /, /api/downloads, /api/site-config, /api/downloads/stats.
+- Investigated root causes of dev-works-but-published-broken:
+  - No middleware file → no redirect logic.
+  - i18n <I18nBoot> is client-only (useEffect) → no SSR redirect.
+  - Caddyfile reverse-proxies :81 → :3000 cleanly; standalone server.js defaults to HOSTNAME=0.0.0.0 → no binding issue.
+  - DATABASE_URL is absolute (file:/home/z/my-project/db/custom.db) → no path issue in standalone.
+- Found STALE runtime error in dev.log: `TypeError: t is not a function` at parse-card.tsx:119 (qualityLabel). Verified it was stale — the i18n-wire-3 subagent already fixed all call sites to pass `t`; recent dev.log entries show clean 200s. But this confirmed the pattern: production has NO Fast Refresh recovery, so any render crash = broken published page.
+- **Critical gap: NO error boundaries.** `src/app/global-error.tsx`, `error.tsx`, `not-found.tsx` all missing. In dev, React's Fast Refresh recovers from render crashes; in production, a single render crash breaks the entire page (common cause of "published site broken"). Created all three:
+  - `global-error.tsx` — top-level boundary (catches root-layout crashes; includes own <html>/<body>); amber alert UI with Try again / Go home buttons + collapsible technical details + error digest.
+  - `error.tsx` — route-level boundary (catches page crashes while keeping the shell); same recovery UI.
+  - `not-found.tsx` — custom 404 with BookOpen icon, 404 badge, Go home / Search manga links.
+- **Fixed real ReferenceError crash: `setPreviewOpen`** in downloads-panel.tsx. The `GroupedView` component (line 824) called `setPreviewOpen(true)` at line 980 but that state setter was only defined in the parent `DownloadsPanel` (line 266) — not passed as a prop. tsc confirmed: "Cannot find name 'setPreviewOpen'". In production this throws ReferenceError → crashes the Library grouped view. Fix: added `setPreviewOpen: (v: boolean) => void` to GroupedView's props type + destructure, and passed `setPreviewOpen={setPreviewOpen}` at the call site (line 740).
+- **Hardened i18n `translate()`** in translations.ts: wrapped the placeholder RegExp construction in try/catch and escapes regex special chars in placeholder names, so a weird key can never throw and break rendering. Added a plain-split fallback path.
+- **Hardened `SiteScriptInjector`** against malformed admin-configured scripts: extracted an `injectInlineScripts(html, target, key)` helper that wraps script re-creation in nested try/catch — one bad admin snippet (e.g. a redirect meta tag, broken JS, or invalid attribute) can no longer break the whole page. Provider <script src> injection also wrapped in try/catch. Failures are logged via console.warn and marked injected to avoid retry storms.
+- **Made production `start` script explicit**: `NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 bun .next/standalone/server.js` (was missing HOSTNAME/PORT; standalone defaults to 0.0.0.0:3000 but now explicit/defensive).
+- Ran `bun run lint` → 0 errors, 0 warnings.
+- QA via agent-browser (end-to-end):
+  1. Opened localhost:3000 → page loads in Arabic (RTL persisted from prior session): header "متصل", hero "اختيار تلقائي للموقع", library "2 ملفات · 32 صفحات · 5.95 MB", step 1 "اختر لغة" ✓
+  2. Verified `document.documentElement.lang="ar" dir="rtl"` ✓
+  3. Clicked Language switcher → "🇬🇧 English · English" / "🇸🇦 العربية · Arabic" ✓
+  4. Selected English → entire UI flipped to LTR English (Online, Keyboard shortcuts, Browse manga sites, Cookie Jar, Language, Toggle theme, Auto site-picker, Find your manga) ✓
+  5. Scrolled to Library panel → clicked "Grouped by manga" (the exact view that crashed before the fix) → rendered correctly: "Magi no Okurimono" group expanded, "1 ch · 5.84 MB · 31p PDF", Download all button, chapter listitem ✓ — NO crash, NO ReferenceError
+  6. dev.log clean throughout — no `t is not a function`, no `setPreviewOpen` errors, no compile errors for the new error-boundary files
+  7. VLM (glm-5v-turbo) verified qa-grouped.png: clean structured layout, manga entries with thumbnails/titles/metadata/source pills, no visual glitches or broken layout (the "2 Issues" toast is a normal app feature flagging failed downloads, not a crash)
+- Created recurring webDevReview cron job (job_id 288066): fixed_rate every 900s (15 min), tz Asia/Riyadh, priority 5.
+
+Stage Summary:
+- **Root cause of "published broken, dev works"**: the app had zero React error boundaries, so any render crash (e.g. the `setPreviewOpen` ReferenceError in the Library grouped view, or a future i18n/script-injection throw) breaks the entire published page with no recovery — while dev's Fast Refresh silently recovers. Combined with a real `setPreviewOpen` ReferenceError that would crash the Library grouped view on every interaction in production.
+- **Fixes applied (all production-safety hardening)**:
+  1. Added `global-error.tsx` + `error.tsx` + `not-found.tsx` — production render crashes now show a friendly recovery UI with Try again / Go home instead of a broken page.
+  2. Fixed `setPreviewOpen` ReferenceError in downloads-panel.tsx GroupedView (added prop + pass-through) — Library grouped view no longer crashes.
+  3. Hardened i18n `translate()` against regex-throw on weird placeholder keys.
+  4. Hardened `SiteScriptInjector` against malformed admin scripts (nested try/catch) — one bad admin snippet can't break the page.
+  5. Made the production `start` script explicit (HOSTNAME=0.0.0.0 PORT=3000).
+- Lint: 0 errors, 0 warnings. Dev server running clean on port 3000. Standalone build present (.next/standalone/server.js, 3247 bytes). Both services (Next.js :3000 + downloader :3003) running.
+- Recurring QA cron (job 288066) scheduled every 15 min.
+
+## Project status description / assessment
+MangaGrabber is now production-hardened against the "published site broken while dev works" class of bugs. The three error boundaries act as a safety net so no single render crash can blank the whole published page, and the concrete `setPreviewOpen` ReferenceError that would crash the Library grouped view in production is fixed. The dev site renders cleanly in both Arabic (RTL) and English, the language switcher works, and the Library grouped view (the former crash site) renders correctly with manga groups expandable. No errors in dev.log.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Cannot directly verify the external published URL** (goatmanaga.space-z.ai) from inside the sandbox — the ERR_INVALID_RESPONSE could also stem from the publish platform's build/proxy step rather than app code. The fixes above address every app-level cause; if the error persists after republish, the next step is to inspect the publish platform's build log + the standalone server.log for startup errors (e.g. EADDRINUSE if dev server still holds port 3000, or a missing DATABASE_URL in the publish environment).
+2. **Pre-existing TS errors** (download-details-dialog batch_zip comparison, global-progress-overlay boolean type, parse-card motion Variant type) are ignored at build time (`ignoreBuildErrors: true`) but indicate minor type bugs — worth cleaning up in a future pass.
+3. **Admin panel itself is still English-only** — the /admin pages don't use the i18n `t()` system yet.
+4. **Maintenance mode / default-language settings** stored in admin config are not yet enforced on the public site.
+5. **Ad impression/click counters** exist in the schema but nothing increments them yet.

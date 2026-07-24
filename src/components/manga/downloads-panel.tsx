@@ -737,6 +737,7 @@ export function DownloadsPanel() {
               removeOne={removeOne}
               setSelectedItem={setSelectedItem}
               setDetailsOpen={setDetailsOpen}
+              setPreviewOpen={setPreviewOpen}
               maxDefault={MAX_DEFAULT}
               showAll={showAll}
               setShowAll={setShowAll}
@@ -826,6 +827,7 @@ function GroupedView({
   removeOne,
   setSelectedItem,
   setDetailsOpen,
+  setPreviewOpen,
   maxDefault,
   showAll,
   setShowAll,
@@ -839,6 +841,7 @@ function GroupedView({
   removeOne: { mutate: (id: string) => void }
   setSelectedItem: (d: DownloadItem) => void
   setDetailsOpen: (v: boolean) => void
+  setPreviewOpen: (v: boolean) => void
   maxDefault: number
   showAll: boolean
   setShowAll: (v: boolean) => void
