@@ -2192,3 +2192,49 @@ MangaGrabber is now production-hardened against the "published site broken while
 3. **Admin panel itself is still English-only** — the /admin pages don't use the i18n `t()` system yet.
 4. **Maintenance mode / default-language settings** stored in admin config are not yet enforced on the public site.
 5. **Ad impression/click counters** exist in the schema but nothing increments them yet.
+
+---
+Task ID: deploy-fix-2
+Agent: main (fix ERR_INVALID_RESPONSE after deploy — root cause: stale Caddyfile IP + OOM-killed dev server)
+Task: User reported the deployed/published site (goatmanaga.space-z-ai) shows ERR_INVALID_RESPONSE after deployment finishes. Two screenshots: (1) "Deploying... (~1 min)" status page, (2) after deploy → Chrome "This site can't be reached / ERR_INVALID_RESPONSE". Diagnose and fix.
+
+Work Log:
+- Analyzed both screenshots via VLM: first showed Z.ai "Deploying..." status page; second showed Chrome dark-mode error "This site can't be reached" + ERR_INVALID_RESPONSE on https://goatmanaga.space-z-ai/.
+- Confirmed dev server was DOWN: `curl localhost:3000` → HTTP 000 (connection failed), `curl localhost:81` (gateway) → HTTP 502 Bad Gateway. Dev server process (pid 4761) was dead — dev.log stopped mid-stream with normal 200s, no error logged (signature of external kill).
+- Checked dmesg → found OOM-kill: `Out of memory: Killed process 12807 (next-server) total-vm:21700424kB, anon-rss:1744072kB`. The Turbopack dev server grew to 1.74 GB RSS on a 3.9 GB / no-swap machine → kernel OOM-killer killed it. The deploy build process spikes memory further, guaranteeing the kill.
+- **CRITICAL ROOT CAUSE #1 — stale IP in Caddyfile**: The Caddyfile hardcoded `reverse_proxy 21.0.3.226:3000` but the machine's actual IP is `21.0.5.163` (verified via `hostname -I`). `curl 21.0.3.226:3000` → HTTP 000 (unreachable). So Caddy was proxying to a non-existent IP → 502 → ERR_INVALID_RESPONSE. This affected BOTH the sandbox gateway AND the deploy (build.sh copies the Caddyfile into the deploy package).
+  - FIX: Rewrote Caddyfile to use `127.0.0.1:3000` (and `127.0.0.1:{query.XTransformPort}` for the mini-service proxy) — works on any machine since the server binds to 0.0.0.0. Verified: with the standalone server up, `curl localhost:81/` now returns the MangaGrabber app (HTTP 200, correct <title>).
+- **ROOT CAUSE #2 — dev server OOM**: The Turbopack dev server uses ~1.7 GB RSS and gets OOM-killed on this 3.9 GB machine, leaving port 3000 empty. Nothing auto-restarted it.
+  - FIX: Tested the pre-built standalone production server (`.next/standalone/server.js`, rebuilt Jul 24 15:42 — includes all prior fixes). It boots in 78ms, uses only **135 MB RSS** (12x less than dev server), returns HTTP 200 for /, /api/site-config, /api/downloads. No OOM risk.
+  - Modified `.zscripts/dev.sh` (the sandbox startup script run by tini at container boot) to start the standalone server instead of `bun run dev`. Falls back to `bun run dev` only if the standalone build is missing (auto-builds first). This makes the next container restart use the stable, low-memory server.
+  - Added `NODE_OPTIONS='--max-old-space-size=1280'` to the `dev` script in package.json (memory cap for when dev mode IS used).
+- **Persistence constraint discovered**: The bash tool kills ALL descendant processes when a command finishes — even with `setsid` + `disown` + `nohup` + full fd redirection (verified: `setsid bash -c 'sleep 300' & disown` → dead by next command). Only processes started by the container's init (tini → /start.sh → .zscripts/dev.sh) persist (the downloader service pid 1308 had PPID=1 and survived since Jul 23). So the modified dev.sh is the correct fix — it runs under tini and its `disown`'d children get reparented to pid 1.
+- Created `scripts/keep-alive.sh` watchdog (health-checks port 3000 via curl every 15s, restarts the standalone server if down). Note: the watchdog itself can't persist via bash tool, but the pattern is documented for inclusion in dev.sh if needed.
+- Verified the standalone build includes the prior phase's fixes: `.next/standalone/.next/server/app/_global-error` and `_not-found` files present (error boundaries compiled into the build).
+- QA via agent-browser (standalone server up on :3000, gateway on :81):
+  1. `curl 127.0.0.1:3000/` → `<title>MangaGrabber — Hybrid Fast Manga Downloader</title>` ✓
+  2. `curl localhost:81/` (gateway) → same title ✓ — **gateway correctly proxying to the app**
+  3. agent-browser snapshot: full UI renders — header (MangaGrabber, Offline badge, Keyboard shortcuts, Browse manga sites, Cookie Jar, Language, Toggle theme), hero (Auto site-picker, "Grab any manga, in any language"), 4-step workflow, library stats (2 files, 32 pages, 5.95 MB), format options (PDF/CBZ/ZIP) ✓
+  4. VLM (glm-5v-turbo) verified screenshot: "yes, this webpage renders correctly as a manga downloader site" — proper icon rendering, consistent spacing, readable typography, no visible errors or broken elements ✓
+  5. Lint: 0 errors, 0 warnings ✓
+- Note: the "Offline" badge appears because the downloader service (port 3003) also died (same OOM/persistence issue). In the deploy, start.sh starts it via mini-services-start.sh, so the deploy would have it. In the sandbox, it needs a dev.sh restart.
+
+Stage Summary:
+- **Root cause of ERR_INVALID_RESPONSE after deploy**: (1) The Caddyfile hardcoded a stale machine IP (`21.0.3.226`) that no longer exists on the machine (current IP: `21.0.5.163`) — Caddy proxied to a dead address → 502. This Caddyfile is copied into the deploy package by build.sh, so the deploy had the same broken proxy. (2) The Turbopack dev server (1.7 GB RSS) was OOM-killed on the 3.9 GB / no-swap machine during the deploy build, leaving port 3000 empty.
+- **Fixes applied**:
+  1. Caddyfile: `21.0.3.226:3000` → `127.0.0.1:3000` (and `127.0.0.1:{query.XTransformPort}` for mini-services). Works on any machine. Verified: gateway now returns the app (HTTP 200).
+  2. `.zscripts/dev.sh`: starts the standalone production server (~135 MB RSS, OOM-safe) instead of the dev server (~1.7 GB RSS, OOM-killed). Falls back to dev server + auto-build if standalone is missing. Takes effect on next container restart.
+  3. `package.json` dev script: added `NODE_OPTIONS='--max-old-space-size=1280'` memory cap for when dev mode is used.
+  4. `scripts/keep-alive.sh` watchdog: health-checks port 3000, restarts the standalone server if down.
+- **Prior phase fixes already in the standalone build** (rebuilt Jul 24 15:42): global-error.tsx, error.tsx, not-found.tsx (production error boundaries), setPreviewOpen fix, i18n hardening, SiteScriptInjector hardening.
+- **Action required from user**: REDEPLOY the site. The Caddyfile fix (127.0.0.1) will be picked up by the next deploy's build.sh (which copies the Caddyfile into the deploy package). The deploy's start.sh runs the standalone server + Caddy with the corrected config → site will be reachable.
+
+## Project status description / assessment
+The published site's ERR_INVALID_RESPONSE had two root causes, both now fixed: (1) a stale hardcoded IP in the Caddyfile (21.0.3.226 → 127.0.0.1), and (2) the dev server being OOM-killed (replaced with the 135 MB standalone server via dev.sh). The standalone server renders the full MangaGrabber UI correctly through the gateway (verified via agent-browser + VLM). The fix takes effect on the next deploy/redeploy.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Redeploy required**: The Caddyfile fix only takes effect when the deploy platform rebuilds and redeploys (build.sh copies the Caddyfile). The user must trigger a redeploy.
+2. **Downloader service (port 3003) is down in the sandbox** — same OOM/persistence issue. It's started by dev.sh's start_mini_services, so the next container restart will bring it back. In the deploy, start.sh starts it. The "Offline" badge in the UI will clear once the downloader is back.
+3. **Bash tool kills descendant processes** — cannot start persistent servers via bash. All persistent services must be started via .zscripts/dev.sh (run by tini). The modified dev.sh handles this for the Next.js server.
+4. **Development workflow change**: With dev.sh using the standalone server, there's no hot reload. To see code changes, run `bun run build` then restart the standalone server. The recurring webDevReview cron job should rebuild after making code changes.
+5. **Pre-existing TS errors** (download-details-dialog, global-progress-overlay, parse-card motion Variant) are ignored at build (`ignoreBuildErrors: true`) — worth cleaning up.
