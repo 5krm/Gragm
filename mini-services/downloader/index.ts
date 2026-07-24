@@ -7,9 +7,9 @@ import sharp from 'sharp'
 import { PDFDocument } from 'pdf-lib'
 import { zipSync } from 'fflate'
 import { PrismaClient } from '@prisma/client'
-import { getChapterImages, BROWSER_HEADERS, isMangaDexUrl, getMangaDexChapterImages } from '../../shared/mangaParser'
-import { getDemoChapterImages } from '../../shared/demoData'
-import type { StartDownloadPayload, DownloadEvent, BypassSession } from '../../shared/types'
+import { getChapterImages, BROWSER_HEADERS, isMangaDexUrl, getMangaDexChapterImages } from '../../src/shared/mangaParser'
+import { getDemoChapterImages } from '../../src/shared/demoData'
+import type { StartDownloadPayload, DownloadEvent, BypassSession } from '../../src/shared/types'
 
 const PORT = 3003
 const DOWNLOAD_DIR = path.resolve(process.cwd(), 'download')

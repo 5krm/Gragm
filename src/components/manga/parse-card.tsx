@@ -67,6 +67,7 @@ import {
   getDomain,
 } from '@/lib/cookieJar'
 import { useI18n } from '@/lib/i18n'
+import { safeFetchJson } from '@/lib/safe-fetch'
 import { Clock } from 'lucide-react'
 import { languageFlag, languageName } from '@shared/repoSources'
 
@@ -220,15 +221,15 @@ export function ParseCard() {
     setSearchMeta(null)
 
     try {
-      const res = await fetch('/api/manga/unified-search', {
+      const r = await safeFetchJson<any>('/api/manga/unified-search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: searchQuery.trim(), lang: searchLang }),
       })
-      const data = await res.json()
+      const data = r.data || {}
 
-      if (!res.ok) {
-        setSearchError(data?.error || t('parse.searchFailed'))
+      if (!r.ok) {
+        setSearchError(data?.error || r.error || t('parse.searchFailed'))
         return
       }
 
@@ -257,15 +258,15 @@ export function ParseCard() {
     setSearchQuery('')
 
     try {
-      const res = await fetch('/api/manga/parse', {
+      const r = await safeFetchJson<any>('/api/manga/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: hit.url }),
       })
-      const data = await res.json()
-      if (!res.ok) {
-        setErrorPayload(data)
-        setParsing(false, data?.error || t('parse.parseError'))
+      const data = r.data || {}
+      if (!r.ok) {
+        setErrorPayload(data?.error ? data : { error: r.error || t('parse.parseError'), kind: 'network', detail: r.text?.slice(0, 300) })
+        setParsing(false, data?.error || r.error || t('parse.parseError'))
         // Re-open advanced panel so the user can use bypass options
         setAdvancedOpen(true)
         return
@@ -292,7 +293,7 @@ export function ParseCard() {
     const useManual = manualCookies.trim() && manualOpen
 
     try {
-      const res = await fetch('/api/manga/parse', {
+      const r = await safeFetchJson<any>('/api/manga/parse', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -302,11 +303,11 @@ export function ParseCard() {
           manualUserAgent: useManual ? manualUA : undefined,
         }),
       })
-      const data = await res.json()
+      const data = r.data || {}
 
-      if (!res.ok) {
-        setErrorPayload(data)
-        setParsing(false, data?.error || data?.detail || t('parse.parseError'))
+      if (!r.ok) {
+        setErrorPayload(data?.error ? data : { error: r.error || t('parse.parseError'), kind: 'network', detail: r.text?.slice(0, 300) })
+        setParsing(false, data?.error || data?.detail || r.error || t('parse.parseError'))
         if (useManual) {
           saveBypassCookies(url, manualCookies, manualUA)
           setSavedBypasses(getAllSavedBypasses())
