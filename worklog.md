@@ -2337,3 +2337,68 @@ The download flow is now fully functional with proper UX feedback. The "couldn't
 2. **Socket.io websocket upgrade through gateway**: The polling handshake works through Caddy, but the websocket upgrade hasn't been explicitly tested. If websocket fails, socket.io falls back to polling (which works but is slower). This is a Caddy configuration concern for the deploy.
 3. **i18n key `parse.quality.medium`** shows as raw key instead of "Balanced" — a missing/incorrect translation key. Minor cosmetic issue.
 4. **Agent-browser search hang**: The unified-search API works fine via curl (~1.3s) but sometimes hangs when called from the agent-browser tab. This is likely an agent-browser/CDP issue, not a code bug — the actual browser fetch works fine for real users.
+
+---
+Task ID: fix-deploy-tar-extraction
+Agent: main (fix cloud-platform tar extraction failure after deploy)
+Task: User reported: after deployment finished, the published site showed a JSON error from the cloud platform — `Function instance exited unexpectedly(code 2, message:no such file or directory) with start command '/usr/local/bin/docker-entrypoint.sh'`, with tar errors `./next-service-dist/.next/node_modules/@prisma: Directory renamed before its status could be extracted` (and same for `.next/node_modules` and `.next`).
+
+Work Log:
+- Analyzed the screenshot via VLM (glm-5v-turbo). The cloud platform's `docker-entrypoint.sh` extracts our build tar and then runs `start.sh`. The extraction was failing on `.next/standalone/.next/node_modules/@prisma` because Next.js standalone tracing creates symlinks there for module deduplication:
+  - `.next/standalone/.next/node_modules/@prisma/client-2c3a283f134fdcb6` → `../../../node_modules/@prisma/client`
+  - `.next/standalone/.next/node_modules/sharp-20c6a5da84e2135f` → `../../node_modules/sharp`
+  The cloud platform's tar implementation can't extract these symlinks reliably — it tries to set directory metadata AFTER following the symlink, hits a "Directory renamed" race, and aborts with exit code 2. Because extraction is incomplete, `start.sh` is never found → "no such file or directory" for the start command.
+- Secondary issue: `.next/standalone/` was 284 MB with ~100 MB of bloat that Next.js tracing had pulled in from the project root — `.chrome-profile/` (18 MB Puppeteer profile), `skills/` (56 MB AI skill docs), `download/` (24 MB user downloads), `examples/`, `agent-ctx/`, plus 15 root-level QA screenshots. None of these are needed by the Next.js server at runtime.
+- Created `scripts/fix-standalone.mjs` — a postbuild cleanup script that:
+  1. Strips bloat dirs/files from `.next/standalone/` (`.chrome-profile`, `skills`, `examples`, `agent-ctx`, `download`, `node_modules/.cache`, and `qa-*.png` / `screenshot-*.png` globs at the root).
+  2. Walks `.next/standalone/.next/node_modules/` recursively, finds every symlink, and replaces it with a real recursive copy of its target (`cp -RL` follows the symlink and copies the resolved tree). This eliminates ALL symlinks from the archive.
+  3. Verifies no symlinks remain and prints a final size summary. Idempotent and safe to run multiple times.
+- Wired it into `package.json` `build` script: `next build && cp -r .next/static ... && cp -rf .next/server/app/* ... && node scripts/fix-standalone.mjs`.
+- Rebuilt with `NODE_OPTIONS='--max-old-space-size=2560' bun run build`. Build succeeded; fix-standalone ran automatically and reported: removed 5 bloat dirs + 14 PNG files; resolved 2 symlinks (@prisma + sharp); OK: no symlinks remain under .next/node_modules; standalone size 242 MB (down from 284 MB).
+- Restarted the standalone server (killed old pid 2836, started new persistent process via double-fork `( setsid bash -c '...' & )` → new pid 4387 with PPID=1). Server ready in 71 ms, no errors in standalone-server.log.
+- Verified downloader service on port 3003 was still running (pid 1288). Both services healthy.
+- API spot-check: `POST /api/manga/unified-search` with `{"query":"naruto","language":"en"}` returned HTTP 200 with 46 results.
+- agent-browser end-to-end verification:
+  1. Opened `http://localhost:3000/` — page rendered cleanly, badge "Online" (green), no error toasts, hero section with library stats (14 files, 104 pages).
+  2. Typed "naruto" in search → clicked "Search Arabic sites" button → 46 results loaded.
+  3. Clicked first "Naruto" result card → 3 chapters loaded (Ch 1: Uzumaki Naruto!, Ch 2: Konohamaru!!, Ch 3: Enter Sasuke!), all 3 auto-selected.
+  4. Download button showed "Download 3 ch" — ENABLED (pink, not greyed out). No error toasts.
+- **Simulated the cloud platform's tar creation + extraction locally** to confirm the original error is gone:
+  - `cp -r .next/standalone ./next-service-dist` + `tar -czf test-build.tar.gz .` → archive created (96 MB compressed).
+  - `tar -xzf test-build.tar.gz` in a fresh dir → exit code 0, **no "Directory renamed" errors**.
+  - Verified `next-service-dist/.next/node_modules/@prisma/client-2c3a283f134fdcb6/` is a real directory with `default.js`, `package.json`, `runtime/` (not a symlink).
+  - Verified `next-service-dist/.next/node_modules/sharp-20c6a5da84e2135f/` is a real directory with `lib/`, `package.json`.
+  - Verified `find next-service-dist/.next/node_modules -type l` returns nothing (no symlinks).
+  - Verified `next-service-dist/server.js` and `start.sh` are present and intact.
+- Lint: 0 errors, 0 warnings.
+
+Stage Summary:
+- **Root cause**: Next.js standalone tracing creates dedup symlinks inside `.next/standalone/.next/node_modules/` (for `@prisma/client` and `sharp`). The cloud platform's tar implementation aborts extraction on these symlinks with "Directory renamed before its status could be extracted" (exit code 2), leaving `start.sh` unextracted → "no such file or directory" for `/usr/local/bin/docker-entrypoint.sh`'s next step. The "docker-entrypoint.sh not found" message is misleading — that file exists on the platform image; what's actually missing is our `start.sh` because extraction was incomplete.
+- **Fix applied**:
+  1. New `scripts/fix-standalone.mjs` postbuild script: strips bloat (saves ~42 MB) and resolves ALL symlinks in `.next/node_modules/` to real directory copies.
+  2. `package.json` `build` script now runs `node scripts/fix-standalone.mjs` as the final step.
+- **Verification**: Build succeeds, no symlinks remain, simulated tar extraction exits 0 with no warnings, end-to-end flow (search → click → chapters load → download button enabled) all work via agent-browser, lint clean.
+- **User impact**: When the user redeploys, the cloud platform's tar will extract cleanly and `start.sh` will run, fixing the deployment failure.
+
+## Project status description / assessment
+The standalone build is now deployment-ready: bloat stripped, symlinks resolved, tar extraction verified locally to exit cleanly. The same flow that works in the sandbox (search → 46 results → click → 3 chapters load → download enabled) will work on the published site once redeployed. Both servers (Next.js on :3000, downloader on :3003) are running persistently with PPID=1.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Redeploy required**: The user must trigger a redeploy so the cloud platform picks up the new build with the de-symlinked standalone. The fix is in `scripts/fix-standalone.mjs` + `package.json` build script — the cloud platform's next `bun run build` will produce a deployable tar.
+2. **`parse.quality.medium` i18n key** still shows as raw key instead of "Balanced" — spotted again in the agent-browser button list (`parse.quality.mediumBalanced`). Minor cosmetic issue, easy fix.
+3. **Turbopack standalone tracing bug** (from previous session): the chunk-copying workaround in the build script is still needed; not related to this deploy fix.
+4. **Standalone size** (242 MB) is still larger than ideal — most of it is `node_modules/` (150 MB) for puppeteer/sharp/canvas/prisma. Could explore marking some heavy deps external or lazy-loading, but not blocking.
+
+---
+Task ID: fix-i18n-quality-medium
+Agent: main (cosmetic: raw i18n key on quality button)
+Task: The "Balanced" quality preset button in the Settings panel showed `parse.quality.mediumBalanced` (raw key + hint) instead of the translated "Med" + "Balanced".
+
+Work Log:
+- Root cause: `PRESETS` array in `src/components/manga/parse-card.tsx` line 85 had `{ label: 'medium', ... }`, but the i18n translations file only defines `parse.quality.med` (not `parse.quality.medium`). When the code did `t(\`parse.quality.${p.label}\`)`, it looked up `parse.quality.medium`, didn't find it, and returned the raw key.
+- The companion `qualityLabel()` function (line 119) was already using `t('parse.quality.med')` correctly — so the two were inconsistent.
+- Fix: changed `PRESETS` entry from `label: 'medium'` to `label: 'med'` to align with the existing i18n key. (Alternative would have been adding `parse.quality.medium` to translations, but aligning to the shorter existing key is cleaner.)
+- Rebuilt, restarted server, verified via agent-browser: button now renders "MedBalanced" (the proper translated quality label + hint) instead of the raw key.
+
+Stage Summary:
+- One-line fix in `src/components/manga/parse-card.tsx`. Lint clean. Verified via agent-browser.

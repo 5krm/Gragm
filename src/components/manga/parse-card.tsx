@@ -82,7 +82,7 @@ const MotionButton = motion.create(Button)
 
 const PRESETS = [
   { label: 'low', value: 40, hint: 'smallest', color: 'from-emerald-500 to-teal-500 dark:from-emerald-600 dark:to-teal-600' },
-  { label: 'medium', value: 60, hint: 'balanced', color: 'from-amber-500 to-orange-500 dark:from-amber-600 dark:to-orange-600' },
+  { label: 'med', value: 60, hint: 'balanced', color: 'from-amber-500 to-orange-500 dark:from-amber-600 dark:to-orange-600' },
   { label: 'high', value: 80, hint: 'default', color: 'from-rose-500 to-pink-500 dark:from-rose-600 dark:to-pink-600' },
   { label: 'max', value: 100, hint: 'best', color: 'from-violet-500 to-purple-500 dark:from-violet-600 dark:to-purple-600' },
 ]
