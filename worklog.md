@@ -2402,3 +2402,68 @@ Work Log:
 
 Stage Summary:
 - One-line fix in `src/components/manga/parse-card.tsx`. Lint clean. Verified via agent-browser.
+
+---
+Task ID: fix-dialog-centering-and-downloader-diagnostics
+Agent: main (fix popup centering + downloader service diagnostics)
+Task: User reported on the deployed site: (1) "Downloader service not reachable — click to reconnect" badge showing Offline, (2) "Browse manga sites" popup appears on the right side instead of centered, (3) cookies popup should also be centered like the Keyboard Shortcuts dialog.
+
+Work Log:
+- Analyzed 4 user-uploaded screenshots via VLM:
+  - Screenshot 1: "Offline" badge with "Downloader service not reachable — click to reconnect" banner.
+  - Screenshot 2: Keyboard Shortcuts dialog — properly centered with dark overlay (this is the reference for how the other dialogs should look).
+  - Screenshot 3: "Browse manga sites" popup — on the RIGHT side of the screen, not centered.
+  - Screenshot 4: Cookie Jar popup — centered (but user wants to ensure it stays centered).
+
+- **Root cause of dialog positioning issue**: The `RepoBrowserDialog` used `position: fixed` with `inset-0` + `flex items-center justify-center`, BUT it was rendered inside `parse-card.tsx` which contains many Framer Motion `motion.*` elements. Framer Motion sets `transform` / `will-change: transform` on these elements, which creates a CSS containing block for `position: fixed` descendants. So the dialog's `fixed inset-0` was relative to the nearest transformed ancestor (the parse-card's motion container), NOT the viewport — causing it to appear off-center (on the right side where the parse-card is).
+  - The `CookieJarPanel` had the same potential issue (rendered inside the `<header>` which has `backdrop-blur` — `backdrop-filter` also creates a containing block for fixed descendants in Chrome/WebKit).
+  - The `KeyboardShortcutsDialog` worked correctly because it uses Radix UI's `Dialog` component, which renders via a React Portal to `document.body` — escaping all parent containing blocks.
+
+- **Fix 1 — RepoBrowserDialog** (`src/components/manga/repo-browser-dialog.tsx`):
+  - Added `import { createPortal } from 'react-dom'`.
+  - Wrapped the `<DialogInner>` in `createPortal(..., document.body)` so the `fixed inset-0` overlay is always relative to the viewport, regardless of parent transforms.
+  - Bumped z-index from `z-50` to `z-[200]` to ensure it sits above other dialogs.
+  - Darkened the overlay from `bg-black/50` to `bg-black/60` for better focus.
+
+- **Fix 2 — CookieJarPanel** (`src/components/manga/cookie-jar-panel.tsx`):
+  - Added `import { createPortal } from 'react-dom'`.
+  - Wrapped the entire `<AnimatePresence>` block in `createPortal(..., document.body)` so the `fixed inset-0` overlay is always relative to the viewport, regardless of the header's `backdrop-blur`.
+  - Bumped z-index from `z-[100]` to `z-[200]` to match RepoBrowserDialog.
+  - Added `return null` for the `!open` case (previously the `AnimatePresence` handled it internally; now the early return is explicit).
+
+- **Fix 3 — Downloader service health check** (new API + store + header):
+  - Created `src/app/api/downloader/health/route.ts` — a server-side health check that fetches `http://localhost:3003/?EIO=4&transport=polling` directly (no gateway involved). Returns `{ ok, reachable, socketIo, elapsed, message }`. This works even when the socket.io client can't connect through the cloud platform's gateway, because the Next.js server talks to the downloader service on localhost.
+  - Added `serviceHealth` state to the download store (`'unknown' | 'healthy' | 'unreachable' | 'checking'`).
+  - Added `checkHealth()` async action to the store — calls `/api/downloader/health` and updates `serviceHealth`.
+  - Updated the header badge to use `serviceHealth`:
+    - Green "Online" — socket connected + service ok.
+    - Amber "Connecting…" — socket not connected BUT health check says service is healthy (gateway is blocking the real-time connection; service is up).
+    - Red "Offline" — socket not connected AND health check says service is unreachable.
+  - The badge click handler now calls `checkHealth()` and shows different toast messages: "Reconnecting… The service is running — the gateway may be blocking the real-time connection." vs "Service unreachable — the download service is not responding."
+  - The header `useEffect` now calls `checkHealth()` on mount and every 10s when the socket is offline.
+  - Added `reconnectionDelayMax: 5000` to the socket.io options so reconnection attempts don't back off too aggressively.
+  - Added 4 new i18n keys (EN + AR): `header.connecting`, `header.serviceDown`, `header.serviceDownDesc`, and updated `header.reconnectingDesc` to mention the gateway.
+
+- Rebuilt with `NODE_OPTIONS='--max-old-space-size=2560' bun run build` (succeeded, fix-standalone ran clean).
+- Restarted standalone server (pid ~5500s range, PPID=1).
+- Verified health API: `curl http://localhost:3000/api/downloader/health` → `{"ok":true,"reachable":true,"elapsed":11,"socketIo":true,"message":"Downloader service is healthy"}`.
+- Verified via agent-browser:
+  1. Opened home → badge "Online" (green).
+  2. Clicked "Browse manga sites" (Boxes icon) → popup is **centered** on screen with dark overlay (confirmed by VLM: "centered on the screen, positioned in the middle both horizontally and vertically").
+  3. Clicked Cookie Jar icon → popup is **centered** on screen with dark overlay (confirmed by VLM: "centered on the screen, positioned in the middle of the viewport, both horizontally and vertically").
+  4. No console errors.
+- Lint: 0 errors, 0 warnings.
+
+Stage Summary:
+- **Dialog centering fixed**: Both `RepoBrowserDialog` and `CookieJarPanel` now render via `createPortal(..., document.body)`, escaping all parent CSS containing blocks (Framer Motion transforms, header `backdrop-blur`). Both are confirmed centered via agent-browser + VLM.
+- **Downloader diagnostics added**: New `/api/downloader/health` API checks the service server-side (no gateway). The header badge now shows three states: Online (green) / Connecting (amber, service up but socket blocked) / Offline (red, service down). Toast messages distinguish "gateway blocking" from "service down".
+- **Socket.io robustness**: Added `reconnectionDelayMax: 5000` to prevent excessive backoff.
+- **Verification**: Both popups centered, health API returns healthy, badge shows Online, no errors, lint clean.
+
+## Project status description / assessment
+The dialog positioning issues are fixed — both "Browse manga sites" and "Cookie Jar" popups now render via React Portals to `document.body`, guaranteeing they're centered relative to the viewport regardless of parent CSS transforms/filters. The downloader service diagnostics are improved with a server-side health check API that works even when the socket.io connection fails through the gateway. The badge now shows three states (Online/Connecting/Offline) with helpful toast messages.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Redeploy required**: The user must trigger a redeploy to pick up: (a) the portal fixes for centered popups, (b) the health check API, (c) the improved badge diagnostics, (d) the previous session's tar extraction fix.
+2. **Socket.io through cloud gateway**: If the health check shows the service is healthy but the socket won't connect, the issue is the cloud platform's gateway blocking WebSocket upgrades or long-polling requests. In that case, an HTTP-based download API (Next.js server proxies to downloader service on localhost:3003) would be needed as a fallback. This is a larger feature — implement only if the health check confirms the socket issue on the deployed site.
+3. **Previous session's deploy fix (tar extraction)**: The `scripts/fix-standalone.mjs` symlink resolution is still in the build — the redeploy will pick this up too.

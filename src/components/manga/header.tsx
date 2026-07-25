@@ -55,7 +55,10 @@ function useCookieCount() {
 export function Header() {
   const connected = useDownloadStore((s) => s.connected)
   const serviceOk = useDownloadStore((s) => s.serviceOk)
+  const serviceHealth = useDownloadStore((s) => s.serviceHealth)
   const connect = useDownloadStore((s) => s.connect)
+  const checkHealth = useDownloadStore((s) => s.checkHealth)
+  const ensureConnected = useDownloadStore((s) => s.ensureConnected)
   const isDownloading = useDownloadStore((s) => s.isDownloading)
   const { setTheme, theme } = useTheme()
   const [cookieOpen, setCookieOpen] = useState(false)
@@ -72,12 +75,20 @@ export function Header() {
 
   useEffect(() => {
     connect()
+    // Also run a server-side health check — if the socket fails through the
+    // gateway but the service is actually up, the badge can show a more
+    // helpful message.
+    checkHealth()
     const id = setInterval(() => {
       const s = useDownloadStore.getState().socket
       s?.emit('ping-service')
+      // Re-check health periodically when the socket is offline.
+      if (!useDownloadStore.getState().connected) {
+        checkHealth()
+      }
     }, 10000)
     return () => clearInterval(id)
-  }, [connect])
+  }, [connect, checkHealth])
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur">
@@ -114,18 +125,27 @@ export function Header() {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     if (connected && serviceOk) return
-                    useDownloadStore.getState().ensureConnected()
+                    ensureConnected()
+                    // Run a server-side health check to distinguish
+                    // "service is down" from "gateway is blocking the socket".
+                    const healthy = await checkHealth()
                     toast({
-                      title: t('header.reconnecting'),
-                      description: t('header.reconnectingDesc'),
+                      title: healthy
+                        ? t('header.reconnecting')
+                        : t('header.serviceDown'),
+                      description: healthy
+                        ? t('header.reconnectingDesc')
+                        : t('header.serviceDownDesc'),
                     })
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                     connected && serviceOk
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400'
-                      : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/40 cursor-pointer'
+                      : serviceHealth === 'healthy'
+                        ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-900/40 cursor-pointer'
+                        : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/40 cursor-pointer'
                   }`}
                   title={connected && serviceOk ? undefined : t('header.reconnectingDesc')}
                 >
@@ -134,13 +154,19 @@ export function Header() {
                   ) : (
                     <WifiOff className="h-3.5 w-3.5 animate-pulse" />
                   )}
-                  {connected && serviceOk ? t('common.online') : t('common.offline')}
+                  {connected && serviceOk
+                    ? t('common.online')
+                    : serviceHealth === 'healthy'
+                      ? t('header.connecting')
+                      : t('common.offline')}
                 </button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
                 {connected && serviceOk
                   ? t('header.online.tooltip')
-                  : t('header.offline.tooltip')}
+                  : serviceHealth === 'healthy'
+                    ? t('header.offline.tooltip')
+                    : t('header.offline.tooltip')}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

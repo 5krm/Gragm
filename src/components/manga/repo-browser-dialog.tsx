@@ -15,6 +15,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Search,
@@ -72,12 +73,18 @@ const REPO_DOT: Record<string, string> = {
 export function RepoBrowserDialog({ open, onClose, onSelectSource }: Props) {
   // The inner component only mounts when `open` becomes true, so its useState
   // initializers (step=1, site=null) run fresh on each open — no effect needed.
-  if (!open) return null
-  return (
+  //
+  // Render via a Portal to document.body so the `fixed inset-0` overlay is
+  // always relative to the viewport — not to a Framer Motion ancestor (which
+  // sets `transform`/`will-change` and creates a CSS containing block that
+  // breaks `position: fixed`).
+  if (!open || typeof document === 'undefined') return null
+  return createPortal(
     <DialogInner
       onClose={onClose}
       onSelectSource={onSelectSource}
-    />
+    />,
+    document.body,
   )
 }
 
@@ -110,7 +117,7 @@ function DialogInner({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="repo-dialog-title"

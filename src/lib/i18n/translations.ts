@@ -74,7 +74,10 @@ export const en: Dict = {
   'header.language.tooltip': 'Switch site language',
   'header.tagline': 'Hybrid Downloader · PDF · CBZ · ZIP',
   'header.reconnecting': 'Reconnecting…',
-  'header.reconnectingDesc': 'Attempting to reconnect to the download service.',
+  'header.reconnectingDesc': 'Attempting to reconnect to the download service. The service is running — the gateway may be blocking the real-time connection.',
+  'header.connecting': 'Connecting…',
+  'header.serviceDown': 'Service unreachable',
+  'header.serviceDownDesc': 'The download service is not responding. It may be starting up or crashed. Please try again in a moment.',
 
   // ── footer ──────────────────────────────────────────────────────────────
   'footer.noDownloads': 'No downloads yet',
@@ -554,7 +557,10 @@ export const ar: Dict = {
   'header.language.tooltip': 'تبديل لغة الموقع',
   'header.tagline': 'محلّل هجين · PDF · CBZ · ZIP',
   'header.reconnecting': 'إعادة الاتصال…',
-  'header.reconnectingDesc': 'محاولة إعادة الاتصال بخدمة التحميل.',
+  'header.reconnectingDesc': 'محاولة إعادة الاتصال بخدمة التحميل. الخدمة تعمل — قد تكون البوابة تمنع الاتصال المباشر.',
+  'header.connecting': 'جارٍ الاتصال…',
+  'header.serviceDown': 'الخدمة غير متاحة',
+  'header.serviceDownDesc': 'خدمة التحميل لا تستجيب. قد تكون قيد التشغيل أو متوقفة. حاول مرة أخرى بعد لحظات.',
 
   // ── footer ──────────────────────────────────────────────────────────────
   'footer.noDownloads': 'لا تحميلات بعد',

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Cookie,
@@ -150,16 +151,22 @@ export function CookieJarPanel({ open, onClose }: Props) {
     toast({ title: 'Filled User-Agent from your browser' })
   }
 
-  return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          key="cookie-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[100] grid place-items-center bg-black/70 backdrop-blur-md p-4"
+  // Render via a Portal to document.body so the `fixed inset-0` overlay is
+  // always relative to the viewport. The header has `backdrop-blur` which
+  // creates a CSS containing block that breaks `position: fixed` for
+  // descendants in Chrome/WebKit — without the Portal the dialog would be
+  // positioned relative to the header, not the viewport.
+  if (typeof document !== 'undefined' && open) {
+    return createPortal(
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="cookie-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-[200] grid place-items-center bg-black/70 backdrop-blur-md p-4"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -434,8 +441,11 @@ export function CookieJarPanel({ open, onClose }: Props) {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
-  )
+      </AnimatePresence>,
+      document.body,
+    )
+  }
+  return null
 }
 
 /* --------------------------- Sub-components --------------------------- */

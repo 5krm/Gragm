@@ -30,6 +30,8 @@ interface DownloadState {
   socket: Socket | null
   connected: boolean
   serviceOk: boolean
+  /** Result of the server-side health check (independent of the socket). */
+  serviceHealth: 'unknown' | 'healthy' | 'unreachable' | 'checking'
 
   // active job
   isDownloading: boolean
@@ -49,6 +51,8 @@ interface DownloadState {
   disconnect: () => void
   /** Try to reconnect the socket if it's not connected. Returns true if connected. */
   ensureConnected: () => boolean
+  /** Check the downloader service health via the Next.js server (no gateway). */
+  checkHealth: () => Promise<boolean>
   startDownload: (payload: StartDownloadPayload) => boolean
   retryFailed: () => boolean
   retryChapter: (chapterIndex: number) => boolean
@@ -64,6 +68,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
   socket: null,
   connected: false,
   serviceOk: false,
+  serviceHealth: 'unknown',
 
   isDownloading: false,
   jobId: null,
@@ -102,6 +107,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           reconnection: true,
           reconnectionAttempts: Infinity,
           reconnectionDelay: 1500,
+          reconnectionDelayMax: 5000,
           timeout: 10000,
         })
       : io({
@@ -113,6 +119,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
           reconnection: true,
           reconnectionAttempts: Infinity,
           reconnectionDelay: 1500,
+          reconnectionDelayMax: 5000,
           timeout: 10000,
         })
 
@@ -276,6 +283,23 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
     // No socket at all — create a fresh one
     get().connect()
     return false
+  },
+
+  checkHealth: async () => {
+    set({ serviceHealth: 'checking' })
+    try {
+      const res = await fetch('/api/downloader/health', { cache: 'no-store' })
+      const data = await res.json().catch(() => ({ ok: false }))
+      if (data.ok) {
+        set({ serviceHealth: 'healthy' })
+        return true
+      }
+      set({ serviceHealth: 'unreachable' })
+      return false
+    } catch {
+      set({ serviceHealth: 'unreachable' })
+      return false
+    }
   },
 
   startDownload: (payload) => {
