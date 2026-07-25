@@ -40,6 +40,7 @@ import { formatBytes, formatDuration } from '@/lib/format'
 import { useTheme } from 'next-themes'
 import { EASE_OUT } from '@/lib/motion'
 import { useI18n } from '@/lib/i18n'
+import { useToast } from '@/hooks/use-toast'
 
 /** Relative time formatter for log timestamps */
 function relativeTime(ts: number, t: (k: string, p?: Record<string, string | number>) => string): string {
@@ -117,10 +118,12 @@ export function ProgressPanel() {
     retryFailed,
     retryChapter,
     connected,
+    serviceOk,
   } = useDownloadStore()
   const { manga, selected, settings } = useSession()
   const { resolvedTheme } = useTheme()
   const { t } = useI18n()
+  const { toast } = useToast()
 
   const elapsed = useElapsed(startedAt, isDownloading)
 
@@ -132,13 +135,22 @@ export function ProgressPanel() {
   const [viewMode, setViewMode] = useState<'list' | 'timeline'>('list')
   const [logVisible, setLogVisible] = useState(true)
 
+  // Full health: socket connected AND service responded to ping
+  const isServiceReady = connected && serviceOk
+
   const onStart = () => {
-    if (!manga) return
+    if (!manga) {
+      toast({ title: t('progress.noManga'), description: t('progress.noMangaDesc'), variant: 'destructive' })
+      return
+    }
     const list = manga.chapters
       .filter((c) => selected.has(c.number))
       .sort((a, b) => a.number - b.number)
-    if (!list.length) return
-    startDownload({
+    if (!list.length) {
+      toast({ title: t('progress.noChapters'), description: t('progress.noChaptersDesc'), variant: 'destructive' })
+      return
+    }
+    const ok = startDownload({
       mangaUrl: manga.url,
       mangaTitle: manga.title,
       coverUrl: manga.coverUrl,
@@ -150,10 +162,27 @@ export function ProgressPanel() {
       pdfMetadata: settings.pdfMetadata,
       batchZip: settings.batchZip,
     })
+    if (!ok) {
+      toast({
+        title: t('progress.reconnecting'),
+        description: t('progress.reconnectingDesc'),
+        variant: 'destructive',
+      })
+    } else {
+      toast({
+        title: t('progress.downloadStarted'),
+        description: t('progress.downloadStartedDesc', { count: list.length }),
+      })
+    }
   }
 
   const onRetry = () => {
-    retryFailed()
+    const ok = retryFailed()
+    if (!ok && connected) {
+      toast({ title: t('progress.noFailed'), description: t('progress.noFailedDesc'), variant: 'destructive' })
+    } else if (!ok) {
+      toast({ title: t('progress.reconnecting'), description: t('progress.reconnectingDesc'), variant: 'destructive' })
+    }
   }
 
   const done = chapters.filter((c) => c.status === 'done').length
@@ -261,7 +290,7 @@ export function ProgressPanel() {
                   size="sm"
                   className="h-8 gap-1.5 bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500 text-white text-xs transition-colors"
                   onClick={onRetry}
-                  disabled={!connected}
+                  disabled={!isServiceReady}
                   title={t('progress.retryFailedTitle', { count: failed })}
                 >
                   <RotateCw className="h-3.5 w-3.5 animate-spin" />
@@ -271,8 +300,9 @@ export function ProgressPanel() {
               <Button
                 size="sm"
                 className="h-8 gap-1 bg-rose-600 dark:bg-rose-500 text-xs hover:bg-rose-700 dark:hover:bg-rose-600"
-                disabled={!manga || selected.size === 0 || !connected}
+                disabled={!manga || selected.size === 0 || !isServiceReady}
                 onClick={onStart}
+                title={!isServiceReady ? t('progress.reconnectingDesc') : undefined}
               >
                 <Download className="h-3.5 w-3.5" />
                 {selected.size > 0 ? t('progress.downloadChapters', { count: selected.size }) : t('common.download')}

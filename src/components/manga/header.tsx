@@ -108,24 +108,34 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Service status */}
+          {/* Service status — click to reconnect when offline */}
           <TooltipProvider delayDuration={300}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (connected && serviceOk) return
+                    useDownloadStore.getState().ensureConnected()
+                    toast({
+                      title: t('header.reconnecting'),
+                      description: t('header.reconnectingDesc'),
+                    })
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                     connected && serviceOk
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400'
-                      : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400'
+                      : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-400 dark:hover:bg-rose-900/40 cursor-pointer'
                   }`}
+                  title={connected && serviceOk ? undefined : t('header.reconnectingDesc')}
                 >
                   {connected && serviceOk ? (
                     <Wifi className="h-3.5 w-3.5" />
                   ) : (
-                    <WifiOff className="h-3.5 w-3.5" />
+                    <WifiOff className="h-3.5 w-3.5 animate-pulse" />
                   )}
                   {connected && serviceOk ? t('common.online') : t('common.offline')}
-                </span>
+                </button>
               </TooltipTrigger>
               <TooltipContent className="text-xs">
                 {connected && serviceOk

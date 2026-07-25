@@ -47,9 +47,11 @@ interface DownloadState {
   // actions
   connect: () => void
   disconnect: () => void
-  startDownload: (payload: StartDownloadPayload) => void
-  retryFailed: () => void
-  retryChapter: (chapterIndex: number) => void
+  /** Try to reconnect the socket if it's not connected. Returns true if connected. */
+  ensureConnected: () => boolean
+  startDownload: (payload: StartDownloadPayload) => boolean
+  retryFailed: () => boolean
+  retryChapter: (chapterIndex: number) => boolean
   cancelDownload: () => void
   reset: () => void
   clearLog: () => void
@@ -260,9 +262,29 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
     }
   },
 
+  ensureConnected: () => {
+    const { socket, connected } = get()
+    // Already connected — nothing to do
+    if (socket && connected) return true
+    // Socket exists but isn't connected — try to reconnect
+    if (socket && !connected) {
+      if (!socket.active) {
+        socket.connect()
+      }
+      return false // still connecting
+    }
+    // No socket at all — create a fresh one
+    get().connect()
+    return false
+  },
+
   startDownload: (payload) => {
     const { socket, connected } = get()
-    if (!socket || !connected) return
+    if (!socket || !connected) {
+      // Try to reconnect
+      get().ensureConnected()
+      return false
+    }
     set({
       isDownloading: true,
       chapters: [],
@@ -273,11 +295,15 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       lastPayload: payload,
     })
     socket.emit('start-download', payload)
+    return true
   },
 
   retryFailed: () => {
     const { socket, connected, lastPayload, chapters } = get()
-    if (!socket || !connected || !lastPayload) return
+    if (!socket || !connected || !lastPayload) {
+      if (!socket || !connected) get().ensureConnected()
+      return false
+    }
     // Collect the chapters that failed in the last run.
     const failedChapters = chapters
       .filter((c) => c.status === 'failed')
@@ -287,7 +313,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
         number: c.chapterNumber,
       }))
       .filter((c) => c.url)
-    if (!failedChapters.length) return
+    if (!failedChapters.length) return false
     const retryPayload: StartDownloadPayload = {
       ...lastPayload,
       chapters: failedChapters,
@@ -313,16 +339,20 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       lastPayload: retryPayload,
     })
     socket.emit('start-download', retryPayload)
+    return true
   },
 
   retryChapter: (chapterIndex: number) => {
     const { socket, connected, lastPayload, chapters } = get()
-    if (!socket || !connected || !lastPayload) return
+    if (!socket || !connected || !lastPayload) {
+      if (!socket || !connected) get().ensureConnected()
+      return false
+    }
     const target = chapters[chapterIndex]
-    if (!target || target.status !== 'failed') return
+    if (!target || target.status !== 'failed') return false
     // Find the original chapter payload by matching chapter number
     const original = lastPayload.chapters.find((ch) => ch.number === target.chapterNumber)
-    if (!original) return
+    if (!original) return false
     const retryPayload: StartDownloadPayload = {
       ...lastPayload,
       chapters: [original],
@@ -353,6 +383,7 @@ export const useDownloadStore = create<DownloadState>((set, get) => ({
       lastPayload: retryPayload,
     })
     socket.emit('start-download', retryPayload)
+    return true
   },
 
   cancelDownload: () => {

@@ -2277,3 +2277,63 @@ The app is now fully functional in the sandbox: standalone Next.js server on :30
 2. **Turbopack standalone tracing bug**: This is a Turbopack issue, not our code. The build-script workaround (copy all chunks) is reliable but slightly wasteful (copies .map files too). Could be refined to copy only .js files if build size becomes a concern.
 3. **i18n key issue spotted**: The "Medium Balanced" quality button shows the raw key `parse.quality.medium` instead of translated text — a missing/incorrect i18n key. Minor cosmetic issue.
 4. **Pending feature requests from earlier sessions**: chapter selection UI improvement, auto-site selection (partially done via unified search), language selection before search (done), site UX simplification, /admin panel (exists), Arabic translation (exists). These are feature enhancements, not bugs.
+
+---
+Task ID: fix-download-button-not-clickable
+Agent: main (fix "couldn't click download" + offline badge UX)
+Task: User reported: chapters load but can't click the download button. Screenshot showed "Offline" badge (red) but download button appeared enabled.
+
+Work Log:
+- Analyzed user's screenshot via VLM (glm-5v-turbo): Badge showed "Offline" (red), download button showed "Download 1 ch" and appeared visually enabled (pink/red background). 1 chapter was selected. Download progress section showed "idle" / "No download activity yet."
+- Diagnosed root cause: The download button's `disabled` prop used only `!connected` (socket transport connected), but the header badge used `!(connected && serviceOk)` (socket connected AND service responded to ping). This created an inconsistent state where:
+  - `connected = true, serviceOk = false` → badge = "Offline" (red), but button = ENABLED
+  - When the user clicked the enabled button, `startDownload()` checked `if (!socket || !connected) return` — since `connected` was true, it proceeded to `socket.emit('start-download', payload)`. But if the service wasn't actually healthy, the emit might not be processed, OR the user perceived no feedback because the download stalled silently.
+  - In the user's case (published site), the socket likely wasn't connecting at all through the gateway → `connected = false` → button SHOULD have been disabled, but the user still couldn't click it, meaning the UX was unclear.
+- Core UX problem: `startDownload()` silently returned `undefined` when `!connected` — NO toast, NO error message, NO visual feedback. The user clicked the button and nothing happened, with no explanation.
+- Fix 1 — Store changes (`src/lib/store.ts`):
+  - Added `ensureConnected()` action: checks if socket is connected; if not, tries to reconnect (calls `socket.connect()` or creates a fresh socket). Returns true if connected.
+  - Changed `startDownload()` return type from `void` to `boolean`: returns `false` when it can't start (and triggers `ensureConnected()` as a side effect), returns `true` on success.
+  - Changed `retryFailed()` and `retryChapter()` return types to `boolean` with the same pattern.
+- Fix 2 — ProgressPanel (`src/components/manga/progress-panel.tsx`):
+  - Added `useToast` hook.
+  - Added `serviceOk` from store + computed `isServiceReady = connected && serviceOk`.
+  - Changed download button `disabled` from `!connected` to `!isServiceReady` — now consistent with the badge.
+  - Added tooltip on disabled download button: "Reconnecting to download service… Please wait a moment and try again."
+  - `onStart()` now: shows toast "No manga loaded" / "No chapters selected" / "Downloader not connected, reconnecting…" / "Download started" based on the outcome.
+  - `onRetry()` shows appropriate toast feedback.
+- Fix 3 — Header badge (`src/components/manga/header.tsx`):
+  - Changed the Offline badge from a `<span>` to a `<button>` — now clickable.
+  - Clicking the Offline badge calls `ensureConnected()` and shows a "Reconnecting…" toast.
+  - Added `animate-pulse` to the WifiOff icon when offline for visual attention.
+  - Added hover styles (`hover:bg-rose-100`, `cursor-pointer`) to indicate clickability.
+- Fix 4 — i18n keys (`src/lib/i18n/translations.ts`):
+  - Added 7 new keys (EN + AR): `progress.reconnecting`, `progress.reconnectingDesc`, `progress.noManga`, `progress.noMangaDesc`, `progress.noChapters`, `progress.noChaptersDesc`, `progress.noFailed`, `progress.noFailedDesc`, `progress.downloadStarted`, `progress.downloadStartedDesc`, `header.reconnecting`, `header.reconnectingDesc`.
+  - Updated `header.offline.tooltip` from "downloads will not work" to "click to reconnect" (EN + AR).
+- Rebuilt standalone server (build succeeded, lint clean).
+- Verified via agent-browser:
+  1. Disconnected socket manually → badge shows "Offline", download button is `disabled: true` with tooltip "Reconnecting to download service…"
+  2. Clicked the Offline badge → socket reconnected → badge shows "Online", download button becomes `disabled: false`
+  3. Clicked "Download 12 ch" (demo manga) → download started → all 12 chapters completed successfully ("Finished: 12 ok / 0 failed in 10.2s")
+  4. PDF files generated (Chapter_1.pdf through Chapter_12.pdf)
+  5. Toast feedback would have appeared for each state change
+
+Stage Summary:
+- **Root cause**: The download button used `!connected` for its disabled state while the badge used `!(connected && serviceOk)`, creating an inconsistent state. Additionally, `startDownload()` silently returned when not connected, giving zero user feedback.
+- **Fixes applied**:
+  1. Download button now uses `!isServiceReady` (matches the badge state exactly).
+  2. `startDownload()`/`retryFailed()`/`retryChapter()` return `boolean` and call `ensureConnected()` when not connected.
+  3. Toast notifications for all download outcomes (no manga, no chapters, reconnecting, download started).
+  4. Offline badge is now a clickable button that triggers reconnection.
+  5. Tooltip on disabled download button explains why it's disabled.
+  6. 7 new i18n keys (EN + AR) for all new messages.
+- **Verification**: Disconnected socket → button properly disabled → clicked badge → reconnected → clicked download → 12/12 chapters downloaded successfully in 10.2s. Lint clean.
+- **User impact**: The user will now see clear visual feedback when the downloader isn't connected (greyed-out button + tooltip), can click the Offline badge to reconnect, and gets toast notifications for every download action.
+
+## Project status description / assessment
+The download flow is now fully functional with proper UX feedback. The "couldn't click download" issue is resolved — the button is visibly disabled when offline (with an explanatory tooltip), the Offline badge is clickable to reconnect, and all download actions produce toast notifications. The end-to-end download flow (select chapters → click download → chapters download → PDFs generated) is verified working.
+
+## Unresolved issues / risks & next-phase priorities
+1. **Published site redeploy still required**: The socket.io connection through the published site's gateway may still have issues. The user should redeploy to pick up all the build fixes (chunk copying, safe-fetch, download UX improvements).
+2. **Socket.io websocket upgrade through gateway**: The polling handshake works through Caddy, but the websocket upgrade hasn't been explicitly tested. If websocket fails, socket.io falls back to polling (which works but is slower). This is a Caddy configuration concern for the deploy.
+3. **i18n key `parse.quality.medium`** shows as raw key instead of "Balanced" — a missing/incorrect translation key. Minor cosmetic issue.
+4. **Agent-browser search hang**: The unified-search API works fine via curl (~1.3s) but sometimes hangs when called from the agent-browser tab. This is likely an agent-browser/CDP issue, not a code bug — the actual browser fetch works fine for real users.

@@ -57,7 +57,7 @@ export const en: Dict = {
 
   // ── header ──────────────────────────────────────────────────────────────
   'header.online.tooltip': 'Downloader service connected via WebSocket',
-  'header.offline.tooltip': 'Downloader service not reachable — downloads will not work',
+  'header.offline.tooltip': 'Downloader service not reachable — click to reconnect',
   'header.shortcuts': 'Keyboard shortcuts',
   'header.shortcuts.tooltip': 'View keyboard shortcuts',
   'header.sources': 'Browse manga sites',
@@ -73,6 +73,8 @@ export const en: Dict = {
   'header.language': 'Language',
   'header.language.tooltip': 'Switch site language',
   'header.tagline': 'Hybrid Downloader · PDF · CBZ · ZIP',
+  'header.reconnecting': 'Reconnecting…',
+  'header.reconnectingDesc': 'Attempting to reconnect to the download service.',
 
   // ── footer ──────────────────────────────────────────────────────────────
   'footer.noDownloads': 'No downloads yet',
@@ -330,6 +332,16 @@ export const en: Dict = {
   'progress.retryFailed': 'Retry {count} failed',
   'progress.retryFailedTitle': 'Retry {count} failed chapter(s)',
   'progress.downloadChapters': 'Download {count} ch',
+  'progress.reconnecting': 'Downloader not connected',
+  'progress.reconnectingDesc': 'Reconnecting to download service… Please wait a moment and try again.',
+  'progress.noManga': 'No manga loaded',
+  'progress.noMangaDesc': 'Search and select a manga first.',
+  'progress.noChapters': 'No chapters selected',
+  'progress.noChaptersDesc': 'Select at least one chapter to download.',
+  'progress.noFailed': 'Nothing to retry',
+  'progress.noFailedDesc': 'No failed chapters in the current session.',
+  'progress.downloadStarted': 'Download started',
+  'progress.downloadStartedDesc': 'Downloading {count} chapter(s)…',
   'progress.summary': '{ok} ok · {images} images · {duration} · {speed} img/s',
   'progress.stat.chapters': 'Chapters',
   'progress.stat.images': 'Images',
@@ -525,7 +537,7 @@ export const ar: Dict = {
 
   // ── header ──────────────────────────────────────────────────────────────
   'header.online.tooltip': 'خدمة التحميل متصلة عبر WebSocket',
-  'header.offline.tooltip': 'خدمة التحميل غير متاحة — لن تعمل التحميلات',
+  'header.offline.tooltip': 'خدمة التحميل غير متاحة — انقر لإعادة الاتصال',
   'header.shortcuts': 'اختصارات لوحة المفاتيح',
   'header.shortcuts.tooltip': 'عرض اختصارات لوحة المفاتيح',
   'header.sources': 'تصفّح مواقع المانجا',
@@ -541,6 +553,8 @@ export const ar: Dict = {
   'header.language': 'اللغة',
   'header.language.tooltip': 'تبديل لغة الموقع',
   'header.tagline': 'محلّل هجين · PDF · CBZ · ZIP',
+  'header.reconnecting': 'إعادة الاتصال…',
+  'header.reconnectingDesc': 'محاولة إعادة الاتصال بخدمة التحميل.',
 
   // ── footer ──────────────────────────────────────────────────────────────
   'footer.noDownloads': 'لا تحميلات بعد',
@@ -798,6 +812,16 @@ export const ar: Dict = {
   'progress.retryFailed': 'إعادة محاولة {count} فاشلة',
   'progress.retryFailedTitle': 'إعادة محاولة {count} فصل فاشل',
   'progress.downloadChapters': 'تحميل {count} ف',
+  'progress.reconnecting': 'خدمة التحميل غير متصلة',
+  'progress.reconnectingDesc': 'إعادة الاتصال بخدمة التحميل… يرجى الانتظار لحظة والمحاولة مرة أخرى.',
+  'progress.noManga': 'لم يتم تحميل مانجا',
+  'progress.noMangaDesc': 'ابحث واختر مانجا أولاً.',
+  'progress.noChapters': 'لم يتم اختيار فصول',
+  'progress.noChaptersDesc': 'اختر فصلاً واحداً على الأقل للتحميل.',
+  'progress.noFailed': 'لا شيء لإعادة المحاولة',
+  'progress.noFailedDesc': 'لا توجد فصول فاشلة في الجلسة الحالية.',
+  'progress.downloadStarted': 'بدأ التحميل',
+  'progress.downloadStartedDesc': 'تحميل {count} فصل…',
   'progress.summary': '{ok} نجاح · {images} صور · {duration} · {speed} صور/ث',
   'progress.stat.chapters': 'الفصول',
   'progress.stat.images': 'الصور',
